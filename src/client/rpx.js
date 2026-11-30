@@ -600,6 +600,14 @@
     }
     if (!res || !res.ok) {
       daError(form, data.error || 'Server tidak dapat dihubungi. Coba lagi.');
+      // what the items to return still show belongs to an earlier call, not to what is on screen now: clear it
+      for (const n of a.items_to_return || []) {
+        if (controls(n).length) daSet(n, '');
+        else {
+          const shown = document.getElementById(n);
+          if (shown && shown.classList.contains('r-display')) shown.textContent = '';
+        }
+      }
       return false;
     }
     daError(form, null);

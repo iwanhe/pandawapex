@@ -26,11 +26,30 @@ function flashHtml(f: Flash | null): SafeHtml {
    return f ? alert(f.kind, f.text) : html``;
 }
 
+/**
+ * Spec check messages are English (the same text `rpx app check` prints, naming spec keys). Under every list of them the
+ * builder explains that in Indonesian, with the terms that come up most.
+ */
+const SPEC_TERMS: [string, string][] = [
+   ['is not an item on page N', 'item itu tidak ada di halaman N (salah ketik, atau ada di halaman lain)'],
+   ['is not a region / button on page N', 'region (static_id) / tombol itu tidak ada di halaman N'],
+   ['needs X', 'X wajib diisi'],
+   ['only applies to X', 'isian ini hanya berlaku untuk X; hapus atau ganti jenisnya'],
+   ['does not exist', 'yang dirujuk tidak ada'],
+   ['duplicate …', 'nama atau nomor dipakai dua kali'],
+   ['must have action defined_by_da', 'tombolnya harus diberi action defined_by_da'],
+];
+export function specTermsHtml(): SafeHtml {
+   return html`<details class="r-problems__terms"><summary>Arti istilah dalam pesan</summary>
+    <p class="r-help">Pesan di atas berasal dari pemeriksaan spec, sama seperti <code>rpx app check</code>, dan memakai nama kunci YAML dalam bahasa Inggris.</p>
+    <dl>${SPEC_TERMS.map(([en, id]) => html`<dt><code>${en}</code></dt><dd>${id}</dd>`)}</dl></details>`;
+}
+
 export function errorsHtml(title: string, problems: string[]): SafeHtml {
    if (!problems.length) return html``;
    const detail = problems.length === 1 && problems[0] === title
       ? html``
-      : html`<ul class="r-problems">${problems.slice(0, 30).map(p => html`<li>${p}</li>`)}${problems.length > 30 ? html`<li>… dan ${problems.length - 30} lagi</li>` : ''}</ul>`;
+      : html`<ul class="r-problems">${problems.slice(0, 30).map(p => html`<li>${p}</li>`)}${problems.length > 30 ? html`<li>… dan ${problems.length - 30} lagi</li>` : ''}</ul>${specTermsHtml()}`;
    return alert('danger', title, detail, raw(' tabindex="-1" data-error-summary'));
 }
 

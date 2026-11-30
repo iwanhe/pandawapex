@@ -406,3 +406,9 @@ berakhir, impor ulang saat halaman terbuka, dua developer, keyboard/mobile) semu
 dynamic action di `docs/panduan-pengguna.md` disusun ulang jadi referensi lengkap: cara kerja, langkah formulir, tabel
 event/kondisi/aksi, contoh per kasus, padanan istilah APEX, keamanan, dan daftar uji untuk tim. Checkpoint 3:
 `docs/checkpoint-fase3.md`.
+
+## Tindak lanjut checklist checkpoint 3 (2026-11-30), done
+
+BUG-011 (PR #27): teks builder disimpan dengan LF. Dua catatan "to check": item `items_to_return` dikosongkan saat kode
+server gagal; daftar masalah spec di builder diberi keterangan dan arti istilah berbahasa Indonesia (pesannya sendiri tetap
+sama dengan `rpx app check`). Dokumen Project (bugs, test-plan, build-log) disinkronkan.

@@ -9,7 +9,7 @@ import schema from '../spec/spec.schema.json' with { type: 'json' };
 import { applyRowOp, daFormHtml, daYaml, DA_EVENTS, draftFromBody, draftFromDa, draftToDa, focusAfter, type DaDraft } from './da-editor.ts';
 import type { BuilderContext } from './routes.ts';
 import { setFlash, StaleVersion, takeFlash, type DevSession, type Flash } from './session.ts';
-import { appUrl, runUrl, shell } from './views.ts';
+import { appUrl, runUrl, shell, specTermsHtml } from './views.ts';
 
 // S06 Page Designer (B5, flow F03) and S13 application properties.
 // Left: the page as a tree (regions with their items, buttons and columns; validations, processes, branches, computations).
@@ -327,7 +327,7 @@ function summaryHtml(st: EditorState): SafeHtml {
    const all = [...Object.values(st.errors), ...st.problems];
    if (!all.length) return html``;
    return alert('danger', st.problems.length ? 'Perubahan tidak dapat disimpan' : all.length === 1 ? all[0] : 'Periksa isian berikut',
-      st.problems.length || all.length > 1 ? html`<ul class="r-problems">${all.map(p => html`<li>${p}</li>`)}</ul>` : undefined, raw(' tabindex="-1" data-error-summary'));
+      st.problems.length || all.length > 1 ? html`<ul class="r-problems">${all.map(p => html`<li>${p}</li>`)}</ul>${st.problems.length ? specTermsHtml() : ''}` : undefined, raw(' tabindex="-1" data-error-summary'));
 }
 
 interface DesignerData {

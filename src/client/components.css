@@ -407,6 +407,12 @@ circle.r-chart-other { stroke: var(--r-chart-other); } rect.r-chart-other { fill
 .r-region--danger { border-color: var(--r-color-danger); }
 .r-region--danger .r-region__title { color: var(--r-color-danger); }
 .r-problems { margin: var(--r-space-3) 0 0; padding-left: var(--r-space-6); font-family: var(--r-font-mono); font-size: var(--r-text-sm-size); overflow-wrap: anywhere; }
+.r-problems__terms { margin-top: var(--r-space-3); font-size: var(--r-text-sm-size); }
+.r-problems__terms summary { cursor: pointer; font-weight: var(--r-text-md-weight); }
+.r-problems__terms dl { margin: var(--r-space-2) 0 0; display: grid; grid-template-columns: max-content 1fr; gap: var(--r-space-1) var(--r-space-3); }
+.r-problems__terms dt { margin: 0; }
+.r-problems__terms dd { margin: 0; }
+@media (max-width: 40rem) { .r-problems__terms dl { grid-template-columns: 1fr; } .r-problems__terms dd { margin-bottom: var(--r-space-2); } }
 .r-spec-text { min-height: 320px; font-size: var(--r-text-sm-size); line-height: 1.5; tab-size: 2; white-space: pre; overflow-wrap: normal; overflow-x: auto; }
 .r-main code, .r-login code { font-family: var(--r-font-mono); font-size: 0.92em; padding: 0 var(--r-space-2); border-radius: var(--r-radius-sm); background: var(--r-color-surface-sunken); }
 .r-login .r-help { margin-top: var(--r-space-5); text-align: center; }

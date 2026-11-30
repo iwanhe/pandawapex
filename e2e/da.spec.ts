@@ -141,7 +141,7 @@ test.describe('DA dynamic actions', () => {
          const alert = page.getByRole('alert');
          await expect(alert).toContainText('Aksi tidak berhasil.');
          await expect(alert).toContainText('Gaji pokok tidak boleh negatif.');
-         await expect(total).toHaveText('1.100');
+         await expect(total).toHaveText('');                       // the old total no longer matches the input: cleared
          await expect(page.getByLabel('Sapaan')).toHaveValue('');
          expect(await axe(page)).toEqual([]);
 
@@ -181,7 +181,7 @@ test.describe('DA dynamic actions', () => {
          await expect(alert).toContainText('Angka <img src=x onerror=alert(1)> -3 ditolak.');
          expect(await alert.locator('img').count(), 'markup in the message stays text').toBe(0);
          expect(dialogs).toBe(0);
-         await expect(frame.locator('#P2_HASIL')).toHaveText('42');
+         await expect(frame.locator('#P2_HASIL')).toHaveText('');      // the 42 belonged to the earlier call
          expect(await axe(page)).toEqual([]);
       });
 

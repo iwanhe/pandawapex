@@ -418,7 +418,8 @@ Hal yang perlu diketahui tentang formulir:
   tersimpan setelah **Simpan**.
 - Urutan dan hapus dynamic action sendiri ada di tombol di atas editor, sama seperti komponen lain.
 - Bila ada yang salah (nama item salah ketik, aksi tanpa target), simpan ditolak. Pesannya menyebut dynamic action dan
-  aksinya, sama seperti saat impor spec. Isian Anda tidak hilang.
+  aksinya, sama seperti saat impor spec. Isian Anda tidak hilang. Pesan pemeriksaan spec berbahasa Inggris (sama dengan
+  `rpx app check`); buka **Arti istilah dalam pesan** di bawah daftarnya untuk penjelasan istilah yang sering muncul.
 - Bila developer lain menyimpan halaman yang sama lebih dulu, simpan Anda ditolak dengan pesan bentrok dan isian Anda
   tetap di formulir. Klik **Simpan** sekali lagi bila memang ingin menimpa, atau buka ulang halaman untuk melihat
   perubahan rekan Anda.
@@ -629,7 +630,9 @@ Cara kerjanya, langkah demi langkah:
 
 Bila kode gagal (`raise exception 'Pesan.'`) atau nilai yang dikirim tidak valid, semua perubahan dibatalkan, session
 state tetap seperti sebelumnya, pesan **Aksi tidak berhasil.** beserta alasannya tampil di atas formulir, dan aksi-aksi
-berikutnya tidak dijalankan. Pesan ditampilkan sebagai teks biasa, jadi aman walaupun berisi tanda `<` atau `>`.
+berikutnya tidak dijalankan. Pesan ditampilkan sebagai teks biasa, jadi aman walaupun berisi tanda `<` atau `>`. Item di
+`items_to_return` dikosongkan di layar, karena nilai lamanya milik panggilan sebelumnya dan tidak lagi sesuai dengan
+isian yang sekarang.
 
 Hal yang perlu diingat:
 
