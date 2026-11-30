@@ -9,7 +9,7 @@ import { humanize, tableFormPage, tableReportPage, uniqueAlias } from './generat
 import { listTables, type TableInfo } from './introspect.ts';
 import type { BuilderContext } from './routes.ts';
 import { setFlash, StaleVersion, type DevSession } from './session.ts';
-import { appUrl, shell } from './views.ts';
+import { appUrl, shell, specTermsHtml } from './views.ts';
 
 // S07 Create Page wizard (B4, flow F02): adds a page to an existing application. The application is exported to its
 // spec, the new pages are appended, and the spec is imported again, so the result goes through the same checks and
@@ -104,7 +104,7 @@ export function pageWizardView(dev: DevSession, d: ViewData, f: PageForm, e: Rec
    const all = Object.values(e);
    const summary = all.length || problems.length
       ? alert('danger', problems.length ? 'Halaman tidak dapat ditambahkan' : all.length === 1 ? all[0] : 'Periksa isian berikut',
-         problems.length || all.length > 1 ? html`<ul class="r-problems">${(problems.length ? problems : all).map(p => html`<li>${p}</li>`)}</ul>` : undefined,
+         problems.length || all.length > 1 ? html`<ul class="r-problems">${(problems.length ? problems : all).map(p => html`<li>${p}</li>`)}</ul>${problems.length ? specTermsHtml() : ''}` : undefined,
          raw(' tabindex="-1" data-error-summary'))
       : html``;
    const tableOpt = (t: TableInfo) => {

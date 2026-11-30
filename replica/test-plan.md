@@ -392,3 +392,10 @@ Dijalankan lewat browser bawaan Claude desktop di laptop Windows Tim PANDAWA (se
 | CP3-11 | builder | ekspor setelah mengubah kode di Page Designer tanpa `\r` | manual + int (BUG-011) | ❌ → ✅ |
 
 Tidak dijalankan: sesi habis saat memanggil server (butuh 1 jam idle; tercakup DA-E5). Bug baru: BUG-011 (S3), diperbaiki di PR #27.
+
+## Tindak lanjut checklist checkpoint 3 (2026-11-30)
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| DA-H7' | browser | `execute_server_code` gagal: item `items_to_return` dikosongkan (sebelumnya nilai lama tetap tampil) | e2e | ✅ |
+| CP3-12 | builder | daftar masalah spec diberi keterangan bahasa Indonesia dan arti istilah | int (b5 DA3) | ✅ |

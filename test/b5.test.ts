@@ -163,6 +163,9 @@ describe('page designer (B5)', () => {
       const submitButton = await dev.post(P(2), { ...form, 'da.event': 'click', 'da.button': 'SIMPAN', do: 'save' });
       assert.equal(submitButton.statusCode, 422);
       assert.match(submitButton.body, /button SIMPAN must have action defined_by_da/);
+      // the spec checks speak English (same as `rpx app check`): the builder explains that, with the common terms
+      assert.match(submitButton.body, /<details class="r-problems__terms"><summary>Arti istilah dalam pesan<\/summary>/);
+      assert.match(submitButton.body, /<code>is not an item on page N<\/code>/);
       assert.match(submitButton.body, /<option value="click" selected>/, 'what was typed stays');
       const noRows = await dev.post(P(2), { ...form, 'a.count': '0', do: 'save' });
       assert.match(noRows.body, /Tambahkan minimal satu aksi\./);

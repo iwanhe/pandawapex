@@ -205,9 +205,8 @@ Status: fixed in PR #27. Semua POST ke `/builder` menormalkan `\r\n` dan `\r` me
 
 ## To check (belum direproduksi sebagai bug)
 
-- **Pesan pemeriksaan spec masih berbahasa Inggris** (mis. `item P2_TIDAK_ADA is not an item on page 2`) di dalam builder yang berbahasa Indonesia. Bentuknya sama dengan pesan `rpx app check`; menerjemahkan berarti dua bahasa pesan untuk CLI dan builder.
-- **Posisi saat ini tidak dikosongkan saat kode server gagal** (halaman Mutasi): setelah karyawan lain dipilih dan kode gagal, isian *Posisi* masih menampilkan posisi karyawan sebelumnya. Sesuai desain (nilai tidak dikembalikan saat gagal), tetapi bisa menyesatkan. Pilihan: kosongkan `items_to_return` saat gagal.
-
+- ~~**Pesan pemeriksaan spec masih berbahasa Inggris**~~: **ditangani sebagian 2026-11-30.** Pesannya tetap sama dengan `rpx app check` (satu bahasa untuk CLI dan builder, nama kunci YAML tetap terbaca). Di bawah setiap daftar masalah spec di builder (Page Designer, Tambah halaman, Impor) kini ada keterangan berbahasa Indonesia dan daftar arti istilah yang paling sering muncul. Terjemahan penuh ke-82 pesan menunggu keputusan.
+- ~~**Posisi saat ini tidak dikosongkan saat kode server gagal**~~: **ditangani 2026-11-30.** Saat `execute_server_code` gagal, item di `items_to_return` dikosongkan di browser supaya tidak menampilkan nilai milik panggilan sebelumnya (e2e DA-H7).
 - ~~**Isian builder hilang saat sesi developer berakhir**~~ (lanjutan BUG-010): **ditangani 2026-11-15.** Aktivitas di halaman (mengetik, mengeklik) kini memperpanjang sesi, sehingga sesi tidak habis di tengah mengisi form. Tab yang hanya terbuka tetap berakhir setelah 1 jam, dan batas 8 jam sejak login tetap.
 - **Query SQL report di wizard Create Page hanya dideskripsikan** (`limit 0`), tidak dijalankan. Query yang lambat (`pg_sleep`) tetap diterima dan baru dihentikan saat runtime oleh `statement_timeout` 30 detik. Disengaja, tapi developer tidak mendapat peringatan saat membuat halaman.
 - ~~**Isian hilang saat session kedaluwarsa**~~ (F04-E7): **ditangani 2026-11-15** dengan cara yang sama (keep-alive berbasis aktivitas, juga di dalam form dialog). Yang tersisa: form yang ditinggal lebih dari batas idle tetap kehilangan isiannya.
