@@ -372,3 +372,23 @@ dan halaman 2 berupa dialog modal.
 Run: `npm test` 220/220, e2e 132/132 (2 skip). Bug baru: tidak ada. Kegagalan selama pengerjaan semuanya kesalahan tes
 (selector Playwright, aplikasi uji yang belum men-disable item cascade, harapan status pada tab basi), bukan bug
 produk, jadi `bugs.md` tidak berubah.
+
+## Checklist checkpoint 3 di laptop (2026-11-30, build `f068525`)
+
+Dijalankan lewat browser bawaan Claude desktop di laptop Windows Tim PANDAWA (server `start-lokal.cmd`, aplikasi emp).
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| CP3-1 | runtime | halaman 2: Magang menyembunyikan Keahlian, Tetap menampilkannya | manual | ✅ |
+| CP3-2 | runtime | halaman 2 dimuat ulang (error validasi) dengan status Magang: Keahlian langsung tersembunyi | manual | ✅ |
+| CP3-3 | runtime | halaman 4: pilih karyawan, Posisi terisi tanpa memuat ulang halaman | manual | ✅ |
+| CP3-4 | runtime | Kosongkan isian: Batal tidak mengubah apa pun; OK mengosongkan, Status Tetap, kursor ke Departemen tujuan (dialog konfirmasi disimulasikan) | manual | ✅ |
+| CP3-5 | runtime | keyboard: Tab ke tombol, Enter menjalankan | manual | ✅ |
+| CP3-6 | runtime | 375 px: tanpa scroll ke samping, tombol dapat diklik | manual | ✅ |
+| CP3-7 | builder | dynamic action baru lewat formulir (alert + focus), simpan, jalankan | manual | ✅ |
+| CP3-8 | builder | YAML dengan item yang tidak ada ditolak 422, YAML tetap ada | manual | ✅ |
+| CP3-9 | builder | dua tab: yang kedua 409, isian tetap | manual | ✅ |
+| CP3-10 | server | kode server gagal: "Aksi tidak berhasil." + alasan sebagai teks | manual | ✅ |
+| CP3-11 | builder | ekspor setelah mengubah kode di Page Designer tanpa `\r` | manual + int (BUG-011) | ❌ → ✅ |
+
+Tidak dijalankan: sesi habis saat memanggil server (butuh 1 jam idle; tercakup DA-E5). Bug baru: BUG-011 (S3), diperbaiki di PR #27.

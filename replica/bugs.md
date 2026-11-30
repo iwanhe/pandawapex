@@ -1,6 +1,6 @@
 # Bugs
 
-Hanya yang sudah direproduksi. Run: 2026-11-13, Chrome (system) 1440px & 390px, PostgreSQL 16. Run kedua (sebelum pilot, M0–M4 + M3): build `59f38fe`. Run ketiga (uji menyeluruh Fase 2, builder B1–B5): build `e2cce86`, 2026-11-15.
+Hanya yang sudah direproduksi. Run: 2026-11-13, Chrome (system) 1440px & 390px, PostgreSQL 16. Run kedua (sebelum pilot, M0–M4 + M3): build `59f38fe`. Run ketiga (uji menyeluruh Fase 2, builder B1–B5): build `e2cce86`, 2026-11-15. Run keempat (checklist checkpoint 3 di laptop Windows, browser bawaan Claude desktop): build `f068525`, 2026-11-30.
 
 | ID | severity | judul | status |
 | --- | --- | --- | --- |
@@ -14,6 +14,7 @@ Hanya yang sudah direproduksi. Run: 2026-11-13, Chrome (system) 1440px & 390px, 
 | BUG-008 | S4 | Sorotan hasil pencarian LOV bergeser untuk huruf seperti "İ" | fixed in `f67722d` |
 | BUG-009 | S2 | Builder: dua penyimpanan dari versi yang sama sama-sama "berhasil", satu perubahan hilang diam-diam | fixed in `03e4211` |
 | BUG-010 | S3 | Builder: form dikirim setelah sesi developer berakhir, setelah login dibawa ke beranda, bukan ke halaman tadi | fixed in `03e4211` |
+| BUG-011 | S3 | Builder: teks dari kotak isian tersimpan dengan baris CRLF; ekspor YAML jadi string ber-`\r` | fixed in PR #27 |
 
 Tidak ada S1/S2 yang terbuka.
 
@@ -184,7 +185,28 @@ Evidence: `test/f2-edge.test.ts` "session expired while editing" (gagal sebelum 
 Suspected cause: alamat kembali hanya diisi untuk GET.
 Status: fixed in `03e4211`. Untuk POST dipakai Referer, tetapi hanya bila dari host yang sama dan di dalam `/builder` (bukan halaman login). Referer dari situs lain atau dari runtime `/r/...` diabaikan. Isian yang diketik tetap hilang (sama seperti runtime, lihat "To check").
 
+### BUG-011: Builder: teks dari kotak isian tersimpan dengan baris CRLF; ekspor YAML jadi string ber-`\r`
+
+- Severity: S3 (kode tetap berjalan; ekspor sulit dibaca dan diff Git berantakan)
+- Flow / case: F03 / checklist checkpoint 3 (ubah kode `posisi_karyawan`)
+- Screen: S06 Page Designer (juga properti aplikasi, wizard query SQL, impor tempel)
+- Build: `f068525`
+
+Steps
+1. Page Designer → halaman 4 → dynamic action `posisi_karyawan`.
+2. Ubah atau tempel ulang **Kode PL/pgSQL**, Simpan.
+3. **Ekspor YAML**.
+
+Expected: kode diekspor sebagai blok teks (`code: |`) seperti sebelum diubah.
+Actual: kode diekspor sebagai string bertanda kutip dengan `\r` di setiap baris (`code: "declare\r\n ..."`).
+Evidence: `test/b5.test.ts` "BUG-011" (gagal sebelum fix: kode proses tersimpan dengan `\r\n`).
+Suspected cause: browser mengirim isi `<textarea>` dengan baris CRLF (aturan HTML), dan builder menyimpannya apa adanya.
+Status: fixed in PR #27. Semua POST ke `/builder` menormalkan `\r\n` dan `\r` menjadi `\n` sebelum diproses, sehingga kode, SQL, HTML, YAML, dan spec yang ditempel di Impor tersimpan dengan LF. Data aplikasi (`/r/...`) tidak diubah.
+
 ## To check (belum direproduksi sebagai bug)
+
+- **Pesan pemeriksaan spec masih berbahasa Inggris** (mis. `item P2_TIDAK_ADA is not an item on page 2`) di dalam builder yang berbahasa Indonesia. Bentuknya sama dengan pesan `rpx app check`; menerjemahkan berarti dua bahasa pesan untuk CLI dan builder.
+- **Posisi saat ini tidak dikosongkan saat kode server gagal** (halaman Mutasi): setelah karyawan lain dipilih dan kode gagal, isian *Posisi* masih menampilkan posisi karyawan sebelumnya. Sesuai desain (nilai tidak dikembalikan saat gagal), tetapi bisa menyesatkan. Pilihan: kosongkan `items_to_return` saat gagal.
 
 - ~~**Isian builder hilang saat sesi developer berakhir**~~ (lanjutan BUG-010): **ditangani 2026-11-15.** Aktivitas di halaman (mengetik, mengeklik) kini memperpanjang sesi, sehingga sesi tidak habis di tengah mengisi form. Tab yang hanya terbuka tetap berakhir setelah 1 jam, dan batas 8 jam sejak login tetap.
 - **Query SQL report di wizard Create Page hanya dideskripsikan** (`limit 0`), tidak dijalankan. Query yang lambat (`pg_sleep`) tetap diterima dan baru dihentikan saat runtime oleh `statement_timeout` 30 detik. Disengaja, tapi developer tidak mendapat peringatan saat membuat halaman.
