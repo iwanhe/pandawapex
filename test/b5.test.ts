@@ -304,6 +304,27 @@ describe('page designer (B5)', () => {
       assert.equal(stale.statusCode, 409);
    });
 
+   test('BUG-011: text typed in the designer is stored with \\n line ends, not the \\r\\n a browser sends', async () => {
+      // browsers send every textarea with CRLF line ends; stored as such, the export turns each block into a quoted \r string
+      const code = 'update karyawan\r\n   set jabatan = jabatan\r\n where empno = :P4_EMPNO::int;\r\n';
+      const saved = await edit(4, 'process:0', { 'f.code': code });
+      assert.equal(saved.statusCode, 303, saved.body.slice(0, 800));
+      const proc = (await spec()).pages.find(x => x.page === 4)!.processes![0];
+      assert.equal(proc.code, code.replace(/\r\n/g, '\n'));
+      const form = daForm((await dev.get(`${P(4)}?node=da:0`)).body);
+      const da = await dev.post(P(4), { ...form, 'a.0.code': 'begin\r\n   perform 1;\r\nend;', do: 'save' });
+      assert.equal(da.statusCode, 303, da.body.slice(0, 800));
+      const yaml = await dev.post(P(4), { ...daForm((await dev.get(`${P(4)}?node=da:0`)).body), do: 'save_yaml',
+         yaml: (await dev.get(`${P(4)}?node=da:0`)).body.match(/<textarea[^>]*id="da-yaml"[^>]*>([^<]*)</)![1]
+            .replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\n/g, '\r\n') });
+      assert.equal(yaml.statusCode, 303, yaml.body.slice(0, 800));
+      const da0 = (await spec()).pages.find(x => x.page === 4)!.dynamic_actions![0].actions![0];
+      assert.equal(da0.code?.trimEnd(), 'begin\n   perform 1;\nend;');
+      assert.doesNotMatch(String(da0.code), /\r/);
+      const out = await dev.get('/builder/apps/emp/export');
+      assert.doesNotMatch(out.body, /\\r/, 'the export has no quoted \\r strings');
+   });
+
    test('after all the edits, export and import still round-trip', async () => {
       const a = await spec();
       const t = await dev.get('/builder/apps/emp/export');

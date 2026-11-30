@@ -59,6 +59,15 @@ export function registerBuilder(app: FastifyInstance, o: BuilderOptions): void {
       reply.code(status).type('text/html; charset=utf-8').send(body.value);
    const cookieOpts = { path: DEV_PATH, httpOnly: true, sameSite: 'lax' as const, secure: o.secureCookies };
 
+   // Browsers send textarea line ends as CRLF. Builder text (code, SQL, HTML, YAML) is stored with LF, so the spec and its
+   // export stay readable block text instead of quoted strings full of \r (BUG-011).
+   app.addHook('preValidation', async (req) => {
+      if (req.method !== 'POST' || !/^\/builder(\/|\?|$)/.test(req.url) || !req.body || typeof req.body !== 'object') return;
+      const body = req.body as Record<string, unknown>;
+      const lf = (v: unknown) => (typeof v === 'string' && v.includes('\r') ? v.replace(/\r\n?/g, '\n') : v);
+      for (const [k, v] of Object.entries(body)) body[k] = Array.isArray(v) ? v.map(lf) : lf(v);
+   });
+
    function formPage(referer: string | undefined, host: string | undefined): string | null {
       if (!referer || !host) return null;
       try {
