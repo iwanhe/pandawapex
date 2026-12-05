@@ -53,6 +53,10 @@ const LABELS: Record<string, string> = {
    version: 'Versi', parsing_schema: 'Skema parsing', home_page: 'Halaman beranda', timezone: 'Zona waktu', substitutions: 'Substitution strings',
    authentication: 'Autentikasi', navigation: 'Menu navigasi', authorization_scheme: 'Otorisasi aplikasi', application_items: 'Application items',
    computations: 'Computations aplikasi', lovs: 'Daftar pilihan bersama (LOV)', dynamic_actions: 'Dynamic actions',
+   'display.title': 'Tampilan: judul', 'display.subtitle': 'Tampilan: subjudul', 'display.body': 'Tampilan: isi',
+   'display.badge': 'Tampilan: badge', 'display.meta': 'Tampilan: keterangan kecil', 'display.icon': 'Tampilan: ikon',
+   'display.initials': 'Tampilan: inisial', 'display.link': 'Tampilan: link', 'display.per_row': 'Kartu per baris',
+   entries: 'Entri list',
 };
 // help in the builder's language; the schema's own descriptions are written for spec authors
 const HELP: Record<string, string> = {
@@ -70,8 +74,16 @@ const HELP: Record<string, string> = {
    target: 'Contoh: page: 2 dengan items: { P2_ID: "#ID#" }', link: 'Contoh: page: 2, items: { P2_ID: "#ID#" }, clear_cache: "2"',
    lovs: 'Daftar pilihan bersama, dipakai item lewat namanya.', authentication: 'builtin_accounts, no_auth, atau scheme: oidc dengan pengaturan oidc.',
    items: 'Nilai yang diisikan ke item halaman tujuan, mis. P2_ID: "&P1_ID."',
+   'display.title': 'List, content row, kartu dari query: teks dengan #KOLOM#, mis. #NAMA#. Wajib bila memakai tampilan.',
+   'display.subtitle': 'Mis. #JABATAN# · #DEPARTEMEN#', 'display.badge': 'Teks kecil di kanan, mis. #JUMLAH# orang',
+   'display.icon': 'Nama ikon (users, building-2, briefcase, …) atau #KOLOM# yang berisi nama ikon.',
+   'display.initials': 'Bila tanpa ikon: huruf awal dua kata pertama, mis. #NAMA#.',
+   'display.link': 'Contoh: page: 2, items: { P2_ID: "#ID#" }, clear_cache: "2". Judul menjadi link; bila halaman tujuan tidak boleh dibuka pengguna, judul tampil sebagai teks.',
+   'display.per_row': 'Kartu: jumlah kartu per baris di layar lebar (bawaan 3). Di ponsel selalu satu.',
+   entries: 'List dengan entri tetap (bukan dari query). Contoh:\n- { label: Karyawan, icon: users, target: { page: 1 } }\n- { label: Tambah, icon: user-plus, target: { page: 2 }, authorization: pengelola_sdm }',
 };
 const CODE_KEYS = new Set(['source.sql', 'source.html', 'code', 'expression']);
+const SPLIT = new Set(['display']);
 const humanize = (k: string) => { const w = k.replace(/[._]+/g, ' '); return w[0].toUpperCase() + w.slice(1); };
 
 function fieldsFor(def: Schema, exclude: string[]): Field[] {
@@ -86,8 +98,8 @@ function fieldsFor(def: Schema, exclude: string[]): Field[] {
             : r.type === 'string' ? (CODE_KEYS.has(k) ? 'code' : 'text') : 'yaml';
          out.push({ key: k, label: LABELS[k] ?? humanize(k), kind, options: r.enum, required, help: HELP[k] });
       };
-      // a small object of plain values (source, sort, chart) is shown as separate fields
-      if (s.type === 'object' && s.properties && !s.oneOf && Object.values(s.properties).every(isScalar)) {
+      // a small object of plain values (source, sort, chart) is shown as separate fields; so is display, whose link is YAML
+      if (s.type === 'object' && s.properties && !s.oneOf && (SPLIT.has(key) || Object.values(s.properties).every(isScalar))) {
          for (const [sub, ss] of Object.entries(s.properties)) add(`${key}.${sub}`, ss, false);
       } else {
          add(key, raw0, req.has(key));
@@ -137,8 +149,12 @@ function applyValues(o: Json, fields: Field[], values: Record<string, string>): 
             setPath(obj, f.key, Number(text)); break;
          case 'bool': setPath(obj, f.key, text === 'true'); break;
          case 'enum':
-            if (f.options && !f.options.includes(text)) { errors[f.key] = `${f.label}: pilihan tidak dikenal.`; break; }
-            setPath(obj, f.key, text); break;
+         {
+            // an enum may hold numbers (cards per row): keep the option's own type
+            const opt = f.options?.find(o => String(o) === text);
+            if (f.options && opt === undefined) { errors[f.key] = `${f.label}: pilihan tidak dikenal.`; break; }
+            setPath(obj, f.key, opt ?? text); break;
+         }
          case 'yaml':
             try { setPath(obj, f.key, YAML.parse(text)); } catch (e) { errors[f.key] = `${f.label}: YAML tidak valid (${(e as Error).message.split('\n')[0]}).`; }
             break;
@@ -157,7 +173,7 @@ function fieldHtml(f: Field, value: string, error: string | undefined): SafeHtml
    let control: SafeHtml;
    switch (f.kind) {
       case 'enum':
-         control = html`<select class="r-input" id="${id}" name="${name}"${aria}><option value="">${f.required ? '- Pilih -' : '(bawaan)'}</option>${f.options!.map(o => html`<option value="${o}"${attrIf('selected', o === value)}>${o}</option>`)}</select>`; break;
+         control = html`<select class="r-input" id="${id}" name="${name}"${aria}><option value="">${f.required ? '- Pilih -' : '(bawaan)'}</option>${f.options!.map(o => html`<option value="${o}"${attrIf('selected', String(o) === value)}>${o}</option>`)}</select>`; break;
       case 'bool':
          control = html`<select class="r-input" id="${id}" name="${name}"${aria}><option value="">(bawaan)</option><option value="true"${attrIf('selected', value === 'true')}>ya</option><option value="false"${attrIf('selected', value === 'false')}>tidak</option></select>`; break;
       case 'int':

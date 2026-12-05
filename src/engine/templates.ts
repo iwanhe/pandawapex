@@ -12,6 +12,11 @@ for (const f of readdirSync(ICON_DIR).filter(f => f.endsWith('.svg'))) {
    const svg = readFileSync(join(ICON_DIR, f), 'utf8').replace(/<!--[\s\S]*?-->/g, '').replace(/\sclass="[^"]*"/, '').trim();
    icons.set(f.slice(0, -4), svg.replace('<svg', '<svg class="r-icon" aria-hidden="true" focusable="false"'));
 }
+/** whether the icon set has this name (an icon taken from a query column may not exist) */
+export function hasIcon(name: string): boolean {
+   return icons.has(name);
+}
+
 export function icon(name: string | null | undefined): SafeHtml {
    return raw(name ? icons.get(name) ?? '' : '');
 }

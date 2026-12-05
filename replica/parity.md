@@ -1,4 +1,9 @@
-# Parity: pandawapex vs Oracle APEX (2026-11-18)
+# Parity: pandawapex vs Oracle APEX (2026-12-05)
+
+> **Update setelah A1 sesi 1 (list, content row, cards):** feature parity **71.8** (dari 71.0), must-have **29/30**. Sensus
+> komponen 35 aplikasi contoh Oracle naik dari 82.1% ke **83.2%** (region 71.6%): list (199), content row (108), dan cards (71)
+> dihitung *parsial* sampai media, aksi per baris, dan pencarian kartu ada. Berikutnya: tabs (Region Display Selector, 153)
+> dan dynamic content (165).
 
 > **Update setelah Dynamic Actions tahap 2 (DA2):** feature parity **70.3** (dari 68.8), must-have **29/30**. *Execute server code*
 > dengan items to submit/return dan refresh dengan items to submit selesai. Sensus komponen tetap 82.1% karena dihitung per event;

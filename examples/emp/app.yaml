@@ -43,6 +43,7 @@ lovs:
 
 navigation:
   - { label: Karyawan, icon: users, page: 1 }
+  - { label: Ringkasan, icon: layout-grid, page: 5 }
   - { label: Mutasi, icon: pencil, page: 4, authorization: pengelola_sdm }
   - { label: Tentang aplikasi, icon: info, page: 3 }
 
@@ -262,3 +263,57 @@ pages:
           - { action: clear, items: [P4_DEPT_TUJUAN, P4_JABATAN_BARU, P4_BERLAKU, P4_KEAHLIAN, P4_SETUJU] }
           - { action: set_value, items: [P4_STATUS], value: TETAP }
           - { action: focus, items: [P4_DEPT_TUJUAN] }
+
+  # Ringkasan: region cards, content row, dan list (A1)
+  - page: 5
+    alias: ringkasan
+    name: Ringkasan
+    regions:
+      - static_id: departemen
+        title: Departemen
+        type: cards
+        source:
+          sql: |
+            select d.nama, d.lokasi, count(k.empno) as jumlah
+                 , replace(to_char(coalesce(sum(k.gaji), 0), 'FM999G999G999'), ',', '.') as total_gaji
+            from departemen d
+            left join karyawan k on k.deptno = d.deptno and k.aktif
+            group by d.nama, d.lokasi
+            order by d.nama
+        display:
+          title: "#NAMA#"
+          subtitle: "#LOKASI#"
+          badge: "#JUMLAH# orang"
+          body: "Gaji per bulan: Rp #TOTAL_GAJI#"
+          icon: building-2
+          per_row: 3
+        empty_text: Belum ada departemen.
+      - static_id: terbaru
+        title: Karyawan terbaru
+        type: content_row
+        col_span: 7
+        page_size: 5
+        source:
+          sql: |
+            select k.empno, k.nama, coalesce(k.jabatan, '-') as jabatan, coalesce(d.nama, '-') as departemen
+                 , to_char(k.tgl_masuk, 'DD-MM-YYYY') as tgl, initcap(k.status_kerja) as status
+            from karyawan k
+            left join departemen d on d.deptno = k.deptno
+            order by k.tgl_masuk desc, k.empno desc
+        display:
+          title: "#NAMA#"
+          subtitle: "#JABATAN# · #DEPARTEMEN#"
+          meta: "Masuk #TGL#"
+          badge: "#STATUS#"
+          initials: "#NAMA#"
+          link: { page: 2, items: { P2_EMPNO: "#EMPNO#" }, clear_cache: "2" }
+      - static_id: pintasan
+        title: Pintasan
+        type: list
+        col_span: 5
+        new_row: false
+        entries:
+          - { label: Daftar karyawan, description: Cari dan unduh data karyawan, icon: users, target: { page: 1 } }
+          - { label: Tambah karyawan, icon: user-plus, target: { page: 2, clear_cache: "2" }, authorization: pengelola_sdm }
+          - { label: Mutasi jabatan, description: Pindahkan karyawan ke departemen lain, icon: pencil, target: { page: 4 } }
+          - { label: Tentang aplikasi, icon: info, target: { page: 3 } }

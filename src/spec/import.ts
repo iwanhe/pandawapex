@@ -30,9 +30,21 @@ export interface ComputationSpec { item: string; point?: string; type: string; e
 export interface ColumnSpec {
    name: string; label?: string; data_type?: string; is_pk?: boolean; hidden?: boolean; link?: Target; searchable?: boolean; sortable?: boolean; format?: 'number' | 'integer' | 'date' | 'datetime';
 }
+/** list / content_row / cards from SQL: text with #COLUMN# substitutions */
+export interface DisplaySpec {
+   title: string; subtitle?: string; body?: string; badge?: string; meta?: string; icon?: string; initials?: string;
+   link?: Target; per_row?: 1 | 2 | 3 | 4;
+}
+/** a fixed entry of a list region */
+export interface ListEntrySpec {
+   label: string; description?: string; icon?: string; badge?: string; target?: Target; authorization?: string; condition?: Condition;
+}
+export const COLLECTION_TYPES = ['list', 'content_row', 'cards'] as const;
 export interface RegionSpec {
-   static_id: string; title?: string; type: 'static' | 'classic_report' | 'form' | 'interactive_report' | 'chart'; template?: string;
+   static_id: string; title?: string;
+   type: 'static' | 'classic_report' | 'form' | 'interactive_report' | 'chart' | 'list' | 'content_row' | 'cards'; template?: string;
    sort?: { column: string; dir?: 'asc' | 'desc' }; chart?: { type: 'bar' | 'pie'; format?: 'number' | 'integer'; value_label?: string };
+   display?: DisplaySpec; entries?: ListEntrySpec[];
    max_download_rows?: number;
    col_span?: number; new_row?: boolean; source?: { sql?: string; table?: string; html?: string };
    page_size?: number; empty_text?: string; columns?: ColumnSpec[]; items?: ItemSpec[]; buttons?: ButtonSpec[];
@@ -140,6 +152,25 @@ function checkSemantics(spec: AppSpec): void {
          if (r.sort && r.type !== 'interactive_report') p.push(`page ${page.page} region ${r.static_id}: sort applies to interactive reports`);
          if (r.sort && r.columns && !r.columns.some(c => c.name.toUpperCase() === r.sort!.column.toUpperCase())) p.push(`page ${page.page} region ${r.static_id}: sort column ${r.sort.column} is not a column`);
          if (r.type === 'chart' && (r.items?.length || r.buttons?.length || r.columns?.length)) p.push(`page ${page.page} region ${r.static_id}: a chart has no items, buttons or columns`);
+         const where = `page ${page.page} region ${r.static_id}`;
+         const collection = (COLLECTION_TYPES as readonly string[]).includes(r.type);
+         if (collection) {
+            if (r.items?.length || r.columns?.length) p.push(`${where}: a ${r.type} region has no items or columns`);
+            if (r.source?.table || r.source?.html) p.push(`${where}: a ${r.type} region reads source.sql only`);
+            if (r.type === 'list') {
+               if (!!r.entries === !!r.source?.sql) p.push(`${where}: a list needs either source.sql (with display) or entries, not both`);
+               if (r.source?.sql && !r.display) p.push(`${where}: a list from source.sql needs display`);
+               if (r.entries && r.display) p.push(`${where}: display only applies to a list from source.sql; entries carry their own text`);
+            } else {
+               if (!r.source?.sql) p.push(`${where}: ${r.type} needs source.sql`);
+               if (!r.display) p.push(`${where}: ${r.type} needs display (at least display.title)`);
+               if (r.entries) p.push(`${where}: entries only apply to a list region`);
+            }
+            if (r.display?.per_row !== undefined && r.type !== 'cards') p.push(`${where}: display.per_row only applies to cards`);
+         } else {
+            if (r.display) p.push(`${where}: display only applies to list, content_row and cards`);
+            if (r.entries) p.push(`${where}: entries only apply to a list region`);
+         }
          if (r.type === 'form') {
             if (!r.source?.table) p.push(`page ${page.page} region ${r.static_id}: form needs source.table`);
             if (!(r.items ?? []).some(i => i.source?.pk)) p.push(`page ${page.page} region ${r.static_id}: form needs an item with source.pk = true`);
@@ -216,6 +247,8 @@ function checkSemantics(spec: AppSpec): void {
       for (const r of page.regions ?? []) {
          for (const c of r.columns ?? []) if (c.link) checkTarget(`page ${page.page} column ${c.name}`, c.link);
          for (const b of r.buttons ?? []) if (b.target) checkTarget(`page ${page.page} button ${b.name}`, b.target);
+         if (r.display?.link) checkTarget(`page ${page.page} region ${r.static_id} display.link`, r.display.link);
+         for (const e of r.entries ?? []) if (e.target) checkTarget(`page ${page.page} region ${r.static_id} entry "${e.label}"`, e.target);
       }
       for (const b of page.branches ?? []) checkTarget(`page ${page.page} branch`, b);
       if (page.breadcrumb_parent !== undefined && !pages.has(page.breadcrumb_parent)) {
@@ -254,6 +287,7 @@ function checkSemantics(spec: AppSpec): void {
          authzRef(`page ${page.page} region ${r.static_id}`, r.authorization);
          for (const it of r.items ?? []) authzRef(`item ${it.name}`, it.authorization);
          for (const b of r.buttons ?? []) authzRef(`page ${page.page} button ${b.name}`, b.authorization);
+         for (const e of r.entries ?? []) authzRef(`page ${page.page} region ${r.static_id} entry "${e.label}"`, e.authorization);
       }
       for (const c of page.computations ?? []) {
          const owner = itemPage.get(c.item);
@@ -489,7 +523,8 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
             [pageId, r.title ?? r.static_id, r.static_id, r.type, sourceType, source, rseq,
              { col_span: r.col_span ?? 12, new_row: r.new_row ?? true }, r.template ?? 'standard',
              { title: r.title ?? null, page_size: r.page_size ?? 15, empty_text: r.empty_text ?? null, max_download_rows: r.max_download_rows ?? 10000,
-               sort: r.sort ? { column: r.sort.column.toUpperCase(), dir: r.sort.dir ?? 'asc' } : null, chart: r.chart ?? null },
+               sort: r.sort ? { column: r.sort.column.toUpperCase(), dir: r.sort.dir ?? 'asc' } : null, chart: r.chart ?? null,
+               display: r.display ?? null, entries: r.entries ?? null },
              r.condition ?? null, authz(r.authorization)]);
          rseq += 10;
          regions++;
