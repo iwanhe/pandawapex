@@ -29,7 +29,7 @@ Isi:
 | **Skema** | skema PostgreSQL tempat tabel aplikasi; kode aplikasi berjalan sebagai role workspace (`ws_<nama>`) | parsing schema |
 | **Aplikasi** | kumpulan halaman dengan alias, mis. `demo`; dibuka di `/r/<workspace>/<alias>` | application |
 | **Halaman** | bernomor (1, 2, 100, …); berisi region, validasi, proses, branch | page |
-| **Region** | blok di halaman: teks/HTML, classic report, Interactive Report, form, grafik | region |
+| **Region** | blok di halaman: teks/HTML, classic report, Interactive Report, form, grafik, list, content row, kartu | region |
 | **Item** | isian di region, bernama `P<halaman>_<NAMA>`, mis. `P2_NAMA` | page item |
 | **Developer** | akun untuk builder (`/builder`) | developer / workspace admin |
 | **Pengguna aplikasi** | akun untuk login ke aplikasi; berlaku untuk semua aplikasi di workspace; akses diatur lewat **grup** | end user + group |
@@ -279,6 +279,7 @@ Di beranda aplikasi, region **Halaman → Tambah halaman**. Pilih jenisnya:
 | --- | --- | --- |
 | **Report + form** | Interactive Report + form dialog; memakai nomor N dan N+1 | tabel |
 | **Report** | Interactive Report hanya baca | tabel, atau **query SQL** |
+| **Kartu** | region kartu dari tabel atau query, hanya baca | tabel, atau **query SQL** |
 | **Form** | form satu baris tabel, sebagai dialog atau halaman biasa | tabel, **Buka sebagai dialog**, **Setelah simpan atau batal, kembali ke** |
 | **Halaman kosong** | satu region teks | nama halaman |
 
@@ -355,6 +356,80 @@ di tab lain atau oleh developer lain*. Isian Anda tetap di formulir. Pilih salah
 - muat ulang halaman untuk melihat versi terbaru dulu, lalu ulangi perubahan Anda.
 
 Hal yang sama berlaku untuk **Properti aplikasi** dan wizard **Tambah halaman**.
+
+### Region list, content row, dan kartu
+
+Tiga jenis region ini menampilkan **kumpulan entri**, bukan tabel. Cocok untuk ringkasan, daftar pintasan, atau daftar
+terbaru. Contohnya ada di aplikasi emp, halaman 5 **Ringkasan**.
+
+| Jenis | Tampilan | Cocok untuk | Padanan APEX |
+| --- | --- | --- | --- |
+| `list` | baris ringkas; seluruh baris adalah link | menu pintasan, navigasi di dalam halaman | List region |
+| `content_row` | baris dengan avatar, judul ber-link, deskripsi, keterangan kecil, badge | daftar terbaru, kotak masuk, aktivitas | Content Row |
+| `cards` | kartu dalam grid (1–4 per baris); judul ber-link menutupi seluruh kartu | ringkasan per kategori, katalog | Cards region |
+
+**Langkah 1. Tulis query-nya.** `content_row` dan `cards` selalu dari `source.sql`. `list` boleh dari `source.sql` atau
+dari entri tetap (`entries`). Setiap kolom query bisa dipakai di tampilan dengan `#NAMA_KOLOM#`.
+
+**Langkah 2. Isi tampilannya (`display`).** Setiap bagian adalah teks yang boleh berisi `#KOLOM#` dan `&ITEM.`:
+
+| Bagian | Isi | Contoh |
+| --- | --- | --- |
+| `title` (wajib) | judul | `"#NAMA#"` |
+| `subtitle` | baris kedua, abu-abu | `"#JABATAN# · #DEPARTEMEN#"` |
+| `body` | isi (kartu dan content row); baris baru ikut tampil | `"Gaji per bulan: Rp #TOTAL_GAJI#"` |
+| `badge` | label kecil di kanan | `"#JUMLAH# orang"` |
+| `meta` | keterangan kecil (tanggal, dsb.) | `"Masuk #TGL#"` |
+| `icon` | nama ikon, atau `#KOLOM#` berisi nama ikon | `building-2` |
+| `initials` | bila tanpa ikon: huruf awal dua kata pertama | `"#NAMA#"` → `AP` |
+| `link` | tujuan saat judul diklik, sama seperti link kolom report | `{ page: 2, items: { P2_EMPNO: "#EMPNO#" }, clear_cache: "2" }` |
+| `per_row` | khusus kartu: jumlah kartu per baris di layar lebar (bawaan 3) | `2` |
+
+Contoh kartu per departemen:
+
+```yaml
+- static_id: departemen
+  title: Departemen
+  type: cards
+  source:
+    sql: |
+      select d.nama, d.lokasi, count(k.empno) as jumlah
+      from departemen d left join karyawan k on k.deptno = d.deptno and k.aktif
+      group by d.nama, d.lokasi order by d.nama
+  display:
+    title: "#NAMA#"
+    subtitle: "#LOKASI#"
+    badge: "#JUMLAH# orang"
+    icon: building-2
+```
+
+Contoh list dengan entri tetap (tanpa query):
+
+```yaml
+- static_id: pintasan
+  title: Pintasan
+  type: list
+  entries:
+    - { label: Daftar karyawan, description: Cari dan unduh data karyawan, icon: users, target: { page: 1 } }
+    - { label: Tambah karyawan, icon: user-plus, target: { page: 2, clear_cache: "2" }, authorization: pengelola_sdm }
+```
+
+Hal yang perlu diketahui:
+
+- **Semua nilai tampil sebagai teks**, tidak pernah sebagai HTML. Nilai dari tabel yang berisi `<b>` atau `&ITEM.` tampil
+  apa adanya.
+- **Link mengikuti hak akses.** Bila pengguna tidak boleh membuka halaman tujuan, judul tampil sebagai teks biasa. Pada list
+  dengan entri tetap, entrinya disembunyikan (sama seperti menu). Entri juga boleh diberi `authorization` dan `condition`.
+- **Paging** sama seperti report: `page_size` entri per halaman (bawaan 15), dengan tombol sebelumnya/berikutnya. List dengan
+  entri tetap tidak berpaging.
+- **Ikon** yang tersedia: `users`, `user`, `user-plus`, `building-2`, `briefcase`, `calendar`, `chart-column`, `mail`,
+  `phone`, `folder`, `package`, `clipboard-list`, `star`, `tag`, `map-pin`, `wallet`, `house`, `info`, `pencil`, `list`,
+  `layout-grid`, `file-text`, dan beberapa lagi. Nama yang tidak dikenal (misalnya dari data) diganti inisial judul.
+- Di ponsel, kartu selalu satu per baris.
+- Di Page Designer, bagian `display` tampil sebagai isian terpisah (**Tampilan: judul**, **Tampilan: subjudul**, …,
+  **Kartu per baris**). `link` dan `entries` diisi sebagai YAML.
+- Wizard **Tambah halaman** punya jenis **Kartu**: dari tabel atau query SQL, kolom teks pertama menjadi judul, kolom teks
+  berikutnya subjudul, dan dua kolom lain menjadi isi. Ubah sesudahnya di Page Designer.
 
 ### Dynamic actions (aksi di browser)
 

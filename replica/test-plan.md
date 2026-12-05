@@ -399,3 +399,27 @@ Tidak dijalankan: sesi habis saat memanggil server (butuh 1 jam idle; tercakup D
 | --- | --- | --- | --- | --- |
 | DA-H7' | browser | `execute_server_code` gagal: item `items_to_return` dikosongkan (sebelumnya nilai lama tetap tampil) | e2e | ✅ |
 | CP3-12 | builder | daftar masalah spec diberi keterangan bahasa Indonesia dan arti istilah | int (b5 DA3) | ✅ |
+
+## A1 sesi 1: region list, content row, cards (2026-12-05)
+
+Tes: `test/regions.test.ts` (int), tambahan di `test/export.test.ts`, `test/b4.test.ts`, `test/b5.test.ts`, dan
+`e2e/regions.spec.ts` (desktop + mobile). Contoh: emp halaman 5 **Ringkasan**.
+
+| ID | Area | Jenis | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- | --- |
+| R-S1 | spec | negatif | 16 kesalahan ditolak: tanpa source/display, list dengan keduanya atau tanpa keduanya, `per_row` di selain kartu, display di report, item di kartu, source tabel, link/entri ke halaman yang tidak ada, item tujuan di halaman lain, otorisasi tak dikenal, `per_row` 5, judul kosong | int | ✅ |
+| R-S2 | spec | happy | ekspor → impor → ekspor identik; urutan kunci `display` dan entri seperti ditulis orang | int | ✅ |
+| R-R1 | render | happy | kartu per departemen (ikon, subjudul, badge, isi), 5 karyawan terbaru (inisial, link dialog, meta, badge, paging), list pintasan (seluruh baris link); menu memuat Ringkasan | int | ✅ |
+| R-R2 | render | keamanan | pengguna tanpa SDM: content row tanpa link; entri ke halaman tertutup (otorisasi entri dan otorisasi halaman) hilang | int, e2e | ✅ |
+| R-R3 | render | keamanan | nilai berisi `<img onerror>` dan `&APP_USER.` tampil sebagai teks apa adanya | int | ✅ |
+| R-R4 | render | tepi | kosong (empty_text), query gagal (pesan), ikon tak dikenal → inisial, `&ITEM.` di template diisi | int | ✅ |
+| R-B1 | builder | happy | wizard Tambah halaman **Kartu** dari tabel dan dari SQL; judul = kolom teks pertama | int | ✅ |
+| R-B2 | builder | happy/negatif | Page Designer: `display` sebagai isian terpisah, kartu per baris (angka) tersimpan sebagai angka, pilihan tak dikenal 422; entri sebagai YAML | int | ✅ |
+| R-H1 | browser | happy | Ringkasan: axe bersih, tanpa scroll ke samping, grid 3 kolom (desktop) / 1 kolom (390 px), dua region 7:5 berdampingan | e2e | ✅ setelah fix (BUG-012) |
+| R-H2 | browser | happy | Tab ke judul content row, Enter membuka form karyawan di dialog, Esc menutup | e2e | ✅ |
+| R-H3 | browser | happy | klik di sisi kanan baris (bukan di judul) tetap membuka dialog; baris list berpindah halaman | e2e | ✅ |
+
+Run: `npm test` 246/246, e2e 140/140 (2 skip). Bug baru: BUG-012 (S3, bug lama dari M1: `col_span` 1, 2, 5, 7, 10, 11 tanpa
+lebar), diperbaiki dengan tes yang gagal lebih dulu. Dua kegagalan tes e2e lain adalah kesalahan tes (jumlah departemen yang
+ditambah spec lain; baris di luar layar ponsel).
+

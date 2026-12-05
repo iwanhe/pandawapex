@@ -35,12 +35,12 @@ describe('create page wizard (B4)', () => {
       assert.match(home.body, /href="\/builder\/apps\/emp\/pages\/new"/);
       const r = await dev.get(URL_NEW);
       assert.equal(r.statusCode, 200);
-      for (const k of ['report_form', 'report', 'form', 'blank']) assert.match(r.body, new RegExp(`name="kind" value="${k}"`));
+      for (const k of ['report_form', 'report', 'cards', 'form', 'blank']) assert.match(r.body, new RegExp(`name="kind" value="${k}"`));
       assert.match(r.body, /name="kind" value="report_form" aria-labelledby="kind-report_form" aria-describedby="kind-report_form-text" checked/);
-      assert.match(r.body, /id="page" name="page" inputmode="numeric" required value="5"/);
+      assert.match(r.body, /id="page" name="page" inputmode="numeric" required value="6"/);
       assert.match(r.body, /<option value="karyawan">karyawan<\/option>/);
       assert.match(r.body, /<option value="jabatan">jabatan \(report saja\)<\/option>/);
-      assert.match(r.body, /<option value="5">5\. |<option value="1" selected>1\. Karyawan<\/option>/);
+      assert.match(r.body, /<option value="6">6\. |<option value="1" selected>1\. Karyawan<\/option>/);
    });
 
    test('F02: report + form from a table, then used by an application user', async () => {
@@ -50,8 +50,8 @@ describe('create page wizard (B4)', () => {
       assert.equal(r.headers.location, '/builder/apps/emp');
       assert.match((await dev.get('/builder/apps/emp')).body, /Halaman 10 dan 11 \(Departemen\) ditambahkan/);
       const spec = await exportSpec(env.pool, env.ws, 'emp');
-      assert.deepEqual(spec.pages.map(p => p.page), [1, 2, 3, 4, 10, 11]);
-      assert.deepEqual(spec.navigation!.map(n => n.page), [1, 4, 3, 10]);
+      assert.deepEqual(spec.pages.map(p => p.page), [1, 2, 3, 4, 5, 10, 11]);
+      assert.deepEqual(spec.navigation!.map(n => n.page), [1, 5, 4, 3, 10]);
       assert.equal(spec.pages.find(p => p.page === 11)!.mode, 'modal');
       const v = await env.pool.query(`select v.imported_by from rpx.app_versions v join rpx.applications a on a.id = v.app_id where a.alias = 'emp' order by imported_at desc`);
       assert.equal(v.rowCount, before.rows[0].n + 1);
@@ -104,6 +104,28 @@ describe('create page wizard (B4)', () => {
       const out = await u.get(`${env.base}/20`);
       assert.equal(out.statusCode, 200);
       assert.match(out.body, /Gudang Bahan Baku/);
+   });
+
+   test('A1: cards from a table and from SQL; the first text column becomes the title', async () => {
+      const r = await add({ kind: 'cards', source: 'table', page: '24', table: 'departemen', nav: '1' });
+      assert.equal(r.statusCode, 303, r.body.slice(0, 800));
+      const spec = await exportSpec(env.pool, env.ws, 'emp');
+      const p = spec.pages.find(x => x.page === 24)!;
+      assert.equal(p.regions![0]!.type, 'cards');
+      assert.deepEqual(p.regions![0]!.display, { title: '#NAMA#', subtitle: '#LOKASI#', initials: '#NAMA#' });
+      assert.ok(spec.navigation!.some(n => n.page === 24 && n.icon === 'layout-grid'));
+      const s2 = await add({ kind: 'cards', source: 'sql', name: 'Kartu SQL', page: '25',
+         sql: 'select nama, jabatan, gaji, tgl_masuk from karyawan;' });
+      assert.equal(s2.statusCode, 303, s2.body.slice(0, 800));
+      const p2 = (await exportSpec(env.pool, env.ws, 'emp')).pages.find(x => x.page === 25)!;
+      assert.deepEqual(p2.regions![0]!.display, { title: '#NAMA#', subtitle: '#JABATAN#', body: 'Gaji: #GAJI#\nTgl masuk: #TGL_MASUK#', initials: '#NAMA#' });
+      const u = new Browser(env);
+      await u.login('iwan');
+      const out = await u.get(`${env.base}/25`);
+      assert.equal(out.statusCode, 200);
+      assert.match(out.body, /<ul class="r-cards r-cards--3" role="list" aria-label="Kartu SQL">/);
+      assert.match(out.body, /<p class="r-card__body">Gaji: \d/);
+      assert.equal(p2.regions![0]!.page_size, 12, 'twelve cards per page');
    });
 
    test('F02: SQL that cannot become a report is explained, and nothing runs for real', async () => {

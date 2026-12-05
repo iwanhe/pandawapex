@@ -193,6 +193,33 @@ pages:
         type: chart
         chart: { type: bar, format: integer, value_label: Rp }
         source: { sql: "select 'a', 1" }
+      - static_id: kartu
+        type: cards
+        page_size: 6
+        source: { sql: "select 1 as id, 'A' as nama" }
+        display:
+          title: "#NAMA#"
+          subtitle: Sub
+          body: "Isi #ID#"
+          badge: "#ID#"
+          meta: Meta
+          icon: users
+          initials: "#NAMA#"
+          link: { page: 1, items: { P1_Q: "#ID#" }, clear_cache: "1" }
+          per_row: 2
+      - static_id: baris
+        type: content_row
+        source: { sql: "select 'A' as nama" }
+        display: { title: "#NAMA#", meta: m }
+      - static_id: pintas
+        type: list
+        entries:
+          - { label: Satu, description: Ke satu, icon: house, badge: "3", target: { page: 1 }, authorization: admin, condition: { never: true } }
+          - { label: Teks saja }
+      - static_id: pintas_sql
+        type: list
+        source: { sql: "select 'A' as nama" }
+        display: { title: "#NAMA#", link: { page: 1 } }
     computations:
       - { item: P2_D, type: sql_expression, expression: "now()::text" }
       - { item: P2_S, point: after_submit, type: item, expression: P2_ID, condition: { request_equals: SIMPAN } }
@@ -263,6 +290,9 @@ pages:
          assert.match(yaml, /- \{ action: submit_page \}\n/, 'the request of a click action defaults to its button');
          assert.match(yaml, /- \{ action: show, items: \[ P2_R \], regions: \[ ir \], buttons: \[ HAPUS \] \}/, 'on_load default left out');
          assert.match(yaml, /on_load: false \}/);
+         assert.match(yaml, /source: \{ sql: "select 1 as id, 'A' as nama" \}\n {8}display:\n {10}title: "#NAMA#"\n {10}subtitle: Sub\n {10}body: "Isi #ID#"/, 'display keys in the order a person writes them');
+         assert.match(yaml, /link: \{ page: 1, items: \{ P1_Q: "#ID#" \}, clear_cache: "1" \}\n {10}per_row: 2/);
+         assert.match(yaml, /- label: Satu\n {12}description: Ke satu\n {12}icon: house\n {12}badge: "3"\n {12}target: \{ page: 1 \}\n {12}authorization: admin\n {12}condition: \{ never: true \}\n {10}- \{ label: Teks saja \}/);
       } finally {
          await env.close();
       }

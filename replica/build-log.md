@@ -412,3 +412,27 @@ event/kondisi/aksi, contoh per kasus, padanan istilah APEX, keamanan, dan daftar
 BUG-011 (PR #27): teks builder disimpan dengan LF. Dua catatan "to check": item `items_to_return` dikosongkan saat kode
 server gagal; daftar masalah spec di builder diberi keterangan dan arti istilah berbahasa Indonesia (pesannya sendiri tetap
 sama dengan `rpx app check`). Dokumen Project (bugs, test-plan, build-log) disinkronkan.
+
+## A1 sesi 1: region list, content row, cards (2026-12-05), done
+
+| bagian | status | catatan |
+| --- | --- | --- |
+| Spec | done | `type: list / content_row / cards`; `display` (title, subtitle, body, badge, meta, icon, initials, link, per_row) berisi teks dengan `#KOLOM#`; list boleh `entries` tetap dengan `authorization` dan `condition` |
+| Engine | done | `src/engine/collection.ts`: query dengan paging seperti report, nilai selalu teks, link mengikuti hak akses, avatar ikon atau inisial, judul ber-link menutupi kartu/baris (`.r-stretch::after`) |
+| Database | done | migrasi `0008_region_content_row.sql` (cards dan list sudah ada sejak 0001) |
+| Builder | done | Page Designer: `display` sebagai isian terpisah; wizard Tambah halaman: jenis **Kartu** |
+| Ikon | done | 15 ikon Lucide baru (building-2, briefcase, calendar, chart-column, mail, phone, folder, package, clipboard-list, star, tag, map-pin, wallet, user-plus, arrow-right) |
+| Contoh | done | emp halaman 5 Ringkasan, di menu |
+
+Verifikasi: `npm test` 246/246 (+23 di `test/regions.test.ts`), e2e 140/140 (+4 × 2 viewport, axe bersih), screenshot
+`A1-ringkasan` (1440 dan 390). Parity 71.0 → 71.8, sensus komponen 82.1% → 83.2%.
+
+Lebih sulit dari perkiraan:
+- **Bug grid lama (BUG-012).** Tangkapan layar desktop memperlihatkan dua region yang menyusut jadi satu kolom: CSS hanya
+  punya lebar untuk `col_span` 3, 4, 6, 8, 9, 12. Sudah ada sejak M1, tidak terlihat karena contoh selama ini memakai lebar itu.
+- **Urutan kunci jsonb.** PostgreSQL menyimpan kunci objek dengan urutannya sendiri; ekspor menulis ulang `display` dan entri
+  dalam urutan yang dipakai orang supaya diff Git tetap rapi.
+- **Enum berupa angka** (kartu per baris) di editor Page Designer: pilihan dibandingkan sebagai teks lalu disimpan dengan tipe aslinya.
+
+Belum (A1 sesi 2): tabs (padanan Region Display Selector) dan dynamic content. Belum di kartu: gambar/media, aksi per kartu.
+

@@ -21,9 +21,9 @@ START = re.compile(r'^(\s*)(%s) (\S+) \($' % '|'.join(KINDS))
 SUPPORT = {
     'region': {
         'staticContent': 'yes', 'classicReport': 'yes', 'interactiveReport': 'partial', 'form': 'yes',
-        'breadcrumb': 'partial', 'interactiveGrid': 'no', 'cards': 'no', 'facetedSearch': 'no', 'chart': 'partial',
-        'list': 'no', 'tree': 'no', 'map': 'no', 'calendar': 'no', 'plsqlDynamicContent': 'no', 'smartFilters': 'no',
-        'searchRegion': 'no', 'contentRow': 'no', 'dynamicContent': 'no', 'templateComponent': 'no',
+        'breadcrumb': 'partial', 'interactiveGrid': 'no', 'cards': 'partial', 'facetedSearch': 'no', 'chart': 'partial',
+        'list': 'partial', 'tree': 'no', 'map': 'no', 'calendar': 'no', 'plsqlDynamicContent': 'no', 'smartFilters': 'no',
+        'searchRegion': 'no', 'contentRow': 'partial', 'themeTemplateComponent/contentRow': 'partial', 'dynamicContent': 'no', 'templateComponent': 'no',
     },
     'pageItem': {
         'textField': 'yes', 'textarea': 'yes', 'hidden': 'yes', 'displayOnly': 'yes', 'datePicker': 'yes',
