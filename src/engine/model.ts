@@ -48,6 +48,18 @@ export interface RegionDef {
    /** interactive report sort until the user picks one */
    defaultSort: { col: string; dir: 'asc' | 'desc' } | null;
    chart: { type: 'bar' | 'pie'; format?: string; value_label?: string } | null;
+   /** list / content_row / cards from SQL: text templates with #COLUMN# */
+   display: DisplayDef | null;
+   /** list region with fixed entries */
+   entries: ListEntryDef[];
+}
+export interface DisplayDef {
+   title: string; subtitle?: string; body?: string; badge?: string; meta?: string; icon?: string; initials?: string;
+   link?: Target; per_row?: number;
+}
+export interface ListEntryDef {
+   label: string; description: string | null; icon: string | null; badge: string | null; target: Target | null;
+   authzId: string | null; condition: Condition | null;
 }
 export interface ValidationDef {
    name: string; type: string; expression: string | null; errorMsg: string; item: string | null; whenButton: string | null; condition: Condition | null;
@@ -193,6 +205,11 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
          maxDownloadRows: r.attributes?.max_download_rows ?? 10000,
          defaultSort: r.attributes?.sort ? { col: r.attributes.sort.column, dir: r.attributes.sort.dir } : null,
          chart: r.attributes?.chart ?? null,
+         display: r.attributes?.display ?? null,
+         entries: (r.attributes?.entries ?? []).map((e: any): ListEntryDef => ({
+            label: e.label, description: e.description ?? null, icon: e.icon ?? null, badge: e.badge ?? null, target: e.target ?? null,
+            authzId: e.authorization ? authzQ.find(a => a.name === e.authorization)?.id ?? null : null, condition: e.condition ?? null,
+         })),
          columns: colsQ.filter(c => c.region_id === r.id).map(c => ({
             name: c.name, label: c.label, dataType: c.data_type, isPk: c.is_pk, hidden: c.hidden, link: c.link,
             searchable: c.searchable, sortable: c.sortable, format: c.format_mask,

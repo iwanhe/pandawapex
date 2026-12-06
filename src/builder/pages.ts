@@ -15,10 +15,11 @@ import { appUrl, shell, specTermsHtml } from './views.ts';
 // spec, the new pages are appended, and the spec is imported again, so the result goes through the same checks and
 // lands in the version history like any other change.
 
-export type PageKind = 'report_form' | 'report' | 'form' | 'blank';
+export type PageKind = 'report_form' | 'report' | 'cards' | 'form' | 'blank';
 const KINDS: { kind: PageKind; title: string; text: string }[] = [
    { kind: 'report_form', title: 'Report + form', text: 'Interactive Report dari tabel, dengan form dialog untuk tambah, ubah, dan hapus. Memakai dua nomor halaman.' },
    { kind: 'report', title: 'Report', text: 'Interactive Report dari tabel atau query SQL, hanya baca.' },
+   { kind: 'cards', title: 'Kartu', text: 'Kartu dari tabel atau query SQL: judul, subjudul, dan isi per baris. Hanya baca.' },
    { kind: 'form', title: 'Form', text: 'Form untuk satu baris tabel: tambah, ubah, hapus.' },
    { kind: 'blank', title: 'Halaman kosong', text: 'Satu region teks; isinya diubah lewat spec atau Page Designer.' },
 ];
@@ -84,6 +85,23 @@ function sqlReportPage(page: number, alias: string, label: string, sql: string, 
    };
 }
 
+/** Cards from a query: the first text column is the title, the next the subtitle, up to two more go in the body. */
+function cardsPage(page: number, alias: string, label: string, sql: string, cols: { name: string; text: boolean; pk: boolean }[]): Record<string, unknown> {
+   const tag = (c: { name: string }) => `#${c.name.toUpperCase()}#`;
+   const rest = cols.filter(c => !c.pk);
+   const title = rest.find(c => c.text) ?? cols[0];
+   const subtitle = rest.find(c => c.text && c !== title);
+   const body = rest.filter(c => c !== title && c !== subtitle).slice(0, 2);
+   const display: Record<string, unknown> = { title: tag(title) };
+   if (subtitle) display.subtitle = tag(subtitle);
+   if (body.length) display.body = body.map(c => `${humanize(c.name.toLowerCase())}: ${tag(c)}`).join('\n');
+   display.initials = tag(title);
+   return {
+      page, alias, name: label,
+      regions: [{ static_id: 'kartu', title: label, type: 'cards', page_size: 12, empty_text: 'Belum ada data.', source: { sql }, display }],
+   };
+}
+
 function blankPage(page: number, alias: string, name: string): Record<string, unknown> {
    return {
       page, alias, name,
@@ -133,17 +151,17 @@ export function pageWizardView(dev: DevSession, d: ViewData, f: PageForm, e: Rec
         <p class="r-help" id="page-help">Report + form juga memakai nomor berikutnya untuk form. Terakhir dipakai: ${d.nextPage - 1}.</p>${err('page')}</div>
     </div></div>
   </section>
-  <section class="r-region" aria-labelledby="source-title" data-show-for="report_form report form">
+  <section class="r-region" aria-labelledby="source-title" data-show-for="report_form report cards form">
     <div class="r-region__header"><h2 class="r-region__title" id="source-title">Sumber data</h2></div>
     <div class="r-region__body"><div class="r-form">
-      <fieldset class="r-field r-fieldset r-col-12" data-show-for="report">
+      <fieldset class="r-field r-fieldset r-col-12" data-show-for="report cards">
         <legend class="r-label">Ambil dari</legend>
         <div class="r-choice-group r-choice-group--inline">
           <label class="r-choice"><input type="radio" name="source" value="table"${attrIf('checked', f.source === 'table')}> Tabel</label>
           <label class="r-choice"><input type="radio" name="source" value="sql"${attrIf('checked', f.source === 'sql')}> Query SQL</label>
         </div>
       </fieldset>
-      <div class="r-field r-col-12" data-show-for="report_form report form" data-show-source="table">
+      <div class="r-field r-col-12" data-show-for="report_form report cards form" data-show-source="table">
         <label class="r-label" for="table">Tabel di skema ${d.app.parsingSchema}</label>
         <select class="r-input r-mono" id="table" name="table"${inv('table', reasons.length ? 'table-help' : undefined)}>
           <option value="">- Pilih tabel -</option>${d.tables.map(tableOpt)}</select>
@@ -151,7 +169,7 @@ export function pageWizardView(dev: DevSession, d: ViewData, f: PageForm, e: Rec
            <ul>${reasons.map(t => html`<li><span class="r-mono">${t.name}</span>: ${t.reason}</li>`)}</ul></details>` : ''}
         ${err('table')}
       </div>
-      <div class="r-field r-col-12" data-show-for="report" data-show-source="sql">
+      <div class="r-field r-col-12" data-show-for="report cards" data-show-source="sql">
         <label class="r-label" for="sql">Query SQL</label>
         <textarea class="r-input r-mono r-spec-text r-sql-text" id="sql" name="sql" rows="8" spellcheck="false"${inv('sql', 'sql-help')}>${f.sql}</textarea>
         <p class="r-help" id="sql-help">SELECT atau WITH. Bind item seperti <code>:P1_CARI</code> boleh dipakai. Query dicoba sebagai role workspace dengan skema ${d.app.parsingSchema}, tanpa mengambil data.</p>
@@ -226,15 +244,16 @@ export function registerPages(app: FastifyInstance, ctx: PagesContext): void {
       else if (needs.some(n => used.has(n))) e.page = `Nomor ${needs.filter(n => used.has(n)).join(' dan ')} sudah dipakai. Nomor bebas berikutnya: ${d.nextPage}.`;
       if (f.name.length > 120) e.name = 'Nama halaman paling panjang 120 karakter.';
 
-      const fromTable = f.kind === 'report_form' || f.kind === 'form' || (f.kind === 'report' && f.source === 'table');
+      const readOnly = f.kind === 'report' || f.kind === 'cards';
+      const fromTable = f.kind === 'report_form' || f.kind === 'form' || (readOnly && f.source === 'table');
       const t = d.tables.find(x => x.name === f.table);
       if (fromTable) {
          if (!f.table) e.table = 'Pilih tabel.';
          else if (!t) e.table = `Tabel "${f.table}" tidak ada di skema ${d.a.parsingSchema}.`;
-         else if (f.kind === 'report' ? t.build === 'none' : t.build !== 'form') e.table = `${t.name}: ${t.reason ?? 'tidak bisa dipakai.'}`;
+         else if (readOnly ? t.build === 'none' : t.build !== 'form') e.table = `${t.name}: ${t.reason ?? 'tidak bisa dipakai.'}`;
       }
       let columns: SqlColumn[] = [];
-      if (f.kind === 'report' && f.source === 'sql') {
+      if (readOnly && f.source === 'sql') {
          if (!f.sql.trim()) e.sql = 'Query SQL wajib diisi.';
          else {
             const r = await describeSql(pool, d.role, d.a.parsingSchema, f.sql);
@@ -258,6 +277,15 @@ export function registerPages(app: FastifyInstance, ctx: PagesContext): void {
          added.push(tableFormPage(t!, no + 1, { alias: uniqueAlias(`${alias}-form`, aliases), label, returnPage: no, modal: true, lovs }));
       } else if (f.kind === 'report') {
          added.push(f.source === 'sql' ? sqlReportPage(no, alias, label, f.sql, columns) : tableReportPage(t!, no, { alias, label }));
+      } else if (f.kind === 'cards') {
+         if (f.source === 'sql') added.push(cardsPage(no, alias, label, `${f.sql.trim().replace(/;+\s*$/, '')}\n`, columns.map(c => ({ name: c.name, text: c.type === 'text', pk: false }))));
+         else {
+            const region = (tableReportPage(t!, no, { alias, label }).regions as { source: { sql: string }; columns: { name: string }[] }[])[0];
+            const kinds = new Map(t!.columns.map(c => [c.name.toUpperCase(), c]));
+            added.push(cardsPage(no, alias, label, region.source.sql, region.columns.map(c => ({
+               name: c.name, pk: t!.pk.includes(c.name.toLowerCase()), text: ['text', 'longtext', undefined].includes(kinds.get(c.name)?.kind),
+            }))));
+         }
       } else if (f.kind === 'form') {
          added.push(tableFormPage(t!, no, { alias, label, returnPage: Number(f.returnPage), modal: f.modal, lovs }));
       } else {
@@ -265,7 +293,7 @@ export function registerPages(app: FastifyInstance, ctx: PagesContext): void {
       }
       if (!Object.keys(lovs).length) delete spec.lovs;
       spec.pages.push(...(added as unknown as AppSpec['pages']));
-      if (f.nav) (spec.navigation ??= []).push({ label, icon: f.kind === 'blank' ? 'file-text' : 'list', page: no } as never);
+      if (f.nav) (spec.navigation ??= []).push({ label, icon: f.kind === 'blank' ? 'file-text' : f.kind === 'cards' ? 'layout-grid' : 'list', page: no } as never);
 
       try {
          await ctx.importText(s, specToYaml(spec, { workspace: s.workspace, exportedBy: ctx.importedBy(s) }), { alias: d.a.alias, hash: d.version });

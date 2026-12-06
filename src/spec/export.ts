@@ -95,6 +95,16 @@ export async function exportSpec(c: pg.PoolClient | pg.Pool, workspace: string, 
       position: unless(r.position, 'next'), condition: cond(r.condition), authorization: authzOf(r.authz_scheme_id),
    } as ButtonSpec);
 
+   // jsonb keeps its own key order: write these back in the order a person writes them
+   const targetOf = (t: Row | undefined) => t ? clean({ page: t.page, items: t.items, clear_cache: t.clear_cache ?? undefined }) : undefined;
+   const displayOf = (d: Row | null | undefined) => d ? clean({
+      title: d.title, subtitle: d.subtitle, body: d.body, badge: d.badge, meta: d.meta, icon: d.icon, initials: d.initials,
+      link: targetOf(d.link), per_row: d.per_row,
+   }) : undefined;
+   const entryOf = (e: Row) => clean({
+      label: e.label, description: e.description, icon: e.icon, badge: e.badge, target: targetOf(e.target),
+      authorization: e.authorization, condition: e.condition ? cond(e.condition) : undefined,
+   });
    const region = (r: Row): RegionSpec => {
       const at: Row = r.attributes ?? {};
       const source = r.source === null ? undefined
@@ -104,7 +114,8 @@ export async function exportSpec(c: pg.PoolClient | pg.Pool, workspace: string, 
          sort: at.sort ? clean({ column: at.sort.column, dir: unless(at.sort.dir, 'asc') }) : undefined,
          chart: at.chart ?? undefined, max_download_rows: unless(at.max_download_rows ?? 10000, 10000),
          col_span: unless(r.grid?.col_span ?? 12, 12), new_row: unless(r.grid?.new_row ?? true, true),
-         source, page_size: unless(at.page_size ?? 15, 15), empty_text: at.empty_text ?? undefined,
+         source, display: displayOf(at.display), entries: at.entries ? at.entries.map(entryOf) : undefined,
+         page_size: unless(at.page_size ?? 15, 15), empty_text: at.empty_text ?? undefined,
          columns: columns.filter(x => x.region_id === r.id).map(column),
          items: items.filter(x => x.region_id === r.id).map(item),
          buttons: buttons.filter(x => x.region_id === r.id).map(button),

@@ -6,6 +6,7 @@ import { enterUserCode, leaveUserCode, quoteIdent, quoteQualified, readUserCodeI
 import { Evaluator, runComputations } from './guard.ts';
 import { formatValue, renderInteractiveReport } from './ir.ts';
 import { renderChart } from './chart.ts';
+import { renderCollection } from './collection.ts';
 import { absentMeansEmpty, checkValue, itemsHtml, postedValue, shownText, typeChecks } from './items.ts';
 import { attrIf, html, raw, type SafeHtml } from './html.ts';
 import type { ButtonDef, DaActionDef, ItemDef, NavDef, PageDef, ProcessDef, RegionDef, Target } from './model.ts';
@@ -47,7 +48,7 @@ export function pageUrl(ctx: Ctx, page: number, items: Record<string, string> = 
 }
 
 /** #COL# substitution from a report row (case-insensitive column names). */
-function rowSubstitute(text: string, row: Record<string, string | null>): string {
+export function rowSubstitute(text: string, row: Record<string, string | null>): string {
    return text.replace(/#([A-Za-z_][A-Za-z0-9_$]*)#/g, (m, col: string) => {
       const key = col.toUpperCase();
       return key in row ? row[key] ?? '' : m;
@@ -353,6 +354,9 @@ async function renderRegion(v: View, r: RegionDef): Promise<SafeHtml> {
       flush = true;
    } else if (r.type === 'chart') {
       body = await renderChart(v, r);
+   } else if (r.type === 'list' || r.type === 'content_row' || r.type === 'cards') {
+      body = await renderCollection(v, r);
+      flush = r.type !== 'cards';
    } else if (r.type === 'interactive_report') {
       body = await renderInteractiveReport(v, r);
       flush = true;
@@ -422,9 +426,6 @@ async function classicReport(v: View, r: RegionDef): Promise<SafeHtml> {
          <p class="r-empty__title">${filtered ? 'Tidak ada data yang cocok' : 'Belum ada data'}</p>
          <p>${r.emptyText ?? (filtered ? 'Ubah kata kunci pencarian untuk melihat data lain.' : 'Data akan tampil di sini setelah ditambahkan.')}</p></div>`;
    }
-   const first = (pageNo - 1) * size + 1;
-   const last = first + rows.length - 1;
-   const nav = (n: number) => pageUrl(ctx, page.no, {}, '', { [pageParam]: String(n) }) + `#${r.staticId}`;
    return html`${searchBar}
    <div class="r-table-wrap" tabindex="0" role="group" aria-label="Tabel ${r.title ?? r.staticId}">
      <table class="r-table">
@@ -437,13 +438,22 @@ async function classicReport(v: View, r: RegionDef): Promise<SafeHtml> {
        })}</tr>`)}</tbody>
      </table>
    </div>
-   ${pageNo === 1 && !hasMore ? '' : html`<div class="r-pagination">
-     <span>Baris ${first}–${last}${hasMore ? '' : html` dari ${last}`}</span>
+   ${pagination(v, r, pageNo, rows.length, hasMore)}`;
+}
+
+/** "Baris 6–10" with previous / next links (nothing when everything fits on one page). */
+export function pagination(v: View, r: RegionDef, pageNo: number, count: number, hasMore: boolean, noun = 'Baris'): SafeHtml {
+   if (pageNo === 1 && !hasMore) return html``;
+   const first = (pageNo - 1) * r.pageSize + 1;
+   const last = first + count - 1;
+   const nav = (n: number) => pageUrl(v.ctx, v.page.no, {}, '', { [`p_${r.staticId}`]: String(n) }) + `#${r.staticId}`;
+   return html`<div class="r-pagination">
+     <span>${noun} ${first}–${last}${hasMore ? '' : html` dari ${last}`}</span>
      <nav class="r-pagination__nav" aria-label="Halaman ${r.title ?? ''}">
        ${pageNo > 1 ? html`<a class="r-btn r-btn--sm r-btn--icon" href="${nav(pageNo - 1)}" aria-label="Halaman sebelumnya">${icon('chevron-left')}</a>` : html`<span class="r-btn r-btn--sm r-btn--icon" aria-disabled="true">${icon('chevron-left')}</span>`}
        ${hasMore ? html`<a class="r-btn r-btn--sm r-btn--icon" href="${nav(pageNo + 1)}" aria-label="Halaman berikutnya">${icon('chevron-right')}</a>` : html`<span class="r-btn r-btn--sm r-btn--icon" aria-disabled="true">${icon('chevron-right')}</span>`}
      </nav>
-   </div>`}`;
+   </div>`;
 }
 
 /** Button markup, or null when its authorization/condition fails or it points to a page the user may not open. */

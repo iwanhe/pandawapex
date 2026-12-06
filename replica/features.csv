@@ -36,7 +36,7 @@ Page Designer: layout grid drag-drop,builder,should,yes,no,
 IR saved reports (private/public/default),regions,should,yes,no,F05
 IR control break + aggregate + highlight,regions,should,yes,no,
 Faceted search,regions,should,yes,no,
-Cards region,regions,should,yes,no,
+Cards region,regions,should,yes,partial,"A1: cards dari SQL (judul, subjudul, isi, badge, ikon/inisial, link, 1-4 per baris); belum: gambar/media, aksi per kartu, pencarian"
 File upload item,items,should,yes,no,simpan ke bytea atau object storage
 Export / import aplikasi sebagai spec file (YAML),lifecycle,should,yes,yes,"B1: rpx app export + Ekspor/Impor di builder, unduh versi dari riwayat; ekspor-impor bolak-balik tanpa perubahan (test/export.test.ts)"
 Page locking antar developer,builder,should,yes,partial,"B5: deteksi konflik optimistis (token versi = spec hash); simpan kedua ditolak 409 dengan isian tetap. Belum: kunci halaman eksplisit"
@@ -73,3 +73,5 @@ Progressive Web App,ui,skip,yes,skip,di luar slice
 Data Reporter / Search Configurations,regions,skip,yes,skip,di luar slice
 Nama dan branding Oracle APEX,brand,skip,yes,skip,butuh nama sendiri (/replica-brand)
 Instance cloud oracleapex.com / OCI APEX Service,hosting,skip,yes,skip,layanan Oracle
+List region (statis atau dari SQL),regions,should,yes,yes,"A1: entri tetap dengan otorisasi/kondisi per entri, atau dari SQL; link ke halaman terlarang disembunyikan"
+Content row region,regions,should,yes,partial,"A1: avatar (ikon/inisial), judul ber-link, deskripsi, meta, badge; belum: tombol aksi per baris, pilihan (checkbox)"

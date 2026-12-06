@@ -145,6 +145,14 @@ git push origin fase3-checkpoint
 `git log -1` harus menampilkan commit merge PR #26. Untuk kembali melihat kode pada checkpoint ini nanti:
 `git checkout fase3-checkpoint` (kembali ke versi terbaru dengan `git checkout main`).
 
+## Setelah checkpoint 3
+
+| PR | Isi |
+| --- | --- |
+| #27 | Teks dari kotak isian builder disimpan dengan LF, bukan CRLF (BUG-011) |
+| #28 | Isian `items_to_return` dikosongkan saat kode server gagal; arti istilah di bawah daftar masalah spec |
+| #29 | **Region list, content row, dan kartu** (A1 sesi 1), jenis halaman **Kartu** di wizard, contoh emp halaman 5 *Ringkasan*; perbaikan lebar kolom grid (BUG-012). **Butuh migrasi `0008`**: setelah `git pull`, jalankan langkah 4 dan 5 di atas (`db migrate`, `demo setup`) |
+
 ## Langkah berikutnya
 
 1. Catatan dari uji lokal Tim PANDAWA diperbaiki lebih dulu.

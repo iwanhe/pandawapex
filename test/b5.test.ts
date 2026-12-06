@@ -298,7 +298,7 @@ describe('page designer (B5)', () => {
       const s = await spec();
       assert.equal(s.name, 'Data Karyawan KCSI');
       assert.deepEqual(s.substitutions, { COMPANY: 'KCSI', KOTA: 'Kudus' });
-      assert.equal(s.pages.length, 4, 'pages are untouched');
+      assert.equal(s.pages.length, 5, 'pages are untouched');
       const bad = await dev.post('/builder/apps/emp/properties', { ...formFields((await dev.get('/builder/apps/emp/properties')).body), 'f.home_page': '404' });
       assert.equal(bad.statusCode, 422);
       assert.match(bad.body, /Perubahan tidak dapat disimpan/);
@@ -326,6 +326,26 @@ describe('page designer (B5)', () => {
       assert.doesNotMatch(String(da0.code), /\r/);
       const out = await dev.get('/builder/apps/emp/export');
       assert.doesNotMatch(out.body, /\\r/, 'the export has no quoted \\r strings');
+   });
+
+   test('A1: a cards region shows its display as separate fields; cards per row is a choice; entries are YAML', async () => {
+      const r = await dev.get(`${P(5)}?node=region:0`);
+      assert.equal(r.statusCode, 200);
+      assert.match(r.body, /<option value="cards" selected>cards<\/option>/);
+      for (const k of ['title', 'subtitle', 'body', 'badge', 'meta', 'icon', 'initials']) assert.match(r.body, new RegExp(`name="f\\.display\\.${k}"`), k);
+      assert.match(r.body, /<textarea[^>]*name="f\.display\.link"/, 'the link is YAML');
+      assert.match(r.body, /<select class="r-input" id="f-display-per_row" name="f\.display\.per_row"[^>]*><option value="">\(bawaan\)<\/option><option value="1">1<\/option><option value="2">2<\/option><option value="3" selected>3<\/option>/);
+      const saved = await edit(5, 'region:0', { 'f.display.per_row': '2', 'f.display.meta': '#LOKASI#', 'f.display.link': 'page: 1' });
+      assert.equal(saved.statusCode, 303, saved.body.slice(0, 800));
+      const reg = (await spec()).pages.find(x => x.page === 5)!.regions![0]!;
+      assert.equal(reg.display!.per_row, 2, 'stored as a number');
+      assert.equal(reg.display!.meta, '#LOKASI#');
+      assert.deepEqual(reg.display!.link, { page: 1 });
+      const bad = await edit(5, 'region:0', { 'f.display.title': '', 'f.display.per_row': '9' });
+      assert.equal(bad.statusCode, 422);
+      assert.match(bad.body, /Kartu per baris: pilihan tidak dikenal/);
+      const list = await dev.get(`${P(5)}?node=region:2`);
+      assert.match(list.body, /<textarea[^>]*name="f\.entries"[^>]*>- label: Daftar karyawan/);
    });
 
    test('after all the edits, export and import still round-trip', async () => {

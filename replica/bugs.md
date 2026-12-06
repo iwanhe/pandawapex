@@ -1,6 +1,6 @@
 # Bugs
 
-Hanya yang sudah direproduksi. Run: 2026-11-13, Chrome (system) 1440px & 390px, PostgreSQL 16. Run kedua (sebelum pilot, M0–M4 + M3): build `59f38fe`. Run ketiga (uji menyeluruh Fase 2, builder B1–B5): build `e2cce86`, 2026-11-15. Run keempat (checklist checkpoint 3 di laptop Windows, browser bawaan Claude desktop): build `f068525`, 2026-11-30.
+Hanya yang sudah direproduksi. Run: 2026-11-13, Chrome (system) 1440px & 390px, PostgreSQL 16. Run kedua (sebelum pilot, M0–M4 + M3): build `59f38fe`. Run ketiga (uji menyeluruh Fase 2, builder B1–B5): build `e2cce86`, 2026-11-15. Run keempat (checklist checkpoint 3 di laptop Windows, browser bawaan Claude desktop): build `f068525`, 2026-11-30. Run kelima (A1 sesi 1, region list/content row/cards): branch `feat/regions-cards-list`, 2026-12-05.
 
 | ID | severity | judul | status |
 | --- | --- | --- | --- |
@@ -15,6 +15,7 @@ Hanya yang sudah direproduksi. Run: 2026-11-13, Chrome (system) 1440px & 390px, 
 | BUG-009 | S2 | Builder: dua penyimpanan dari versi yang sama sama-sama "berhasil", satu perubahan hilang diam-diam | fixed in `03e4211` |
 | BUG-010 | S3 | Builder: form dikirim setelah sesi developer berakhir, setelah login dibawa ke beranda, bukan ke halaman tadi | fixed in `03e4211` |
 | BUG-011 | S3 | Builder: teks dari kotak isian tersimpan dengan baris CRLF; ekspor YAML jadi string ber-`\r` | fixed in PR #27 |
+| BUG-012 | S3 | Region atau item dengan lebar kolom 1, 2, 5, 7, 10, atau 11 menyusut jadi satu kolom grid | fixed in PR #29 |
 
 Tidak ada S1/S2 yang terbuka.
 
@@ -202,6 +203,23 @@ Actual: kode diekspor sebagai string bertanda kutip dengan `\r` di setiap baris 
 Evidence: `test/b5.test.ts` "BUG-011" (gagal sebelum fix: kode proses tersimpan dengan `\r\n`).
 Suspected cause: browser mengirim isi `<textarea>` dengan baris CRLF (aturan HTML), dan builder menyimpannya apa adanya.
 Status: fixed in PR #27. Semua POST ke `/builder` menormalkan `\r\n` dan `\r` menjadi `\n` sebelum diproses, sehingga kode, SQL, HTML, YAML, dan spec yang ditempel di Impor tersimpan dengan LF. Data aplikasi (`/r/...`) tidak diubah.
+
+### BUG-012: Region atau item dengan lebar kolom 1, 2, 5, 7, 10, atau 11 menyusut jadi satu kolom grid
+
+- Severity: S3 (isi tetap ada dan bisa dipakai, tetapi tata letaknya rusak; ada jalan lain: pakai 3/4/6/8/9/12)
+- Flow / case: A1 / R-H1 (ditemukan dari tangkapan layar halaman Ringkasan di 1440 px)
+- Screen: semua halaman runtime (grid 12 kolom region dan form)
+- Build: `c118101` (bug lama, sejak M1)
+
+Steps
+1. Dua region di satu baris dengan `col_span: 7` dan `col_span: 5` (`new_row: false` pada yang kedua).
+2. Buka di layar lebar.
+
+Expected: kedua region berbagi lebar 7:5.
+Actual: keduanya selebar satu kolom grid (±70 px), teksnya turun huruf per huruf.
+Evidence: `e2e/regions.spec.ts` R-H1 (gagal sebelum fix: rasio lebar 1, bukan 7:5); `replica/clone-screens/A1-ringkasan-1440.png`.
+Suspected cause: CSS hanya punya kelas `r-col-12/9/8/6/4/3`, padahal spec mengizinkan `col_span` 1–12.
+Status: fixed in PR #29. Semua kelas `r-col-1` sampai `r-col-12` ada. Item form dengan lebar yang sama ikut benar.
 
 ## To check (belum direproduksi sebagai bug)
 
