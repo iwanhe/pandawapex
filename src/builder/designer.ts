@@ -56,7 +56,7 @@ const LABELS: Record<string, string> = {
    'display.title': 'Tampilan: judul', 'display.subtitle': 'Tampilan: subjudul', 'display.body': 'Tampilan: isi',
    'display.badge': 'Tampilan: badge', 'display.meta': 'Tampilan: keterangan kecil', 'display.icon': 'Tampilan: ikon',
    'display.initials': 'Tampilan: inisial', 'display.link': 'Tampilan: link', 'display.per_row': 'Kartu per baris',
-   entries: 'Entri list', regions: 'Region yang ditampilkan', remember: 'Ingat tab terakhir',
+   edit: 'Cara mengedit sel (grid)', entries: 'Entri list', regions: 'Region yang ditampilkan', remember: 'Ingat tab terakhir',
    'source.plpgsql': 'Sumber: kode PL/pgSQL (mengembalikan HTML)',
 };
 // help in the builder's language; the schema's own descriptions are written for spec authors
@@ -72,6 +72,7 @@ const HELP: Record<string, string> = {
    'chart.value_label': 'Arti nilai pada grafik, mis. Jumlah atau Rp. Query grafik mengembalikan label, nilai.',
    expression: 'sql_*: ekspresi atau query SQL; regex: pola; fn_boolean: body PL/pgSQL yang mengembalikan boolean; fn_returns_error: body yang mengembalikan teks error atau null.',
    mode: 'Halaman: modal = dibuka sebagai dialog di atas halaman pemanggil. Region selector: tabs = satu region tampil sekaligus (bawaan); scroll = tautan yang melompat ke region, semua tetap tampil di tempatnya.',
+   edit: 'Interactive grid: jenis isian saat sel diedit. Kosong = mengikuti tipe kolom di tabel (angka, tanggal, switch untuk boolean, teks). display_only = tampil saja.',
    regions: 'Region selector: static_id region lain di halaman ini, sesuai urutan tab, mis. [per_jabatan, sorotan]. Judul region menjadi label tab.',
    remember: 'Region selector (tabs): browser mengingat tab yang terakhir dipilih di halaman ini (bawaan ya).',
    'source.plpgsql': 'Dynamic content: body fungsi PL/pgSQL yang mengembalikan HTML region (return …;). Escape nilai dari tabel dengan rpx_rt.esc(nilai).', lov: 'Nama LOV bersama (mis. DEPARTEMEN) atau definisi langsung: sql: select tampil, nilai from …',

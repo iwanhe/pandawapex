@@ -321,6 +321,40 @@
             "datetime"
           ],
           "description": "display only: number = id-ID grouping, up to 2 decimals; integer; date = DD-MM-YYYY"
+        },
+        "edit": {
+          "enum": [
+            "text",
+            "textarea",
+            "number",
+            "date",
+            "datetime",
+            "select",
+            "switch",
+            "display_only"
+          ],
+          "description": "interactive_grid: how the cell is edited (default from the column's database type; display_only = shown, not edited)"
+        },
+        "lov": {
+          "oneOf": [
+            {
+              "$ref": "#/definitions/lov"
+            },
+            {
+              "$ref": "#/definitions/lovName"
+            }
+          ],
+          "description": "interactive_grid, edit select: the list of values"
+        },
+        "required": {
+          "type": "boolean",
+          "description": "interactive_grid: the cell may not be empty"
+        },
+        "max_length": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32767,
+          "description": "interactive_grid: most characters in a text cell"
         }
       }
     },
@@ -350,7 +384,8 @@
             "content_row",
             "cards",
             "region_selector",
-            "dynamic_content"
+            "dynamic_content",
+            "interactive_grid"
           ]
         },
         "template": {

@@ -1,6 +1,6 @@
 # Bugs
 
-Hanya yang sudah direproduksi. Run: 2026-11-13, Chrome (system) 1440px & 390px, PostgreSQL 16. Run kedua (sebelum pilot, M0–M4 + M3): build `59f38fe`. Run ketiga (uji menyeluruh Fase 2, builder B1–B5): build `e2cce86`, 2026-11-15. Run keempat (checklist checkpoint 3 di laptop Windows, browser bawaan Claude desktop): build `f068525`, 2026-11-30. Run kelima (A1 sesi 1, region list/content row/cards): branch `feat/regions-cards-list`, 2026-12-05. Run keenam (A1 sesi 2, region selector/dynamic content): branch `feat/regions-selector-dynamic`, 2026-12-10, tanpa bug baru.
+Hanya yang sudah direproduksi. Run: 2026-11-13, Chrome (system) 1440px & 390px, PostgreSQL 16. Run kedua (sebelum pilot, M0–M4 + M3): build `59f38fe`. Run ketiga (uji menyeluruh Fase 2, builder B1–B5): build `e2cce86`, 2026-11-15. Run keempat (checklist checkpoint 3 di laptop Windows, browser bawaan Claude desktop): build `f068525`, 2026-11-30. Run kelima (A1 sesi 1, region list/content row/cards): branch `feat/regions-cards-list`, 2026-12-05. Run keenam (A1 sesi 2, region selector/dynamic content): branch `feat/regions-selector-dynamic`, 2026-12-10, tanpa bug baru. Run ketujuh (A2 sesi 1, interactive grid): branch `feat/interactive-grid`, 2026-12-11, tanpa bug baru.
 
 | ID | severity | judul | status |
 | --- | --- | --- | --- |

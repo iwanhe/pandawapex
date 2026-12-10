@@ -40,7 +40,10 @@ export interface ButtonDef {
 }
 export interface ColumnDef {
    name: string; label: string; dataType: string; isPk: boolean; hidden: boolean; link: Target | null; searchable: boolean; sortable: boolean; format: string | null;
+   /** interactive grid: how the cell is edited (type null = from the column's database type); null = not edited */
+   edit?: GridEditDef | null;
 }
+export interface GridEditDef { type: string | null; lov: LovDef | null; nullDisplay: string | null; required: boolean; maxLength: number | null }
 export interface RegionDef {
    id: string; staticId: string; type: string; title: string | null; sourceType: string | null; source: string | null;
    template: string; colSpan: number; newRow: boolean; pageSize: number; emptyText: string | null; maxDownloadRows: number;
@@ -184,6 +187,14 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
          maxLength: r.attributes?.max_length ?? null, authzId: r.authz_scheme_id, condition: r.condition,
       };
    };
+   const sharedByName = new Map(lovQ.map(l => [l.name, shared.get(l.id)!]));
+   const gridEdit = (region: string, col: string, e: any): GridEditDef => {
+      const sh = e.lov?.name ? sharedByName.get(e.lov.name) ?? null : null;
+      const lov: LovDef | null = sh ? sh.lov
+         : e.lov ? { key: `grid:${region}.${col}`, static: e.lov.static, sql: e.lov.sql } : null;
+      const nd = e.lov?.null_display ?? sh?.nullDisplay ?? null;
+      return { type: e.type ?? null, lov, nullDisplay: nd ?? (e.required ? null : ''), required: !!e.required, maxLength: e.max_length ?? null };
+   };
    const button = (r: any): ButtonDef => ({
       name: r.name, label: r.label, action: r.action, target: r.target, hot: r.is_hot, position: r.position,
       confirm: r.confirm_msg, style: r.attributes?.style ?? 'normal', regionId: r.region_id, condition: r.condition,
@@ -216,6 +227,7 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
          columns: colsQ.filter(c => c.region_id === r.id).map(c => ({
             name: c.name, label: c.label, dataType: c.data_type, isPk: c.is_pk, hidden: c.hidden, link: c.link,
             searchable: c.searchable, sortable: c.sortable, format: c.format_mask,
+            edit: c.edit ? gridEdit(r.static_id, c.name, c.edit) : null,
          })),
          items: items.filter(i => i.regionId === r.id),
          buttons: buttons.filter(b => b.regionId === r.id),

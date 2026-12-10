@@ -7,6 +7,7 @@ import { Evaluator, runComputations } from './guard.ts';
 import { formatValue, renderInteractiveReport } from './ir.ts';
 import { renderChart } from './chart.ts';
 import { renderCollection } from './collection.ts';
+import { renderGrid } from './grid.ts';
 import { absentMeansEmpty, checkValue, itemsHtml, postedValue, shownText, typeChecks } from './items.ts';
 import { attrIf, html, raw, type SafeHtml } from './html.ts';
 import type { ButtonDef, DaActionDef, ItemDef, NavDef, PageDef, ProcessDef, RegionDef, Target } from './model.ts';
@@ -404,6 +405,9 @@ async function renderRegion(v: View, r: RegionDef, inTabs = false): Promise<Safe
       flush = r.type !== 'cards';
    } else if (r.type === 'interactive_report') {
       body = await renderInteractiveReport(v, r);
+      flush = true;
+   } else if (r.type === 'interactive_grid') {
+      body = await renderGrid(v, r);
       flush = true;
    } else if (r.type === 'dynamic_content') {
       const content = await dynamicContent(v, r);

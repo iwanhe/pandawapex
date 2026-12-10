@@ -535,6 +535,89 @@ Hal yang perlu diketahui:
 - Muat ulang isinya tanpa memuat ulang halaman dengan dynamic action `refresh` (boleh dengan `items_to_submit`).
 - Di Page Designer kode diisi di **Sumber: kode PL/pgSQL (mengembalikan HTML)**.
 
+### Interactive Grid (edit langsung di tabel)
+
+Interactive Grid menampilkan isi **satu tabel** yang bisa diubah langsung di selnya, tanpa membuka form per baris.
+Semua perubahan (ubah, tambah, hapus) dikirim sekaligus saat tombol **Simpan** ditekan. Contohnya ada di aplikasi
+**emp**, menu **Edit cepat** (halaman 6, hanya untuk peran pengelola SDM).
+
+#### Langkah 1. Tulis region di spec
+
+```yaml
+- page: 6
+  name: Edit cepat
+  authorization: pengelola_sdm          # yang bisa membuka halaman ini bisa mengubah datanya
+  regions:
+    - static_id: grid_karyawan
+      title: Karyawan
+      type: interactive_grid
+      page_size: 10
+      sort: { column: NAMA, dir: asc }  # urutan awal
+      source: { table: karyawan }       # wajib nama tabel, bukan query SQL
+      columns:
+        - { name: EMPNO, label: No., is_pk: true }                     # kunci baris, tidak bisa diedit
+        - { name: NAMA, label: Nama, required: true, max_length: 120 }
+        - { name: DEPTNO, label: Departemen, edit: select, lov: DEPARTEMEN }
+        - { name: TGL_MASUK, label: Tanggal masuk, edit: date, required: true }
+        - { name: GAJI, label: Gaji pokok (Rp), edit: number, required: true, format: number }
+        - { name: AKTIF, label: Aktif, edit: switch }
+```
+
+Aturan kolom:
+
+| Atribut | Arti |
+| --- | --- |
+| `name` | nama kolom **di tabel** (huruf besar boleh) |
+| `is_pk: true` | wajib tepat satu kolom; dipakai untuk menemukan baris, tidak diedit |
+| `edit` | jenis isian: `text`, `textarea`, `number`, `date`, `datetime`, `select`, `switch`, `display_only` (tampil saja). Kosong = mengikuti tipe kolom di database (angka → `number`, date → `date`, boolean → `switch`, lainnya `text`) |
+| `lov` | wajib untuk `select`: nama LOV bersama, atau daftar langsung |
+| `required` | sel tidak boleh kosong |
+| `max_length` | panjang maksimal, hanya untuk `text` dan `textarea` |
+| `format` | cara menampilkan nilai saat tidak diedit (`number`, `integer`, `date`, …) |
+
+Kolom tabel yang tidak disebut di `columns` tidak tampil dan tidak diubah. Bila tabel punya kolom wajib yang tidak
+disebut, berikan nilai default di database supaya baris baru bisa disimpan.
+
+#### Langkah 2. Impor dan buka halamannya
+
+Impor spec seperti biasa (atau tambahkan region lewat Page Designer: pilih jenis **interactive_grid**, lalu atur
+**Cara mengedit sel (grid)** di setiap kolom). Buka halamannya sebagai pengguna aplikasi.
+
+#### Langkah 3. Mengedit dengan keyboard atau mouse
+
+| Tombol | Aksi |
+| --- | --- |
+| Panah, Home/End, Ctrl+Home/End | pindah sel |
+| Enter, F2, atau langsung mengetik | mulai mengedit sel |
+| Enter (saat mengedit) | simpan isi sel, kembali ke mode navigasi |
+| Tab / Shift+Tab (saat mengedit) | simpan isi sel, langsung edit sel berikutnya / sebelumnya |
+| Esc | batalkan isi sel |
+| Spasi | ganti nilai switch |
+| Delete / Backspace | kosongkan sel |
+
+Dengan mouse: klik sekali untuk memilih sel, klik dua kali untuk mengedit. **Tambah baris** membuat baris kosong di
+atas; **Hapus** di ujung baris menandai baris untuk dihapus (tekan lagi untuk membatalkan). Sel yang berubah diberi
+tanda sampai disimpan.
+
+#### Langkah 4. Simpan
+
+Tekan **Simpan**. Semua perubahan disimpan dalam **satu transaksi**:
+
+- Bila ada sel yang salah (wajib kosong, bukan angka, tanggal salah, terlalu panjang, pilihan tidak ada di LOV),
+  **tidak ada yang disimpan**. Sel yang salah ditandai merah dan didaftar di atas tabel; klik masalahnya untuk pindah ke
+  selnya.
+- Bila database menolak satu baris (mis. constraint), pesannya tampil pada baris itu dan semua perubahan dibatalkan.
+- Bila baris yang Anda ubah **sudah diubah atau dihapus orang lain** sejak halaman dibuka, simpan ditolak dengan pesan
+  agar halaman dimuat ulang. Ini mencegah perubahan orang lain tertimpa diam-diam.
+
+Setelah berhasil, tabel dimuat ulang dan tampil pesan seperti **1 baris disimpan (1 diubah).** Bila Anda mengklik urut,
+pindah halaman, atau menutup tab sebelum menyimpan, browser meminta konfirmasi dulu.
+
+Tanpa JavaScript grid tampil sebagai tabel baca saja.
+
+Yang belum ada (akan datang): validasi dan proses halaman yang berjalan per baris grid, hak berbeda untuk tambah/ubah/hapus,
+grid master-detail, dan wizard halaman Interactive Grid.
+
 ### Dynamic actions (aksi di browser)
 
 Dynamic action menjalankan aksi **di browser, tanpa mengirim halaman**. Contohnya: menyembunyikan field saat pilihan
@@ -1032,5 +1115,5 @@ builder lewat hostname yang terdaftar, atau, di laptop sendiri, jalankan server 
 `demo setup` dan `pilot setup` setiap kali image dibangun ulang. Ekspor aplikasi contoh sebelum memperbarui, atau buat
 aplikasi sendiri.
 
-**Interactive Grid, drag-drop tata letak?** Belum ada. Lihat bagian "Belum ada" di
+**Interactive Grid?** Sudah bisa edit langsung di tabel (lihat [Interactive Grid](#interactive-grid-edit-langsung-di-tabel)); validasi per baris dan master-detail menyusul. **Drag-drop tata letak?** Belum ada. Lihat bagian "Belum ada" di
 [checkpoint-fase3.md](checkpoint-fase3.md#yang-belum-ada).

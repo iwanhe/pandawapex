@@ -16,12 +16,12 @@ export interface IrFilter { col: string; op: string; val: string | null }
 export interface IrState { q: string; sort: { col: string; dir: 'asc' | 'desc' } | null; filters: IrFilter[]; page: number }
 
 const EMPTY: IrState = { q: '', sort: null, filters: [], page: 1 };
-const stateKey = (r: RegionDef) => `__ir_${r.staticId}`;
+export const stateKey = (r: RegionDef) => `__ir_${r.staticId}`;
 /** a fresh report: the region's default sort, nothing else */
 const initial = (r: RegionDef): IrState => ({ ...EMPTY, sort: r.defaultSort, filters: [] });
-const P = (r: RegionDef, k: string) => `${r.staticId}__${k}`;
+export const P = (r: RegionDef, k: string) => `${r.staticId}__${k}`;
 
-type Kind = 'number' | 'date' | 'timestamp' | 'boolean' | 'text';
+export type Kind = 'number' | 'date' | 'timestamp' | 'boolean' | 'text';
 const NUMERIC = new Set([20, 21, 23, 26, 700, 701, 1700]);
 function kindOf(oid: number): Kind {
    if (NUMERIC.has(oid)) return 'number';
@@ -43,7 +43,7 @@ const OPS: Record<string, { label: string; kinds: Kind[]; sql: string; needsValu
    notnull: { label: 'tidak kosong', kinds: ['text', 'number', 'date', 'timestamp', 'boolean'], sql: 'is not null', needsValue: false },
 };
 
-interface Col extends ColumnDef { field: string; kind: Kind }
+export interface Col extends ColumnDef { field: string; kind: Kind }
 
 export function readState(ctx: Ctx, r: RegionDef): IrState {
    try {
@@ -55,7 +55,7 @@ export function readState(ctx: Ctx, r: RegionDef): IrState {
 }
 
 /** Columns of the report: the declared ones (or every field), bound to the real field names and types. */
-async function describe(c: pg.PoolClient, ctx: Ctx, r: RegionDef): Promise<Col[]> {
+export async function describe(c: pg.PoolClient, ctx: Ctx, r: RegionDef): Promise<Col[]> {
    const t = translateBinds((r.source ?? 'select 1').trim().replace(/;\s*$/, ''), 'sql', { castText: true });
    const vals = bindValues(ctx.app, ctx.session);
    const res = await c.query({ text: `select * from (${t.text}) rpx_q limit 0`, values: t.names.map(n => vals[n] ?? null), rowMode: 'array' });
@@ -69,7 +69,7 @@ async function describe(c: pg.PoolClient, ctx: Ctx, r: RegionDef): Promise<Col[]
    });
 }
 
-const quoteField = (f: string) => `rpx_q."${f.replace(/"/g, '""')}"`;
+export const quoteField = (f: string) => `rpx_q."${f.replace(/"/g, '""')}"`;
 const likeEscape = (s: string) => s.replace(/[\\%_]/g, m => `\\${m}`);
 
 function validValue(kind: Kind, v: string): boolean {
@@ -80,7 +80,7 @@ function validValue(kind: Kind, v: string): boolean {
 }
 
 /** Build the wrapped query. Returns SQL + parameters (developer binds first, then report state). */
-function buildQuery(ctx: Ctx, r: RegionDef, cols: Col[], st: IrState, limit: number | null, offset: number) {
+export function buildQuery(ctx: Ctx, r: RegionDef, cols: Col[], st: IrState, limit: number | null, offset: number) {
    const t = translateBinds((r.source ?? 'select 1').trim().replace(/;\s*$/, ''), 'sql', { castText: true });
    const vals = bindValues(ctx.app, ctx.session);
    const params: unknown[] = t.names.map(n => vals[n] ?? null);
@@ -116,7 +116,7 @@ function buildQuery(ctx: Ctx, r: RegionDef, cols: Col[], st: IrState, limit: num
 }
 
 /** Apply the report's URL parameters (search, sort, filter add/remove, page, reset) to its saved state. */
-function applyParams(r: RegionDef, cols: Col[], st: IrState, q: Record<string, string>): { state: IrState; changed: boolean; problem: string | null } {
+export function applyParams(r: RegionDef, cols: Col[], st: IrState, q: Record<string, string>): { state: IrState; changed: boolean; problem: string | null } {
    let changed = false;
    let problem: string | null = null;
    const s: IrState = { ...st, filters: [...st.filters] };

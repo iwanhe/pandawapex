@@ -1,0 +1,349 @@
+import type pg from 'pg';
+import { createHash } from 'node:crypto';
+import { quoteIdent, quoteQualified, toText, enterUserCode } from './db.ts';
+import { html, raw, type SafeHtml } from './html.ts';
+import { applyParams, buildQuery, describe, formatValue, P, readState, stateKey, type Col, type IrState } from './ir.ts';
+import { checkValue, lovOptions } from './items.ts';
+import type { ItemDef, PageDef, RegionDef } from './model.ts';
+import { sign, verify } from './checksum.ts';
+import { alert, icon } from './templates.ts';
+import { inSavepoint, pgMessage, userCtx, type Ctx } from './usercode.ts';
+import { Evaluator } from './guard.ts';
+import { HttpError, pageUrl, type View } from './runtime.ts';
+
+// Interactive grid: the rows of one table, edited in place.
+//
+// The server renders a plain table (without JavaScript it is a read-only report with search, sort and paging);
+// rpx.js turns it into an editable grid. Changes are sent together to POST …/:page/region/:sid/grid and saved in one
+// transaction as the workspace role: every value is checked like a page item (type, list, required, length), every
+// changed or deleted row must carry the signed version token it was shown with (so only rows this session saw can be
+// changed, and a row someone else changed meanwhile is refused instead of overwritten).
+
+export const GRID_TYPES = new Set(['text', 'textarea', 'number', 'date', 'datetime', 'select', 'switch', 'display_only']);
+
+export interface GridCol extends Col {
+   /** how the cell is edited; null = not edited (primary key, hidden, display only) */
+   editType: string | null;
+   item: ItemDef | null;
+}
+
+/** The grid's own query: the declared columns of its table, in order. */
+function gridSql(r: RegionDef): string {
+   return `select ${r.columns.map(c => quoteIdent(c.name.toLowerCase())).join(', ')} from ${quoteQualified(r.source!)}`;
+}
+const asReport = (r: RegionDef): RegionDef => ({ ...r, source: gridSql(r), sourceType: 'sql' });
+
+const DEFAULT_EDIT: Record<string, string> = { number: 'number', date: 'date', timestamp: 'datetime', boolean: 'switch', text: 'text' };
+
+/** A page-item lookalike for a cell, so the item checks (type, list membership) apply unchanged. */
+function cellItem(r: RegionDef, col: Col, type: string): ItemDef {
+   const e = col.edit!;
+   return {
+      id: '', name: col.name, type: type === 'textarea' ? 'textarea' : type, label: col.label, regionId: r.id, colSpan: 12,
+      required: e.required, protection: 'none', column: col.name.toLowerCase(), pk: false, defaultValue: null,
+      lov: e.lov, nullDisplay: e.nullDisplay, cascade: [], onValue: 'Y', offValue: 'N', inline: false, format: col.format,
+      readOnly: null, help: null, placeholder: null, maxLength: e.maxLength, authzId: null, condition: null,
+   };
+}
+
+export async function gridColumns(c: pg.PoolClient, ctx: Ctx, r: RegionDef): Promise<GridCol[]> {
+   const cols = await describe(c, ctx, asReport(r));
+   return cols.map(col => {
+      const t = col.isPk || col.hidden || !col.edit ? null : (col.edit.type ?? DEFAULT_EDIT[col.kind] ?? 'text');
+      const editType = t === 'display_only' ? null : t;
+      return { ...col, editType, item: editType ? cellItem(r, col, editType) : null };
+   });
+}
+
+// --- row versions: a hash of the row as shown, signed with its primary key -------------------------------------
+const rowHash = (vals: (string | null)[]) => createHash('sha256').update(JSON.stringify(vals)).digest('base64url').slice(0, 32);
+const versionMsg = (page: number, r: RegionDef, pk: string, h: string) => `grid|${page}|${r.staticId}|${pk}|${h}`;
+function rowToken(ctx: Ctx, page: number, r: RegionDef, pk: string, vals: (string | null)[]): string {
+   const h = rowHash(vals);
+   return `${h}.${sign(ctx.secret, ctx.session.salt, versionMsg(page, r, pk, h))}`;
+}
+/** 'forged' = not a token this session was given for that row; 'changed' = the row differs from what was shown */
+function checkToken(ctx: Ctx, page: number, r: RegionDef, pk: string, token: unknown, current: (string | null)[]): 'ok' | 'forged' | 'changed' {
+   const [h, sig] = (typeof token === 'string' ? token : '').split('.');
+   if (!h || !verify(ctx.secret, ctx.session.salt, versionMsg(page, r, pk, h), sig)) return 'forged';
+   return h === rowHash(current) ? 'ok' : 'changed';
+}
+const pkKey = (cols: GridCol[], vals: Record<string, string | null>) => JSON.stringify(cols.filter(c => c.isPk).map(c => vals[c.name] ?? null));
+
+// --- render -----------------------------------------------------------------------------------------------------
+const toLocalInput = (v: string) => v.replace(' ', 'T').slice(0, 16);
+/** value as the editor holds it: Y/N for switches, YYYY-MM-DDTHH:MM for date-times, the stored text otherwise */
+function editValue(col: GridCol, v: string | null): string {
+   if (v === null) return '';
+   if (col.editType === 'datetime') return toLocalInput(v);
+   if (col.editType === 'date') return v.slice(0, 10);
+   return v;
+}
+function shownValue(col: GridCol, v: string | null, options: Map<string, Map<string, string>>): string {
+   if (v === null || v === '') return '';
+   if (col.editType === 'select') return options.get(col.name)?.get(v) ?? v;
+   if (col.editType === 'switch' || col.kind === 'boolean') return v === 'Y' ? 'Ya' : 'Tidak';
+   if (col.editType === 'date' || col.kind === 'date') return formatValue(v, 'date');
+   if (col.editType === 'datetime' || col.kind === 'timestamp') return formatValue(v, 'datetime');
+   return formatValue(v, col.format);
+}
+
+/** JSON inside <script type="application/json">: nothing may close the element early. */
+const jsonForHtml = (o: unknown) => JSON.stringify(o).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+
+export function gridSaveUrl(ctx: Ctx, pageNo: number, r: RegionDef): string {
+   return `${pageUrl(ctx, pageNo)}/region/${encodeURIComponent(r.staticId)}/grid`;
+}
+
+export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
+   const { ctx, page, ev } = v;
+   const c = ev.c;
+   const desc = await inSavepoint(c, () => gridColumns(c, ctx, r));
+   if (!desc.ok) return alert('danger', 'Grid gagal dimuat.', html`<p class="r-mono">${pgMessage(desc.error)}</p>`);
+   const cols = desc.value;
+   const report = asReport(r);
+   const visible = cols.filter(col => !col.hidden);
+
+   // search / sort / page: the interactive report's commands and session state
+   const applied = applyParams(report, cols, readState(ctx, report), v.rs.query ?? {});
+   if (Object.keys(v.rs.query ?? {}).some(k => k.startsWith(`${r.staticId}__`))) v.rs.irParamsApplied = true;
+   const st: IrState = applied.state;
+   if (applied.changed) {
+      ctx.session.state.set(stateKey(r), JSON.stringify(st));
+      v.changes[stateKey(r)] = JSON.stringify(st);
+   }
+   const size = r.pageSize;
+   const { sql, params } = buildQuery(ctx, report, cols, st, size + 1, (st.page - 1) * size);
+   const res = await inSavepoint(c, () => c.query({ text: sql, values: params, rowMode: 'array' }));
+   if (!res.ok) return alert('danger', 'Grid gagal dimuat.', html`<p class="r-mono">${pgMessage(res.error)}</p>`);
+   const idx = new Map(res.value.fields.map((f, i) => [f.name, i]));
+   const rows = res.value.rows.slice(0, size).map(arr => cols.map(col => toText(arr[idx.get(col.field)!])));
+   const hasMore = res.value.rows.length > size;
+
+   // the lists of select cells, once per column
+   const options = new Map<string, Map<string, string>>();
+   const meta: Record<string, unknown>[] = [];
+   for (const col of visible) {
+      let opts: [string, string][] | undefined;
+      if (col.editType === 'select' && col.item) {
+         const o = await lovOptions(c, ctx, col.item);
+         if (o instanceof Error) return alert('danger', 'Grid gagal dimuat.', html`<p class="r-mono">Daftar pilihan ${col.label}: ${pgMessage(o)}</p>`);
+         opts = o.map(x => [x.ret, x.display]);
+         options.set(col.name, new Map(opts));
+      }
+      meta.push(clean({
+         name: col.name, label: col.label, edit: col.editType, required: col.edit?.required || undefined,
+         max: col.edit?.maxLength ?? undefined, num: col.kind === 'number' || undefined, pk: col.isPk || undefined,
+         options: opts, empty: col.editType === 'select' ? col.edit?.nullDisplay : undefined, format: col.format ?? undefined,
+      }));
+   }
+
+   const base = pageUrl(ctx, page.no);
+   const url = (q: Record<string, string>) => pageUrl(ctx, page.no, {}, '', Object.fromEntries(Object.entries(q).map(([k, x]) => [P(r, k), x]))) + `#${r.staticId}`;
+   const formId = `grid-${r.staticId}-q`;
+   v.extraForms.push(html`<form id="${formId}" method="get" action="${base}#${r.staticId}"></form>`);
+   const title = r.title ?? r.staticId;
+   const toolbar = html`<div class="r-ir-toolbar r-grid__toolbar">
+      <label class="r-search"><span class="r-sr-only">Cari di ${title}</span>${icon('search')}
+        <input class="r-input" type="search" name="${P(r, 'q')}" value="${st.q}" form="${formId}" placeholder="Cari…" data-grid-nav></label>
+      <button type="submit" class="r-btn" form="${formId}" data-grid-nav>Cari</button>
+      ${st.q.trim() || JSON.stringify(st.sort) !== JSON.stringify(r.defaultSort) ? html`<a class="r-btn r-btn--ghost" href="${url({ reset: '1' })}" data-grid-nav>Atur ulang</a>` : ''}
+      <div class="r-ir-toolbar__end" data-grid-edit-tools hidden>
+        <button type="button" class="r-btn" data-grid-add>${icon('plus')} Tambah baris</button>
+        <button type="button" class="r-btn r-btn--primary" data-grid-save disabled>Simpan</button>
+      </div>
+   </div>`;
+
+   const first = (st.page - 1) * size + 1;
+   const status = rows.length ? `Baris ${first}–${first + rows.length - 1}${hasMore ? '' : ` dari ${first + rows.length - 1}`}` : 'Tidak ada baris';
+   const head = visible.map(col => {
+      const num = col.kind === 'number' ? raw(' class="r-num"') : html``;
+      const req = col.edit?.required && col.editType ? html`<span class="r-req" aria-hidden="true"> *</span>` : html``;
+      if (!col.sortable) return html`<th scope="col"${num} data-col-head="${col.name}">${col.label}${req}</th>`;
+      const active = st.sort?.col === col.name;
+      const nextDir = active && st.sort!.dir === 'asc' ? 'desc' : 'asc';
+      const ariaSort = active ? raw(` aria-sort="${st.sort!.dir === 'asc' ? 'ascending' : 'descending'}"`) : html``;
+      const ic = active ? icon(st.sort!.dir === 'asc' ? 'arrow-up' : 'arrow-down') : html``;
+      return html`<th scope="col"${num}${ariaSort} data-col-head="${col.name}"><a class="r-sort" href="${url({ sort: col.name, dir: nextDir })}" data-grid-nav>${col.label}${req}${ic}<span class="r-sr-only">, urutkan ${nextDir === 'asc' ? 'naik' : 'turun'}</span></a></th>`;
+   });
+   const body = rows.map(vals => {
+      const byName = Object.fromEntries(cols.map((col, i) => [col.name, vals[i]]));
+      const pk = pkKey(cols, byName);
+      return html`<tr data-row data-pk="${pk}" data-rv="${rowToken(ctx, page.no, r, pk, vals)}">${visible.map(col => {
+         const vv = byName[col.name];
+         return html`<td data-col="${col.name}" data-value="${editValue(col, vv)}"${col.kind === 'number' ? raw(' class="r-num"') : ''}>${shownValue(col, vv, options)}</td>`;
+      })}<td class="r-grid__act"></td></tr>`;
+   });
+
+   return html`<div class="r-grid" data-grid="${r.staticId}" data-grid-url="${gridSaveUrl(ctx, page.no, r)}">
+   <script type="application/json" data-grid-meta>${raw(jsonForHtml({ columns: meta }))}</script>
+   ${toolbar}
+   <div class="r-grid__problems" data-grid-problems hidden></div>
+   <p class="r-sr-only" aria-live="polite" data-grid-status>${status}</p>
+   <div class="r-table-wrap" tabindex="0" role="group" aria-label="Tabel ${title}">
+     <table class="r-table r-grid__table" data-grid-table>
+       <caption class="r-sr-only">${title}</caption>
+       <thead><tr>${head}<th scope="col" class="r-grid__act"><span class="r-sr-only">Aksi baris</span></th></tr></thead>
+       <tbody>${body}</tbody>
+     </table>
+   </div>
+   ${rows.length ? '' : html`<p class="r-grid__empty" data-grid-empty>${r.emptyText ?? (st.q.trim() ? 'Tidak ada data yang cocok.' : 'Belum ada data.')}</p>`}
+   <div class="r-pagination">
+     <span>${status}</span>
+     <nav class="r-pagination__nav" aria-label="Halaman ${title}">
+       ${st.page > 1 ? html`<a class="r-btn r-btn--sm r-btn--icon" href="${url({ p: String(st.page - 1) })}" data-grid-nav aria-label="Halaman sebelumnya">${icon('chevron-left')}</a>` : html`<span class="r-btn r-btn--sm r-btn--icon" aria-disabled="true">${icon('chevron-left')}</span>`}
+       ${hasMore ? html`<a class="r-btn r-btn--sm r-btn--icon" href="${url({ p: String(st.page + 1) })}" data-grid-nav aria-label="Halaman berikutnya">${icon('chevron-right')}</a>` : html`<span class="r-btn r-btn--sm r-btn--icon" aria-disabled="true">${icon('chevron-right')}</span>`}
+     </nav>
+   </div>
+   </div>`;
+}
+
+function clean(o: Record<string, unknown>): Record<string, unknown> {
+   for (const [k, x] of Object.entries(o)) if (x === undefined || x === null) delete o[k];
+   return o;
+}
+
+// --- save -------------------------------------------------------------------------------------------------------
+export interface GridProblem { row: string; col: string | null; message: string }
+export type GridSaveResult =
+   | { status: 200; body: { inserted: number; updated: number; deleted: number } }
+   | { status: 400 | 409 | 422; body: { error: string; problems?: GridProblem[] } };
+
+interface Change { id: string; op: 'insert' | 'update' | 'delete'; pk: string; rv: string; values: Record<string, string | null> }
+const MAX_CHANGES = 500;
+
+/** What the browser sent, shaped and limited; anything unexpected is a 400 (not a cell problem). */
+function readChanges(body: Record<string, unknown>, cols: GridCol[]): Change[] | string {
+   const list = body.changes;
+   if (!Array.isArray(list) || !list.length) return 'Tidak ada perubahan yang dikirim.';
+   if (list.length > MAX_CHANGES) return `Paling banyak ${MAX_CHANGES} baris sekali simpan.`;
+   const editable = new Map(cols.filter(c => c.editType).map(c => [c.name, c]));
+   const out: Change[] = [];
+   for (const x of list as Record<string, unknown>[]) {
+      if (!x || typeof x !== 'object') return 'Perubahan tidak dikenali.';
+      const op = x.op;
+      if (op !== 'insert' && op !== 'update' && op !== 'delete') return 'Perubahan tidak dikenali.';
+      const values: Record<string, string | null> = {};
+      const sent = (x.values ?? {}) as Record<string, unknown>;
+      if (typeof sent !== 'object') return 'Perubahan tidak dikenali.';
+      for (const [k, val] of Object.entries(sent)) {
+         if (!editable.has(k)) return `Kolom ${k} tidak bisa diubah di grid ini.`;
+         if (val !== null && typeof val !== 'string') return 'Perubahan tidak dikenali.';
+         values[k] = val === null || val.trim() === '' ? null : val;
+      }
+      if (op !== 'insert' && (typeof x.pk !== 'string' || typeof x.rv !== 'string')) return 'Baris yang diubah tidak dikenali.';
+      out.push({ id: String(x.id ?? out.length), op, pk: typeof x.pk === 'string' ? x.pk : '', rv: typeof x.rv === 'string' ? x.rv : '', values });
+   }
+   return out;
+}
+
+/** a value from the editor, as stored: date-time back to "YYYY-MM-DD HH:MM", decimal comma to point */
+function storedValue(col: GridCol, v: string | null): string | null {
+   if (v === null) return null;
+   if (col.editType === 'datetime') return v.replace('T', ' ');
+   if (col.editType === 'number') return v.trim().replace(',', '.');
+   return v;
+}
+
+export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Record<string, unknown>): Promise<GridSaveResult> {
+   const c = await ctx.pool.connect();
+   const ev = new Evaluator(c, ctx, '');
+   try {
+      await c.query('begin');
+      await enterUserCode(c, userCtx(ctx));
+      const denial = await ev.pageDenial(page);
+      if (denial) throw new HttpError(403, 'Akses ditolak', denial.errorMsg);
+      if (!(await ev.allows(r))) throw new HttpError(403, 'Akses ditolak', 'Grid ini tidak tersedia untuk Anda.');
+      const cols = await gridColumns(c, ctx, r);
+      const changes = readChanges(body, cols);
+      if (typeof changes === 'string') { await c.query('rollback'); return { status: 400, body: { error: changes } }; }
+
+      // 1. every value checked like a page item; required cells of new rows must be filled
+      const problems: GridProblem[] = [];
+      const byName = new Map(cols.map(col => [col.name, col]));
+      for (const ch of changes) {
+         if (ch.op === 'delete') continue;
+         for (const [name, raw_] of Object.entries(ch.values)) {
+            const col = byName.get(name)!;
+            const val = storedValue(col, raw_);
+            ch.values[name] = val;
+            if (val === null) {
+               if (col.edit?.required) problems.push({ row: ch.id, col: name, message: `${col.label} wajib diisi.` });
+               continue;
+            }
+            if (col.edit?.maxLength && [...val].length > col.edit.maxLength) {
+               problems.push({ row: ch.id, col: name, message: `${col.label} maksimal ${col.edit.maxLength} karakter.` });
+               continue;
+            }
+            const p = await checkValue(c, ctx, col.item!, val);
+            if (p) problems.push({ row: ch.id, col: name, message: p.message });
+         }
+         if (ch.op === 'insert') {
+            for (const col of cols) {
+               if (col.editType && col.edit?.required && !(col.name in ch.values)) problems.push({ row: ch.id, col: col.name, message: `${col.label} wajib diisi.` });
+            }
+         }
+      }
+      if (problems.length) {
+         await c.query('rollback');
+         return { status: 422, body: { error: 'Perubahan belum disimpan. Perbaiki isian yang ditandai.', problems } };
+      }
+
+      // 2. write, each row in its own savepoint so a database error is reported on its row
+      const table = quoteQualified(r.source!);
+      const pkCols = cols.filter(col => col.isPk);
+      const where = pkCols.map((col, n) => `${quoteIdent(col.name.toLowerCase())} = $${n + 1}`).join(' and ');
+      const selectList = cols.map(col => quoteIdent(col.name.toLowerCase())).join(', ');
+      let inserted = 0, updated = 0, deleted = 0;
+      for (const ch of changes) {
+         let pkVals: (string | null)[] = [];
+         if (ch.op !== 'insert') {
+            try { pkVals = JSON.parse(ch.pk); } catch { pkVals = []; }
+            if (!Array.isArray(pkVals) || pkVals.length !== pkCols.length || pkVals.some(x => x !== null && typeof x !== 'string')) {
+               await c.query('rollback');
+               return { status: 400, body: { error: 'Baris yang diubah tidak dikenali.' } };
+            }
+            const cur = await c.query({ text: `select ${selectList} from ${table} where ${where} for update`, values: pkVals, rowMode: 'array' });
+            const state = cur.rowCount ? checkToken(ctx, page.no, r, ch.pk, ch.rv, (cur.rows[0] as unknown[]).map(toText)) : 'missing';
+            if (state === 'forged') {
+               await c.query('rollback');
+               return { status: 400, body: { error: 'Baris yang diubah tidak dikenali. Muat ulang halaman lalu coba lagi.' } };
+            }
+            if (state === 'missing') { problems.push({ row: ch.id, col: null, message: 'Baris ini sudah dihapus pengguna lain.' }); continue; }
+            if (state === 'changed') {
+               problems.push({ row: ch.id, col: null, message: 'Baris ini diubah pengguna lain sejak Anda membukanya. Muat ulang grid untuk melihat versi terbaru.' });
+               continue;
+            }
+         }
+         const run = await inSavepoint(c, async () => {
+            if (ch.op === 'delete') return c.query(`delete from ${table} where ${where}`, pkVals);
+            const set = Object.entries(ch.values);
+            if (ch.op === 'update') {
+               if (!set.length) return null;
+               return c.query(`update ${table} set ${set.map(([k], n) => `${quoteIdent(k.toLowerCase())} = $${pkVals.length + n + 1}`).join(', ')} where ${where}`,
+                  [...pkVals, ...set.map(([, x]) => x)]);
+            }
+            // insert: empty cells are left out so column defaults apply
+            const filled = set.filter(([, x]) => x !== null);
+            return c.query(filled.length
+               ? `insert into ${table} (${filled.map(([k]) => quoteIdent(k.toLowerCase())).join(', ')}) values (${filled.map((_, n) => `$${n + 1}`).join(', ')})`
+               : `insert into ${table} default values`, filled.map(([, x]) => x));
+         });
+         if (!run.ok) { problems.push({ row: ch.id, col: null, message: pgMessage(run.error) }); continue; }
+         if (ch.op === 'insert') inserted++; else if (ch.op === 'delete') deleted++; else updated++;
+      }
+      if (problems.length) {
+         await c.query('rollback');
+         const conflict = problems.some(x => /pengguna lain/.test(x.message));
+         return { status: conflict ? 409 : 422, body: { error: 'Perubahan belum disimpan. Tidak ada baris yang berubah.', problems } };
+      }
+      await c.query('commit');
+      return { status: 200, body: { inserted, updated, deleted } };
+   } catch (e) {
+      await c.query('rollback').catch(() => {});
+      throw e;
+   } finally {
+      c.release();
+      await ev.flush();
+   }
+}

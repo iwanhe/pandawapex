@@ -21,7 +21,7 @@ START = re.compile(r'^(\s*)(%s) (\S+) \($' % '|'.join(KINDS))
 SUPPORT = {
     'region': {
         'staticContent': 'yes', 'classicReport': 'yes', 'interactiveReport': 'partial', 'form': 'yes',
-        'breadcrumb': 'partial', 'interactiveGrid': 'no', 'cards': 'partial', 'facetedSearch': 'no', 'chart': 'partial',
+        'breadcrumb': 'partial', 'interactiveGrid': 'partial', 'cards': 'partial', 'facetedSearch': 'no', 'chart': 'partial',
         'list': 'partial', 'tree': 'no', 'map': 'no', 'calendar': 'no', 'plsqlDynamicContent': 'yes', 'smartFilters': 'no',
         'searchRegion': 'no', 'contentRow': 'partial', 'themeTemplateComponent/contentRow': 'partial', 'dynamicContent': 'yes', 'regionDisplaySelector': 'yes', 'templateComponent': 'no',
     },
@@ -33,7 +33,7 @@ SUPPORT = {
     },
     'process': {
         'formInitialization': 'yes', 'autoRowFetch': 'yes', 'autoRowProcessing': 'yes', 'formAutoRowProcessing': 'yes', 'executeCode': 'yes', 'closeDialog': 'yes',
-        'clearSessionState': 'yes', 'interactiveGridAutoRowProcessing': 'no', 'sendEmail': 'no',
+        'clearSessionState': 'yes', 'interactiveGridAutoRowProcessing': 'partial', 'sendEmail': 'no',
         'invokeApi': 'no', 'executeServerSideCode': 'yes',
     },
     'validation': {

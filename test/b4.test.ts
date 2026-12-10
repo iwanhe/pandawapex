@@ -37,7 +37,7 @@ describe('create page wizard (B4)', () => {
       assert.equal(r.statusCode, 200);
       for (const k of ['report_form', 'report', 'cards', 'form', 'blank']) assert.match(r.body, new RegExp(`name="kind" value="${k}"`));
       assert.match(r.body, /name="kind" value="report_form" aria-labelledby="kind-report_form" aria-describedby="kind-report_form-text" checked/);
-      assert.match(r.body, /id="page" name="page" inputmode="numeric" required value="6"/);
+      assert.match(r.body, /id="page" name="page" inputmode="numeric" required value="7"/);
       assert.match(r.body, /<option value="karyawan">karyawan<\/option>/);
       assert.match(r.body, /<option value="jabatan">jabatan \(report saja\)<\/option>/);
       assert.match(r.body, /<option value="6">6\. |<option value="1" selected>1\. Karyawan<\/option>/);
@@ -50,8 +50,8 @@ describe('create page wizard (B4)', () => {
       assert.equal(r.headers.location, '/builder/apps/emp');
       assert.match((await dev.get('/builder/apps/emp')).body, /Halaman 10 dan 11 \(Departemen\) ditambahkan/);
       const spec = await exportSpec(env.pool, env.ws, 'emp');
-      assert.deepEqual(spec.pages.map(p => p.page), [1, 2, 3, 4, 5, 10, 11]);
-      assert.deepEqual(spec.navigation!.map(n => n.page), [1, 5, 4, 3, 10]);
+      assert.deepEqual(spec.pages.map(p => p.page), [1, 2, 3, 4, 5, 6, 10, 11]);
+      assert.deepEqual(spec.navigation!.map(n => n.page), [1, 5, 4, 6, 3, 10]);
       assert.equal(spec.pages.find(p => p.page === 11)!.mode, 'modal');
       const v = await env.pool.query(`select v.imported_by from rpx.app_versions v join rpx.applications a on a.id = v.app_id where a.alias = 'emp' order by imported_at desc`);
       assert.equal(v.rowCount, before.rows[0].n + 1);
