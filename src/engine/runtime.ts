@@ -228,9 +228,14 @@ export async function renderPage(ctx: Ctx, page: PageDef, rs: RenderState): Prom
 
       // 4. regions, header buttons, navigation (everything filtered by authorization and conditions)
       regionsHtml = [];
+      const shown = new Map<string, RegionDef>();
+      for (const r of page.regions) if (await ev.allows(r)) shown.set(r.staticId, r);
+      // regions shown as tabs live inside their selector, not on the grid
+      const inTabs = new Set(page.regions.filter(r => r.selector && r.selector.mode === 'tabs').flatMap(r => r.selector!.regions));
       for (const r of page.regions) {
-         if (!(await ev.allows(r))) continue;
-         regionsHtml.push({ region: r, html: await renderRegion(v, r) });
+         if (!shown.has(r.staticId) || inTabs.has(r.staticId)) continue;
+         const h = r.type === 'region_selector' ? await renderSelector(v, r, shown) : await renderRegion(v, r);
+         if (h) regionsHtml.push({ region: r, html: h });
       }
       for (const b of page.buttons.filter(b => b.position === 'header')) {
          const h = await buttonHtml(v, b);
@@ -345,7 +350,47 @@ async function formInit(c: pg.PoolClient, ctx: Ctx, page: PageDef, p: ProcessDef
 // ---------------------------------------------------------------------------
 // Regions
 // ---------------------------------------------------------------------------
-async function renderRegion(v: View, r: RegionDef): Promise<SafeHtml> {
+/**
+ * Region selector. Tabs: the chosen regions are rendered inside it, one panel each; rpx.js turns the links into a
+ * tab list and shows one panel at a time (without JS every panel is shown, the links jump to them). Scroll: only
+ * links to regions that stay in their own place on the page. Regions hidden by their condition or authorization
+ * get no tab or link; with none left the selector is not shown.
+ */
+async function renderSelector(v: View, sel: RegionDef, shown: Map<string, RegionDef>): Promise<SafeHtml | null> {
+   const s = sel.selector!;
+   const members = s.regions.map(id => shown.get(id)).filter((r): r is RegionDef => !!r);
+   if (!members.length) return null;
+   const label = sel.title ?? 'Bagian halaman';
+   if (s.mode === 'scroll') {
+      return html`<nav class="r-jump" id="${sel.staticId}" aria-label="${label}" data-selector="scroll">
+        <ul class="r-jump__list">${members.map(m => html`<li><a class="r-jump__link" href="#${m.staticId}">${m.title ?? m.staticId}</a></li>`)}</ul>
+      </nav>`;
+   }
+   const panels: SafeHtml[] = [];
+   for (const m of members) {
+      panels.push(html`<div class="r-tabs__panel" id="${sel.staticId}-panel-${m.staticId}" data-tab-panel="${m.staticId}">${await renderRegion(v, m, true)}</div>`);
+   }
+   const titleId = `r-${sel.staticId}-title`;
+   const plain = sel.template === 'plain';
+   return html`<section class="r-region r-tabs${plain ? ' r-region--plain' : ''}" id="${sel.staticId}" data-selector="tabs"${s.remember ? raw(' data-remember') : ''}${sel.title && !plain ? html` aria-labelledby="${titleId}"` : ''}>
+      ${sel.title && !plain ? html`<div class="r-region__header"><h2 class="r-region__title" id="${titleId}">${sel.title}</h2></div>` : ''}
+      <nav class="r-tabs__list" aria-label="${label}" data-tablist>${members.map(m =>
+         html`<a class="r-tabs__tab" href="#${m.staticId}" id="${sel.staticId}-tab-${m.staticId}" data-tab="${m.staticId}">${m.title ?? m.staticId}</a>`)}</nav>
+      <div class="r-tabs__panels">${panels}</div>
+   </section>`;
+}
+
+/** Dynamic content: the region's HTML is what its PL/pgSQL function body returns (escape data with rpx_rt.esc). */
+async function dynamicContent(v: View, r: RegionDef): Promise<SafeHtml> {
+   const c = v.ev.c;
+   const res = await inSavepoint(c, () => runFunctionBody(c, v.ctx, r.source ?? "return '';", 'text'));
+   if (!res.ok) return alert('danger', 'Isi region gagal dimuat.', html`<p class="r-mono">${pgMessage(res.error)}</p>`);
+   const out = res.value as string | null;
+   if (out && out.trim()) return html`<div class="r-dynamic">${raw(out)}</div>`;
+   return r.emptyText ? html`<p class="r-region__empty">${r.emptyText}</p>` : html``;
+}
+
+async function renderRegion(v: View, r: RegionDef, inTabs = false): Promise<SafeHtml> {
    const { ctx, rs } = v;
    let body: SafeHtml;
    let flush = false;
@@ -360,6 +405,9 @@ async function renderRegion(v: View, r: RegionDef): Promise<SafeHtml> {
    } else if (r.type === 'interactive_report') {
       body = await renderInteractiveReport(v, r);
       flush = true;
+   } else if (r.type === 'dynamic_content') {
+      const content = await dynamicContent(v, r);
+      body = r.items.length ? html`${content}<div class="r-form">${await itemsHtml(v, r.items)}</div>` : content;
    } else if (r.type === 'form') {
       const rv = rs.rowVersions?.[r.staticId];
       body = html`${rv ? html`<input type="hidden" name="__rv_${r.staticId}" value="${rv}">` : ''}<div class="r-form">${await itemsHtml(v, r.items)}</div>`;
@@ -375,8 +423,9 @@ async function renderRegion(v: View, r: RegionDef): Promise<SafeHtml> {
       }
    }
    const titleId = `r-${r.staticId}-title`;
-   const plain = r.template === 'plain';
-   return html`<section class="r-region${plain ? ' r-region--plain' : ''}" id="${r.staticId}"${r.type === 'interactive_report' ? raw(' data-ir') : ''}${r.title && !plain ? html` aria-labelledby="${titleId}"` : ''}>
+   // a tab's label is its title: the panel needs no second heading
+   const plain = r.template === 'plain' || inTabs;
+   return html`<section class="r-region${inTabs ? ' r-region--in-tabs' : plain ? ' r-region--plain' : ''}" id="${r.staticId}"${r.type === 'interactive_report' ? raw(' data-ir') : ''}${r.title && !plain ? html` aria-labelledby="${titleId}"` : ''}>
       ${r.title && !plain ? html`<div class="r-region__header"><h2 class="r-region__title" id="${titleId}">${r.title}</h2></div>` : ''}
       <div class="r-region__body${flush ? ' r-region__body--flush' : ''}">${body}</div>
       ${footer.length ? html`<div class="r-region__footer">${footer}</div>` : ''}

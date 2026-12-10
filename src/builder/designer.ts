@@ -56,7 +56,8 @@ const LABELS: Record<string, string> = {
    'display.title': 'Tampilan: judul', 'display.subtitle': 'Tampilan: subjudul', 'display.body': 'Tampilan: isi',
    'display.badge': 'Tampilan: badge', 'display.meta': 'Tampilan: keterangan kecil', 'display.icon': 'Tampilan: ikon',
    'display.initials': 'Tampilan: inisial', 'display.link': 'Tampilan: link', 'display.per_row': 'Kartu per baris',
-   entries: 'Entri list',
+   entries: 'Entri list', regions: 'Region yang ditampilkan', remember: 'Ingat tab terakhir',
+   'source.plpgsql': 'Sumber: kode PL/pgSQL (mengembalikan HTML)',
 };
 // help in the builder's language; the schema's own descriptions are written for spec authors
 const HELP: Record<string, string> = {
@@ -70,7 +71,10 @@ const HELP: Record<string, string> = {
    'sort.column': 'Interactive Report: urutan awal sampai pengguna memilih yang lain.',
    'chart.value_label': 'Arti nilai pada grafik, mis. Jumlah atau Rp. Query grafik mengembalikan label, nilai.',
    expression: 'sql_*: ekspresi atau query SQL; regex: pola; fn_boolean: body PL/pgSQL yang mengembalikan boolean; fn_returns_error: body yang mengembalikan teks error atau null.',
-   mode: 'modal: dibuka sebagai dialog di atas halaman pemanggil.', lov: 'Nama LOV bersama (mis. DEPARTEMEN) atau definisi langsung: sql: select tampil, nilai from …',
+   mode: 'Halaman: modal = dibuka sebagai dialog di atas halaman pemanggil. Region selector: tabs = satu region tampil sekaligus (bawaan); scroll = tautan yang melompat ke region, semua tetap tampil di tempatnya.',
+   regions: 'Region selector: static_id region lain di halaman ini, sesuai urutan tab, mis. [per_jabatan, sorotan]. Judul region menjadi label tab.',
+   remember: 'Region selector (tabs): browser mengingat tab yang terakhir dipilih di halaman ini (bawaan ya).',
+   'source.plpgsql': 'Dynamic content: body fungsi PL/pgSQL yang mengembalikan HTML region (return …;). Escape nilai dari tabel dengan rpx_rt.esc(nilai).', lov: 'Nama LOV bersama (mis. DEPARTEMEN) atau definisi langsung: sql: select tampil, nilai from …',
    target: 'Contoh: page: 2 dengan items: { P2_ID: "#ID#" }', link: 'Contoh: page: 2, items: { P2_ID: "#ID#" }, clear_cache: "2"',
    lovs: 'Daftar pilihan bersama, dipakai item lewat namanya.', authentication: 'builtin_accounts, no_auth, atau scheme: oidc dengan pengaturan oidc.',
    items: 'Nilai yang diisikan ke item halaman tujuan, mis. P2_ID: "&P1_ID."',
@@ -82,7 +86,7 @@ const HELP: Record<string, string> = {
    'display.per_row': 'Kartu: jumlah kartu per baris di layar lebar (bawaan 3). Di ponsel selalu satu.',
    entries: 'List dengan entri tetap (bukan dari query). Contoh:\n- { label: Karyawan, icon: users, target: { page: 1 } }\n- { label: Tambah, icon: user-plus, target: { page: 2 }, authorization: pengelola_sdm }',
 };
-const CODE_KEYS = new Set(['source.sql', 'source.html', 'code', 'expression']);
+const CODE_KEYS = new Set(['source.sql', 'source.html', 'source.plpgsql', 'code', 'expression']);
 const SPLIT = new Set(['display']);
 const humanize = (k: string) => { const w = k.replace(/[._]+/g, ' '); return w[0].toUpperCase() + w.slice(1); };
 

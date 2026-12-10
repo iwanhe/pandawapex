@@ -208,6 +208,7 @@ pages:
           link: { page: 1, items: { P1_Q: "#ID#" }, clear_cache: "1" }
           per_row: 2
       - static_id: baris
+        title: Baris
         type: content_row
         source: { sql: "select 'A' as nama" }
         display: { title: "#NAMA#", meta: m }
@@ -217,9 +218,28 @@ pages:
           - { label: Satu, description: Ke satu, icon: house, badge: "3", target: { page: 1 }, authorization: admin, condition: { never: true } }
           - { label: Teks saja }
       - static_id: pintas_sql
+        title: Pintas
         type: list
         source: { sql: "select 'A' as nama" }
         display: { title: "#NAMA#", link: { page: 1 } }
+      - static_id: tab
+        title: Tab
+        type: region_selector
+        regions: [dinamis]
+        remember: false
+      - static_id: lompat
+        type: region_selector
+        mode: scroll
+        regions: [baris, pintas_sql]
+      - static_id: dinamis
+        title: Dinamis
+        type: dynamic_content
+        empty_text: Kosong.
+        source:
+          plpgsql: |
+            begin
+               return '<p>' || rpx_rt.esc(:P2_S) || '</p>';
+            end;
     computations:
       - { item: P2_D, type: sql_expression, expression: "now()::text" }
       - { item: P2_S, point: after_submit, type: item, expression: P2_ID, condition: { request_equals: SIMPAN } }

@@ -423,3 +423,25 @@ Run: `npm test` 246/246, e2e 140/140 (2 skip). Bug baru: BUG-012 (S3, bug lama d
 lebar), diperbaiki dengan tes yang gagal lebih dulu. Dua kegagalan tes e2e lain adalah kesalahan tes (jumlah departemen yang
 ditambah spec lain; baris di luar layar ponsel).
 
+## A1 sesi 2: region selector dan dynamic content (2026-12-10)
+
+Tes: `test/selector.test.ts` (int), tambahan di `test/export.test.ts` dan `test/b5.test.ts`, dan `e2e/regions.spec.ts`
+(R-H4..R-H7, desktop + mobile). Contoh: emp halaman 5 (tab **Rincian**: Per jabatan dan Masa kerja terlama) dan halaman 3
+(tautan **Isi halaman**).
+
+| ID | Area | Jenis | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- | --- |
+| RS-S1 | spec | negatif | 14 kesalahan ditolak: selector tanpa regions atau dengan daftar kosong, region yang tidak ada, selector di dalam selector, satu region di dua selector, `col_span` pada region tab, tab/tautan tanpa judul, `remember` di mode scroll, `regions` pada jenis lain, source pada selector, dynamic content tanpa kode atau dari SQL, `source.plpgsql` pada region static | int | ✅ |
+| RS-S2 | spec | happy | ekspor → impor → ekspor identik dengan selector tabs (`remember: false`), selector scroll, dan dynamic content | int | ✅ |
+| RS-R1 | render | happy | halaman 5: tab dalam urutan `regions`, region tab dirender sekali (di dalam panel) tanpa judul kedua; dynamic content menampilkan HTML dari kode | int | ✅ |
+| RS-R2 | render | happy | halaman 3: tautan ke tiga region yang tetap di tempatnya | int | ✅ |
+| RS-R3 | render | keamanan | region dengan kondisi/otorisasi yang gagal tidak mendapat tab atau tautan; tanpa region tersisa selector tidak tampil | int | ✅ |
+| RS-R4 | render | keamanan | dynamic content: bind `:ITEM` dan `rpx_rt.v()`, `rpx_rt.esc` meng-escape `<b>`, `&`, kutip; `return null` → teks kosong; `raise exception` → pesan di region itu saja; membaca `rpx.sessions` ditolak (role workspace) | int | ✅ |
+| RS-B1 | builder | happy/negatif | Page Designer: `regions` sebagai YAML, mode sebagai pilihan, `source.plpgsql` sebagai kotak kode; urutan tab diubah tersimpan; region yang tidak ada ditolak 422 | int | ✅ |
+| R-H4 | browser | happy | satu panel sekaligus; panah kanan/kiri, Home/End, berputar di ujung; tab terpilih diingat setelah reload; alamat tidak berubah; axe bersih; tanpa scroll ke samping | e2e | ✅ |
+| R-H5 | browser | happy | alamat `#sorotan` membuka tab-nya; setelah dialog disimpan dan isi halaman dimuat ulang, tab yang dipilih tetap | e2e | ✅ |
+| R-H6 | browser | happy | tautan scroll melompat ke region, semua region tetap tampil; axe bersih | e2e | ✅ |
+| R-H7 | browser | tepi: tanpa JavaScript | semua panel tampil, tab menjadi tautan biasa yang melompat ke region | e2e | ✅ |
+
+Run: `npm test` 266/266, e2e 148/148 (2 skip). Bug baru: tidak ada. Dua kegagalan selama pengerjaan adalah kesalahan tes
+(halaman 3 kini punya 4 region; alamat `#…` hilang setelah login), bukan bug produk.

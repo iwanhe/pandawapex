@@ -539,6 +539,7 @@
       const fresh = new DOMParser().parseFromString(await res.text(), 'text/html').getElementById(id);
       if (!res.ok || !fresh || !document.contains(region)) throw new Error('refresh');
       region.replaceWith(fresh);
+      document.dispatchEvent(new Event('rpx:region-replaced'));
     } catch {
       region.removeAttribute('aria-busy');
       announce('Region gagal dimuat ulang.');
@@ -696,6 +697,100 @@
   document.addEventListener('rpx:field-replaced', () => runLoad(true));
   readDas();
   runLoad(false);
+
+  // Region selector, tabs mode: the server renders links to every panel (all panels visible without JS); here they
+  // become a tab list that shows one panel at a time. Which tab: the address (#region or anything inside it), a panel
+  // with a field in error, the tab chosen before a refresh, the remembered one (data-remember), else the first.
+  const chosen = new Map();
+  const store = {
+    get(k) { try { return window.sessionStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { window.sessionStorage.setItem(k, v); } catch { /* storage off: still works for this page */ } },
+  };
+  const tabKey = (sel) => `rpx-tab:${window.location.pathname}:${sel.id}`;
+  const panelOf = (sel, id) => sel.querySelector(`[data-tab-panel="${CSS.escape(id)}"]`);
+  const tabsOf = (sel) => [...sel.querySelectorAll('[data-tablist] [data-tab]')];
+  const selectTab = (sel, id, focus) => {
+    const tabs = tabsOf(sel);
+    if (!id || !tabs.some((t) => t.getAttribute('data-tab') === id)) return false;
+    for (const t of tabs) {
+      const on = t.getAttribute('data-tab') === id;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+      const panel = panelOf(sel, t.getAttribute('data-tab'));
+      if (panel) panel.hidden = !on;
+      if (on && focus) t.focus();
+    }
+    chosen.set(sel.id, id);
+    if (sel.hasAttribute('data-remember')) store.set(tabKey(sel), id);
+    return true;
+  };
+  // the tab whose panel holds the element the address points at
+  const tabFor = (sel, el) => {
+    const panel = el && sel.contains(el) ? el.closest('[data-tab-panel]') : null;
+    return panel ? panel.getAttribute('data-tab-panel') : null;
+  };
+  const hashTarget = () => {
+    if (window.location.hash.length < 2) return null;
+    try { return document.getElementById(decodeURIComponent(window.location.hash.slice(1))); } catch { return null; }
+  };
+  const initTabs = (fromAddress) => {
+    for (const sel of document.querySelectorAll('[data-selector="tabs"]')) {
+      const list = sel.querySelector('[data-tablist]');
+      const tabs = tabsOf(sel);
+      if (!list || !tabs.length) continue;
+      if (!sel.hasAttribute('data-tabs-ready')) {
+        sel.setAttribute('data-tabs-ready', '');
+        list.setAttribute('role', 'tablist');
+        for (const t of tabs) {
+          const panel = panelOf(sel, t.getAttribute('data-tab'));
+          t.setAttribute('role', 'tab');
+          if (!panel) continue;
+          t.setAttribute('aria-controls', panel.id);
+          panel.setAttribute('role', 'tabpanel');
+          panel.setAttribute('aria-labelledby', t.id);
+          panel.tabIndex = 0;
+        }
+      }
+      const invalid = sel.querySelector('[aria-invalid="true"]');
+      const ids = [fromAddress ? tabFor(sel, hashTarget()) : null, tabFor(sel, invalid), chosen.get(sel.id),
+        sel.hasAttribute('data-remember') ? store.get(tabKey(sel)) : null, tabs[0].getAttribute('data-tab')];
+      ids.some((id) => selectTab(sel, id, false));
+    }
+    // the browser scrolled to the address before the other panels were hidden
+    const target = fromAddress ? hashTarget() : null;
+    if (target && target.closest('[data-tabs-ready] [data-tab-panel]')) target.scrollIntoView({ block: 'start' });
+  };
+  document.addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-tabs-ready] [role="tab"]');
+    if (!tab) return;
+    e.preventDefault();
+    selectTab(tab.closest('[data-selector="tabs"]'), tab.getAttribute('data-tab'), true);
+  });
+  document.addEventListener('keydown', (e) => {
+    const tab = e.target.closest('[data-tabs-ready] [role="tab"]');
+    if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const sel = tab.closest('[data-selector="tabs"]');
+    const tabs = tabsOf(sel);
+    const i = tabs.indexOf(tab);
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1
+      : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+    e.preventDefault();
+    selectTab(sel, tabs[next].getAttribute('data-tab'), true);
+  });
+  // a link to something in a hidden panel (error summary, #region): open its tab first, then go there
+  window.addEventListener('hashchange', () => {
+    const target = hashTarget();
+    if (!target) return;
+    for (const sel of document.querySelectorAll('[data-tabs-ready]')) {
+      const id = tabFor(sel, target);
+      if (!id || !selectTab(sel, id, false)) continue;
+      target.scrollIntoView({ block: 'start' });
+      if (target.matches('input, select, textarea, button, a[href], [tabindex]')) target.focus();
+    }
+  });
+  document.addEventListener('rpx:refreshed', () => initTabs(false));
+  document.addEventListener('rpx:region-replaced', () => initTabs(false));
+  initTabs(true);
 
   // move focus to the error summary after a failed submit
   const summary = document.querySelector('[data-error-summary]');

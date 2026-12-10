@@ -108,13 +108,17 @@ export async function exportSpec(c: pg.PoolClient | pg.Pool, workspace: string, 
    const region = (r: Row): RegionSpec => {
       const at: Row = r.attributes ?? {};
       const source = r.source === null ? undefined
-         : r.source_type === 'sql' ? { sql: r.source } : r.source_type === 'table' ? { table: r.source } : { html: r.source };
+         : r.source_type === 'sql' ? { sql: r.source } : r.source_type === 'table' ? { table: r.source }
+         : r.source_type === 'plpgsql_fn' ? { plpgsql: r.source } : { html: r.source };
+      const sel: Row | null = at.selector ?? null;
       return clean({
          static_id: r.static_id, title: at.title ?? undefined, type: r.region_type, template: unless(r.template, 'standard'),
          sort: at.sort ? clean({ column: at.sort.column, dir: unless(at.sort.dir, 'asc') }) : undefined,
          chart: at.chart ?? undefined, max_download_rows: unless(at.max_download_rows ?? 10000, 10000),
          col_span: unless(r.grid?.col_span ?? 12, 12), new_row: unless(r.grid?.new_row ?? true, true),
          source, display: displayOf(at.display), entries: at.entries ? at.entries.map(entryOf) : undefined,
+         regions: sel ? sel.regions : undefined, mode: sel ? unless(sel.mode, 'tabs') : undefined,
+         remember: sel && sel.mode !== 'scroll' ? unless(sel.remember, true) : undefined,
          page_size: unless(at.page_size ?? 15, 15), empty_text: at.empty_text ?? undefined,
          columns: columns.filter(x => x.region_id === r.id).map(column),
          items: items.filter(x => x.region_id === r.id).map(item),

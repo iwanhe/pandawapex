@@ -74,3 +74,83 @@ test.describe('A1 list, content row, cards', () => {
       expect(await axe(page)).toEqual([]);
    });
 });
+
+// A1 sesi 2: region selector (tabs on page 5, jump links on page 3) and dynamic content.
+test.describe('A1 region selector and dynamic content', () => {
+   test('R-H4 tabs: one panel at a time, arrow keys and Home/End, the choice survives a reload; axe clean', async ({ page }) => {
+      await login(page, E2E.user, E2E.password, `${APP}/5`);
+      const tabs = page.getByRole('tablist', { name: 'Rincian' });
+      await expect(tabs.getByRole('tab')).toHaveText(['Per jabatan', 'Masa kerja terlama']);
+      // a fresh browser context: nothing remembered yet, the first tab is open
+      const first = tabs.getByRole('tab', { name: 'Per jabatan' });
+      const second = tabs.getByRole('tab', { name: 'Masa kerja terlama' });
+      await expect(first).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tabpanel', { name: 'Per jabatan' }).getByRole('columnheader', { name: 'Jabatan' })).toBeVisible();
+      await expect(page.getByRole('tabpanel', { name: 'Masa kerja terlama' })).toBeHidden();
+      expect(await axe(page)).toEqual([]);
+      // keyboard: the selected tab is the one tab stop; arrows move and select, Home/End jump
+      await first.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(second).toBeFocused();
+      await expect(second).toHaveAttribute('aria-selected', 'true');
+      const panel = page.getByRole('tabpanel', { name: 'Masa kerja terlama' });
+      await expect(panel.getByRole('listitem')).toHaveCount(5);
+      await expect(page.getByRole('tabpanel', { name: 'Per jabatan' })).toBeHidden();
+      await page.keyboard.press('Home');
+      await expect(first).toBeFocused();
+      await page.keyboard.press('End');
+      await expect(second).toHaveAttribute('aria-selected', 'true');
+      await page.keyboard.press('ArrowRight');   // wraps around
+      await expect(first).toHaveAttribute('aria-selected', 'true');
+      await second.click();
+      expect(await axe(page)).toEqual([]);
+      await page.reload();
+      await expect(page.getByRole('tab', { name: 'Masa kerja terlama' })).toHaveAttribute('aria-selected', 'true');
+      await expect(page).toHaveURL(`${APP}/5`, { message: 'choosing a tab does not change the address' });
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, 'no horizontal scroll').toBeLessThanOrEqual(0);
+      await page.getByRole('tablist', { name: 'Rincian' }).scrollIntoViewIfNeeded();
+      await shot(page, 'A1-tabs');
+   });
+
+   test('R-H5 an address pointing at a region opens its tab; a saved dialog keeps the chosen tab', async ({ page }) => {
+      await login(page, E2E.user, E2E.password, `${APP}/5`);
+      await page.goto(`${APP}/5#sorotan`);
+      await page.reload();   // same document + new hash is not a load: reload to open it fresh from the address
+      await expect(page.getByRole('tab', { name: 'Masa kerja terlama' })).toHaveAttribute('aria-selected', 'true');
+      await page.getByRole('tab', { name: 'Per jabatan' }).click();
+      // the page content is refreshed after a dialog saves: the tab stays where it was
+      await page.getByRole('list', { name: 'Karyawan terbaru' }).getByRole('link').first().click();
+      const form = await dialogFrame(page);
+      await form.getByRole('button', { name: 'Simpan' }).click();
+      await expect(page.getByRole('dialog')).toBeHidden();
+      await expect(page.getByRole('status').filter({ hasText: 'tersimpan' })).toBeVisible();
+      await expect(page.getByRole('tab', { name: 'Per jabatan' })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tabpanel', { name: 'Per jabatan' })).toBeVisible();
+   });
+
+   test('R-H6 jump links on page 3 go to regions that stay in place', async ({ page }) => {
+      await login(page, E2E.user, E2E.password, `${APP}/3`);
+      const nav = page.getByRole('navigation', { name: 'Isi halaman' });
+      await expect(nav.getByRole('link')).toHaveText(['Tentang', 'Cara memakai', 'Bantuan']);
+      for (const name of ['Tentang', 'Cara memakai', 'Bantuan']) await expect(page.getByRole('region', { name })).toBeVisible();
+      await nav.getByRole('link', { name: 'Bantuan' }).click();
+      await expect(page).toHaveURL(`${APP}/3#bantuan`);
+      await expect(page.getByRole('region', { name: 'Bantuan' })).toBeInViewport();
+      expect(await axe(page)).toEqual([]);
+   });
+
+   test('R-H7 without JavaScript every tab panel is shown and the tab links jump to them', async ({ browser }) => {
+      const ctx = await browser.newContext({ javaScriptEnabled: false, baseURL: test.info().project.use.baseURL });
+      const page = await ctx.newPage();
+      await login(page, E2E.user, E2E.password, `${APP}/5`);
+      await expect(page.getByRole('tab')).toHaveCount(0);
+      const links = page.getByRole('navigation', { name: 'Rincian' }).getByRole('link');
+      await expect(links).toHaveText(['Per jabatan', 'Masa kerja terlama']);
+      await expect(page.locator('#per_jabatan')).toBeVisible();
+      await expect(page.locator('#sorotan')).toBeVisible();
+      await links.nth(1).click();
+      await expect(page).toHaveURL(`${APP}/5#sorotan`);
+      await ctx.close();
+   });
+});

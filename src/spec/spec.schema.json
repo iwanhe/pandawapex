@@ -348,7 +348,9 @@
             "chart",
             "list",
             "content_row",
-            "cards"
+            "cards",
+            "region_selector",
+            "dynamic_content"
           ]
         },
         "template": {
@@ -376,6 +378,10 @@
             },
             "html": {
               "type": "string"
+            },
+            "plpgsql": {
+              "type": "string",
+              "description": "dynamic_content: PL/pgSQL function body returning the region's HTML (text)"
             }
           }
         },
@@ -471,6 +477,27 @@
           "items": {
             "$ref": "#/definitions/listEntry"
           }
+        },
+        "regions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "region_selector: static_ids of other regions on this page, in tab order",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,59}$"
+          }
+        },
+        "mode": {
+          "enum": [
+            "tabs",
+            "scroll"
+          ],
+          "description": "region_selector: tabs = one region at a time (default); scroll = links that jump to regions shown in place"
+        },
+        "remember": {
+          "type": "boolean",
+          "description": "region_selector in tabs mode: the browser remembers the selected tab for this page (default true)"
         }
       }
     },

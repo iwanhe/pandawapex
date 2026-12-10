@@ -29,7 +29,7 @@ Isi:
 | **Skema** | skema PostgreSQL tempat tabel aplikasi; kode aplikasi berjalan sebagai role workspace (`ws_<nama>`) | parsing schema |
 | **Aplikasi** | kumpulan halaman dengan alias, mis. `demo`; dibuka di `/r/<workspace>/<alias>` | application |
 | **Halaman** | bernomor (1, 2, 100, …); berisi region, validasi, proses, branch | page |
-| **Region** | blok di halaman: teks/HTML, classic report, Interactive Report, form, grafik, list, content row, kartu | region |
+| **Region** | blok di halaman: teks/HTML, classic report, Interactive Report, form, grafik, list, content row, kartu, tab, dynamic content | region |
 | **Item** | isian di region, bernama `P<halaman>_<NAMA>`, mis. `P2_NAMA` | page item |
 | **Developer** | akun untuk builder (`/builder`) | developer / workspace admin |
 | **Pengguna aplikasi** | akun untuk login ke aplikasi; berlaku untuk semua aplikasi di workspace; akses diatur lewat **grup** | end user + group |
@@ -430,6 +430,110 @@ Hal yang perlu diketahui:
   **Kartu per baris**). `link` dan `entries` diisi sebagai YAML.
 - Wizard **Tambah halaman** punya jenis **Kartu**: dari tabel atau query SQL, kolom teks pertama menjadi judul, kolom teks
   berikutnya subjudul, dan dua kolom lain menjadi isi. Ubah sesudahnya di Page Designer.
+
+### Region selector (tab) dan dynamic content
+
+Dua jenis region untuk merapikan halaman yang isinya banyak. Contohnya ada di aplikasi emp: halaman 5 **Ringkasan**
+(tab **Rincian**) dan halaman 3 **Tentang aplikasi** (tautan **Isi halaman**).
+
+| Jenis | Fungsi | Padanan APEX |
+| --- | --- | --- |
+| `region_selector` | menampilkan beberapa region sebagai **tab** (satu tampil sekaligus), atau sebagai **tautan** yang melompat ke region | Region Display Selector |
+| `dynamic_content` | isi region adalah HTML yang dibuat kode PL/pgSQL | Dynamic Content (PL/SQL Function Body returning CLOB) |
+
+#### Tab
+
+**Langkah 1. Buat region-region isinya seperti biasa**, masing-masing dengan `title`. Judul region menjadi label tab.
+Jangan isi `col_span` atau `new_row` pada region itu: ia tampil di dalam tab, jadi lebarnya mengikuti region tab.
+
+**Langkah 2. Tambah region `region_selector`** dan sebutkan static_id region-region tadi di `regions`, sesuai urutan tab:
+
+```yaml
+- static_id: rincian
+  title: Rincian
+  type: region_selector
+  regions: [per_jabatan, sorotan]   # region tab pertama, kedua, ...
+- static_id: per_jabatan
+  title: Per jabatan                # label tab
+  type: classic_report
+  source: { sql: "select jabatan, count(*) as jumlah from karyawan group by 1" }
+- static_id: sorotan
+  title: Masa kerja terlama
+  type: dynamic_content
+  source:
+    plpgsql: |
+      begin
+         return '<p>Isi tab kedua.</p>';
+      end;
+```
+
+Region tab tampil **di tempat region `region_selector`**, bukan di tempatnya sendiri. Letak dan lebar diatur di region
+`region_selector` (`col_span`, `new_row`).
+
+Perilaku di browser:
+
+- Satu tab terbuka sekaligus. Klik tab, atau dengan keyboard: Tab ke daftar tab, lalu panah kiri/kanan, **Home**, **End**.
+- Browser mengingat tab terakhir di halaman itu selama tab browser terbuka. Matikan dengan `remember: false`.
+- Tab tetap sama setelah dialog ditutup atau region dimuat ulang.
+- Alamat yang menunjuk region di dalam tab (mis. `…/5#sorotan`, atau link paging report di tab kedua) langsung membuka
+  tab itu. Bila simpan gagal karena field di tab lain, tab yang berisi field itu dibuka.
+- Region yang tidak boleh dilihat pengguna (otorisasi atau kondisi) tidak mendapat tab. Bila tidak ada yang tersisa,
+  region tab tidak tampil.
+- Tanpa JavaScript semua region tampil berurutan, dan tab menjadi tautan biasa.
+
+#### Tautan ke region (mode scroll)
+
+Untuk halaman panjang: `mode: scroll` menampilkan **tautan** ke region, sedangkan region-region itu tetap tampil di
+tempatnya masing-masing. Letakkan region ini di atas.
+
+```yaml
+- static_id: isi_halaman
+  title: Isi halaman        # dibacakan screen reader sebagai nama navigasi
+  type: region_selector
+  mode: scroll
+  regions: [info, cara_pakai, bantuan]
+```
+
+Pada mode scroll, region yang disebut tetap memakai `col_span` dan `new_row`-nya sendiri.
+
+#### Dynamic content
+
+Isi region dibuat oleh **body fungsi PL/pgSQL** di `source.plpgsql` yang mengembalikan teks HTML (`return …;`). Kode
+berjalan sebagai role workspace, sama seperti proses PL/pgSQL. Item dibaca dengan `:P5_X` atau `rpx_rt.v('P5_X')`.
+
+```yaml
+- static_id: sorotan
+  title: Masa kerja terlama
+  type: dynamic_content
+  empty_text: Belum ada karyawan aktif.     # tampil bila kode mengembalikan null atau teks kosong
+  source:
+    plpgsql: |
+      declare
+         l_html text := '';
+         r      record;
+      begin
+         for r in (select nama, tgl_masuk from karyawan where aktif order by tgl_masuk limit 5) loop
+            l_html := l_html || '<li><strong>' || rpx_rt.esc(r.nama) || '</strong>, sejak '
+                   || to_char(r.tgl_masuk, 'DD-MM-YYYY') || '</li>';
+         end loop;
+         if l_html = '' then
+            return null;
+         end if;
+         return '<ol>' || l_html || '</ol>';
+      end;
+```
+
+Hal yang perlu diketahui:
+
+- **HTML hasil kode tampil apa adanya.** Nilai dari tabel atau dari isian pengguna **wajib** dibungkus
+  `rpx_rt.esc(nilai)`, yang mengubah `<`, `>`, `&`, dan tanda kutip menjadi teks. Tanpa itu, nama berisi `<b>` akan
+  menjadi tebal, dan isian yang sengaja dibuat bisa merusak tampilan halaman. Ini padanan `apex_escape.html` /
+  `htf.escape_sc` di APEX.
+- `<script>` di hasil kode tidak dijalankan browser (halaman memakai Content Security Policy).
+- Bila kode gagal (`raise exception`, salah ketik nama kolom), region itu menampilkan **Isi region gagal dimuat.** dengan
+  alasannya. Region lain tetap tampil.
+- Muat ulang isinya tanpa memuat ulang halaman dengan dynamic action `refresh` (boleh dengan `items_to_submit`).
+- Di Page Designer kode diisi di **Sumber: kode PL/pgSQL (mengembalikan HTML)**.
 
 ### Dynamic actions (aksi di browser)
 

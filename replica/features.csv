@@ -75,3 +75,5 @@ Nama dan branding Oracle APEX,brand,skip,yes,skip,butuh nama sendiri (/replica-b
 Instance cloud oracleapex.com / OCI APEX Service,hosting,skip,yes,skip,layanan Oracle
 List region (statis atau dari SQL),regions,should,yes,yes,"A1: entri tetap dengan otorisasi/kondisi per entri, atau dari SQL; link ke halaman terlarang disembunyikan"
 Content row region,regions,should,yes,partial,"A1: avatar (ikon/inisial), judul ber-link, deskripsi, meta, badge; belum: tombol aksi per baris, pilihan (checkbox)"
+Region display selector (tab / navigasi antar-region),regions,should,yes,yes,"A1 sesi 2: region_selector mode tabs (satu region sekaligus, tombol panah/Home/End, ingat tab per halaman, alamat #region membuka tab-nya; tanpa JS semua tampil) atau scroll (tautan ke region di tempatnya); region tersembunyi tidak mendapat tab"
+Dynamic content (HTML dari PL/pgSQL),regions,should,yes,yes,"A1 sesi 2: dynamic_content dengan source.plpgsql (body fungsi yang mengembalikan HTML), dijalankan sebagai role workspace; rpx_rt.esc() untuk escape nilai (migrasi 0009); bisa di-refresh dynamic action"

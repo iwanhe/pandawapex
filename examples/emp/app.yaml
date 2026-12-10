@@ -146,6 +146,12 @@ pages:
     alias: tentang
     name: Tentang aplikasi
     regions:
+      # navigasi: tautan yang melompat ke region di halaman ini (semua region tetap tampil)
+      - static_id: isi_halaman
+        title: Isi halaman
+        type: region_selector
+        mode: scroll
+        regions: [info, cara_pakai, bantuan]
       - static_id: info
         title: Tentang
         type: static
@@ -153,6 +159,22 @@ pages:
           html: |
             <p>Aplikasi contoh untuk &COMPANY.: daftar dan form karyawan.</p>
             <p>Anda masuk sebagai <strong>&APP_USER.</strong> sejak &AI_MASUK_SEJAK..</p>
+      - static_id: cara_pakai
+        title: Cara memakai
+        type: static
+        source:
+          html: |
+            <ol>
+              <li>Buka <strong>Karyawan</strong> untuk mencari, mengurutkan, dan mengunduh data.</li>
+              <li>Klik nomor karyawan untuk mengubah datanya di dialog.</li>
+              <li><strong>Ringkasan</strong> menampilkan jumlah per departemen dan per jabatan.</li>
+            </ol>
+      - static_id: bantuan
+        title: Bantuan
+        type: static
+        source:
+          html: |
+            <p>Ada pertanyaan tentang aplikasi ini? Hubungi tim IT &COMPANY..</p>
 
   - page: 4
     alias: mutasi
@@ -317,3 +339,44 @@ pages:
           - { label: Tambah karyawan, icon: user-plus, target: { page: 2, clear_cache: "2" }, authorization: pengelola_sdm }
           - { label: Mutasi jabatan, description: Pindahkan karyawan ke departemen lain, icon: pencil, target: { page: 4 } }
           - { label: Tentang aplikasi, icon: info, target: { page: 3 } }
+      # tab: satu region tampil sekaligus; region yang disebut di regions tampil di dalam tab, bukan di tempatnya sendiri
+      - static_id: rincian
+        title: Rincian
+        type: region_selector
+        regions: [per_jabatan, sorotan]
+      - static_id: per_jabatan
+        title: Per jabatan
+        type: classic_report
+        page_size: 10
+        source:
+          sql: |
+            select coalesce(k.jabatan, '(belum diisi)') as jabatan, count(*) as jumlah
+                 , replace(to_char(avg(k.gaji), 'FM999G999G999'), ',', '.') as rata_gaji
+            from karyawan k
+            where k.aktif
+            group by 1
+            order by 2 desc, 1
+        columns:
+          - { name: JABATAN, label: Jabatan }
+          - { name: JUMLAH, label: Jumlah, data_type: number }
+          - { name: RATA_GAJI, label: Rata-rata gaji (Rp), data_type: number }
+      # dynamic content: HTML dari kode PL/pgSQL; nilai dari tabel di-escape dengan rpx_rt.esc
+      - static_id: sorotan
+        title: Masa kerja terlama
+        type: dynamic_content
+        empty_text: Belum ada karyawan aktif.
+        source:
+          plpgsql: |
+            declare
+               l_html text := '';
+               r      record;
+            begin
+               for r in (select nama, tgl_masuk from karyawan where aktif order by tgl_masuk, empno limit 5) loop
+                  l_html := l_html || '<li><strong>' || rpx_rt.esc(r.nama) || '</strong>, sejak '
+                         || to_char(r.tgl_masuk, 'DD-MM-YYYY') || '</li>';
+               end loop;
+               if l_html = '' then
+                  return null;
+               end if;
+               return '<p>Lima karyawan aktif yang paling lama bekerja:</p><ol>' || l_html || '</ol>';
+            end;
