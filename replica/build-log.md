@@ -436,3 +436,26 @@ Lebih sulit dari perkiraan:
 
 Belum (A1 sesi 2): tabs (padanan Region Display Selector) dan dynamic content. Belum di kartu: gambar/media, aksi per kartu.
 
+## A1 sesi 2: region selector dan dynamic content (2026-12-10), done
+
+| bagian | status | catatan |
+| --- | --- | --- |
+| Spec | done | `type: region_selector` dengan `regions` (static_id region lain di halaman), `mode` (`tabs` atau `scroll`), `remember`; `type: dynamic_content` dengan `source.plpgsql` |
+| Engine | done | tabs: region anggota dirender di dalam panel selector, bukan di grid; scroll: hanya tautan, region tetap di tempatnya; anggota yang tersembunyi tidak mendapat tab; dynamic content: body fungsi dijalankan sebagai role workspace, hasilnya HTML, error hanya mematikan region itu |
+| Browser | done | `rpx.js`: tab list ARIA (panah, Home/End), pilihan diingat di `sessionStorage` (`remember`) dan selama halaman terbuka, alamat `#region` atau field ber-error membuka tab-nya, tetap setelah refresh isi halaman/region; tanpa JS semua panel tampil |
+| Database | done | migrasi `0009_region_selector_dynamic.sql`: jenis region baru dan fungsi `rpx_rt.esc()` |
+| Builder | done | Page Designer: label dan bantuan untuk `regions`, `mode`, `remember`, `source.plpgsql` (kotak kode) |
+| Contoh | done | emp halaman 5 (tab Rincian), halaman 3 (tautan Isi halaman) |
+
+Verifikasi: `npm test` 266/266 (+19 di `test/selector.test.ts`, +1 Page Designer), e2e 148/148 (+4 × 2 viewport, axe bersih),
+screenshot `A1-tabs` (1440 dan 390). Parity 71.8 → 72.6, sensus komponen 83.2% → 84.8%.
+
+Lebih sulit dari perkiraan:
+- **Tab tanpa JavaScript.** Server merender tautan biasa ke setiap panel dan semua panel tampil; baru `rpx.js` yang
+  menjadikannya tab list. Dengan begitu link paging (`…#region`) dan ringkasan error ke field di tab lain tetap bekerja:
+  tab yang memuat tujuannya dibuka lebih dulu.
+- **Tab yang dipilih bertahan saat isi halaman dimuat ulang** (dialog ditutup, refresh region) walaupun `remember` mati:
+  pilihan disimpan di memori halaman, `sessionStorage` hanya untuk reload.
+- **Mode scroll** dipakai 66 dari 153 selector di aplikasi contoh, jadi ikut dibuat walaupun rencana awal hanya tab.
+
+Belum: pilihan "tampilkan semua" di tab (22 aplikasi contoh, semuanya mematikannya), tanda tautan aktif saat menggulir.

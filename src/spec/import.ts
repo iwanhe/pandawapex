@@ -42,11 +42,14 @@ export interface ListEntrySpec {
 export const COLLECTION_TYPES = ['list', 'content_row', 'cards'] as const;
 export interface RegionSpec {
    static_id: string; title?: string;
-   type: 'static' | 'classic_report' | 'form' | 'interactive_report' | 'chart' | 'list' | 'content_row' | 'cards'; template?: string;
+   type: 'static' | 'classic_report' | 'form' | 'interactive_report' | 'chart' | 'list' | 'content_row' | 'cards'
+      | 'region_selector' | 'dynamic_content'; template?: string;
    sort?: { column: string; dir?: 'asc' | 'desc' }; chart?: { type: 'bar' | 'pie'; format?: 'number' | 'integer'; value_label?: string };
    display?: DisplaySpec; entries?: ListEntrySpec[];
+   /** region_selector: the regions it switches between (tabs) or jumps to (scroll) */
+   regions?: string[]; mode?: 'tabs' | 'scroll'; remember?: boolean;
    max_download_rows?: number;
-   col_span?: number; new_row?: boolean; source?: { sql?: string; table?: string; html?: string };
+   col_span?: number; new_row?: boolean; source?: { sql?: string; table?: string; html?: string; plpgsql?: string };
    page_size?: number; empty_text?: string; columns?: ColumnSpec[]; items?: ItemSpec[]; buttons?: ButtonSpec[];
    condition?: Condition; authorization?: string;
 }
@@ -171,6 +174,21 @@ function checkSemantics(spec: AppSpec): void {
             if (r.display) p.push(`${where}: display only applies to list, content_row and cards`);
             if (r.entries) p.push(`${where}: entries only apply to a list region`);
          }
+         // dynamic content: HTML from a PL/pgSQL function body; region selector: tabs / jump links over other regions
+         if (r.type === 'dynamic_content') {
+            if (!r.source?.plpgsql) p.push(`${where}: dynamic_content needs source.plpgsql (a function body that returns the HTML)`);
+            if (r.source?.sql || r.source?.table || r.source?.html) p.push(`${where}: dynamic_content reads source.plpgsql only`);
+            if (r.columns?.length) p.push(`${where}: a dynamic_content region has no columns`);
+         } else if (r.source?.plpgsql) {
+            p.push(`${where}: source.plpgsql only applies to dynamic_content`);
+         }
+         if (r.type === 'region_selector') {
+            if (!r.regions) p.push(`${where}: region_selector needs regions (the static_ids it shows)`);
+            if (r.source || r.items?.length || r.columns?.length || r.buttons?.length) p.push(`${where}: a region_selector has no source, items, columns or buttons`);
+            if (r.remember !== undefined && r.mode === 'scroll') p.push(`${where}: remember only applies to mode tabs`);
+         } else if (r.regions || r.mode || r.remember !== undefined) {
+            p.push(`${where}: regions, mode and remember only apply to region_selector`);
+         }
          if (r.type === 'form') {
             if (!r.source?.table) p.push(`page ${page.page} region ${r.static_id}: form needs source.table`);
             if (!(r.items ?? []).some(i => i.source?.pk)) p.push(`page ${page.page} region ${r.static_id}: form needs an item with source.pk = true`);
@@ -216,6 +234,24 @@ function checkSemantics(spec: AppSpec): void {
       }
    }
    for (const page of spec.pages) {
+      // a region belongs to one selector; in tabs mode it lives inside it, so its own place on the grid does not apply
+      const owner = new Map<string, string>();
+      const byId = new Map((page.regions ?? []).map(r => [r.static_id, r]));
+      for (const sel of (page.regions ?? []).filter(r => r.type === 'region_selector')) {
+         const where = `page ${page.page} region ${sel.static_id}`;
+         for (const id of sel.regions ?? []) {
+            const m = byId.get(id);
+            if (!m) { p.push(`${where}: regions names ${id}, which is not a region on this page`); continue; }
+            if (m.type === 'region_selector') p.push(`${where}: ${id} is a region_selector itself`);
+            if (owner.has(id)) p.push(`${where}: ${id} is already shown by region_selector ${owner.get(id)}`);
+            owner.set(id, sel.static_id);
+            if (sel.mode !== 'scroll' && (m.col_span !== undefined || m.new_row !== undefined)) {
+               p.push(`${where}: ${id} is shown as a tab, so its col_span / new_row do not apply (set them on the selector)`);
+            }
+            if (sel.mode === 'scroll' && !m.title) p.push(`${where}: ${id} needs a title (it is the link text)`);
+            if (sel.mode !== 'scroll' && !m.title) p.push(`${where}: ${id} needs a title (it is the tab label)`);
+         }
+      }
       const onPage = new Map<string, ItemSpec>();
       for (const r of page.regions ?? []) for (const it of r.items ?? []) onPage.set(it.name, it);
       for (const it of onPage.values()) {
@@ -515,8 +551,8 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
       const regionIds = new Map<string, string>();
       let rseq = 10;
       for (const r of page.regions ?? []) {
-         const sourceType = r.source?.sql ? 'sql' : r.source?.table ? 'table' : null;
-         const source = r.source?.sql ?? r.source?.table ?? r.source?.html ?? null;
+         const sourceType = r.source?.sql ? 'sql' : r.source?.table ? 'table' : r.source?.plpgsql ? 'plpgsql_fn' : null;
+         const source = r.source?.sql ?? r.source?.table ?? r.source?.html ?? r.source?.plpgsql ?? null;
          const reg = await c.query(
             `insert into rpx.regions (page_id, name, static_id, region_type, source_type, source, seq, grid, template, attributes, condition, authz_scheme_id)
              values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id`,
@@ -524,7 +560,9 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
              { col_span: r.col_span ?? 12, new_row: r.new_row ?? true }, r.template ?? 'standard',
              { title: r.title ?? null, page_size: r.page_size ?? 15, empty_text: r.empty_text ?? null, max_download_rows: r.max_download_rows ?? 10000,
                sort: r.sort ? { column: r.sort.column.toUpperCase(), dir: r.sort.dir ?? 'asc' } : null, chart: r.chart ?? null,
-               display: r.display ?? null, entries: r.entries ?? null },
+               display: r.display ?? null, entries: r.entries ?? null,
+               selector: r.type === 'region_selector'
+                  ? { regions: r.regions ?? [], mode: r.mode ?? 'tabs', remember: r.mode === 'scroll' ? false : r.remember ?? true } : null },
              r.condition ?? null, authz(r.authorization)]);
          rseq += 10;
          regions++;

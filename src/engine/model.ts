@@ -52,6 +52,8 @@ export interface RegionDef {
    display: DisplayDef | null;
    /** list region with fixed entries */
    entries: ListEntryDef[];
+   /** region_selector: the regions it shows as tabs (one at a time) or jumps to (scroll) */
+   selector: { regions: string[]; mode: 'tabs' | 'scroll'; remember: boolean } | null;
 }
 export interface DisplayDef {
    title: string; subtitle?: string; body?: string; badge?: string; meta?: string; icon?: string; initials?: string;
@@ -210,6 +212,7 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
             label: e.label, description: e.description ?? null, icon: e.icon ?? null, badge: e.badge ?? null, target: e.target ?? null,
             authzId: e.authorization ? authzQ.find(a => a.name === e.authorization)?.id ?? null : null, condition: e.condition ?? null,
          })),
+         selector: r.attributes?.selector ?? null,
          columns: colsQ.filter(c => c.region_id === r.id).map(c => ({
             name: c.name, label: c.label, dataType: c.data_type, isPk: c.is_pk, hidden: c.hidden, link: c.link,
             searchable: c.searchable, sortable: c.sortable, format: c.format_mask,

@@ -210,33 +210,34 @@ describe('page designer (B5)', () => {
    });
 
    test('F03: add, reorder and delete components', async () => {
+      const n = (await spec()).pages[2].regions!.length;   // a new region goes after the existing ones
       const add = await act(3, 'add_region');
       assert.equal(add.statusCode, 303, add.body.slice(0, 600));
-      assert.equal(add.headers.location, `${P(3)}?node=region:1`);
+      assert.equal(add.headers.location, `${P(3)}?node=region:${n}`);
       assert.match((await dev.get(String(add.headers.location))).body, /Region Region baru ditambahkan/);
-      const item = await act(3, 'add_item', { region: '1' });
-      assert.equal(item.headers.location, `${P(3)}?node=item:1:0`);
-      assert.equal((await spec()).pages[2].regions![1].items![0].name, 'P3_ITEM_1');
-      await act(3, 'add_button', { region: '1' });
+      const item = await act(3, 'add_item', { region: String(n) });
+      assert.equal(item.headers.location, `${P(3)}?node=item:${n}:0`);
+      assert.equal((await spec()).pages[2].regions![n].items![0].name, 'P3_ITEM_1');
+      await act(3, 'add_button', { region: String(n) });
       await act(3, 'add_validation');
       await act(3, 'add_process');
       await act(3, 'add_branch');
       let p3 = (await spec()).pages[2];
-      assert.deepEqual([p3.regions![1].buttons![0].name, p3.validations![0].name, p3.processes![0].name, p3.branches![0].page], ['TOMBOL_1', 'validasi_1', 'proses_1', 3]);
+      assert.deepEqual([p3.regions![n].buttons![0].name, p3.validations![0].name, p3.processes![0].name, p3.branches![0].page], ['TOMBOL_1', 'validasi_1', 'proses_1', 3]);
 
-      const up = await act(3, 'up', { node: 'region:1' });
-      assert.equal(up.headers.location, `${P(3)}?node=region:0`);
+      const up = await act(3, 'up', { node: `region:${n}` });
+      assert.equal(up.headers.location, `${P(3)}?node=region:${n - 1}`);
       p3 = (await spec()).pages[2];
-      assert.equal(p3.regions![0].static_id, 'region_1');
-      const down = await act(3, 'down', { node: 'region:0' });
-      assert.equal(down.headers.location, `${P(3)}?node=region:1`);
+      assert.equal(p3.regions![n - 1].static_id, 'region_1');
+      const down = await act(3, 'down', { node: `region:${n - 1}` });
+      assert.equal(down.headers.location, `${P(3)}?node=region:${n}`);
 
-      for (const n of ['branch:0', 'process:0', 'validation:0', 'region:1']) {
-         const d = await act(3, 'delete', { node: n });
-         assert.equal(d.statusCode, 303, `${n} ${d.body.slice(0, 400)}`);
+      for (const node of ['branch:0', 'process:0', 'validation:0', `region:${n}`]) {
+         const d = await act(3, 'delete', { node });
+         assert.equal(d.statusCode, 303, `${node} ${d.body.slice(0, 400)}`);
       }
       p3 = (await spec()).pages[2];
-      assert.equal(p3.regions!.length, 1);
+      assert.equal(p3.regions!.length, n);
       assert.equal(p3.validations, undefined);
       // a computation needs an item to point at
       assert.equal((await act(3, 'add_computation')).statusCode, 400);
@@ -346,6 +347,28 @@ describe('page designer (B5)', () => {
       assert.match(bad.body, /Kartu per baris: pilihan tidak dikenal/);
       const list = await dev.get(`${P(5)}?node=region:2`);
       assert.match(list.body, /<textarea[^>]*name="f\.entries"[^>]*>- label: Daftar karyawan/);
+   });
+
+   test('A1 sesi 2: region selector regions as YAML, mode as a choice; dynamic content code as a code field', async () => {
+      const regs = (await spec()).pages.find(x => x.page === 5)!.regions!;
+      const sel = regs.findIndex(r => r.static_id === 'rincian');
+      const dyn = regs.findIndex(r => r.static_id === 'sorotan');
+      const r = await dev.get(`${P(5)}?node=region:${sel}`);
+      assert.match(r.body, /<option value="region_selector" selected>region_selector<\/option>/);
+      assert.match(r.body, /<textarea[^>]*name="f\.regions"[^>]*>- per_jabatan\n- sorotan<\/textarea>/);
+      assert.match(r.body, /name="f\.mode"[^>]*><option value="">\(bawaan\)<\/option><option value="tabs">tabs<\/option><option value="scroll">scroll<\/option>/);
+      assert.match(r.body, /Region yang ditampilkan/);
+      // swap the tabs; a region that is not on the page is refused with the reason
+      const saved = await edit(5, `region:${sel}`, { 'f.regions': '[sorotan, per_jabatan]', 'f.remember': 'false' });
+      assert.equal(saved.statusCode, 303, saved.body.slice(0, 800));
+      const after = (await spec()).pages.find(x => x.page === 5)!.regions![sel];
+      assert.deepEqual([after.regions, after.remember], [['sorotan', 'per_jabatan'], false]);
+      const bad = await edit(5, `region:${sel}`, { 'f.regions': '[sorotan, tidak_ada]' });
+      assert.equal(bad.statusCode, 422);
+      assert.match(bad.body, /regions names tidak_ada, which is not a region on this page/);
+      const d = await dev.get(`${P(5)}?node=region:${dyn}`);
+      assert.match(d.body, /<textarea class="r-input r-mono r-prop-code"[^>]*name="f\.source\.plpgsql"[^>]*>declare/);
+      assert.match(d.body, /rpx_rt\.esc\(nilai\)/, 'the help names the escape function');
    });
 
    test('after all the edits, export and import still round-trip', async () => {

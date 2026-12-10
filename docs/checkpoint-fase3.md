@@ -126,7 +126,7 @@ Daftar uji yang lebih rinci untuk tim ada di
 | Event dynamic action lain (*focus*, *lose focus*, *after refresh*, *custom*) | `change` atau tombol `defined_by_da` |
 | *Execute JavaScript* | sengaja tidak didukung (Content Security Policy); pakai aksi bawaan atau `execute_server_code` |
 | *Set Value* langsung dari SQL | `execute_server_code` + `items_to_return` |
-| Region list, tab, dynamic content, cards | static/HTML region, Interactive Report |
+| Region list, tab, dynamic content, cards | sudah ada setelah checkpoint 3 (#29, #30) |
 | Drag-drop tata letak, developer toolbar (F10) | Lebar kolom + Naik/Turun; log server di jendela `start-lokal.cmd` |
 
 ## Tag checkpoint
@@ -152,11 +152,12 @@ git push origin fase3-checkpoint
 | #27 | Teks dari kotak isian builder disimpan dengan LF, bukan CRLF (BUG-011) |
 | #28 | Isian `items_to_return` dikosongkan saat kode server gagal; arti istilah di bawah daftar masalah spec |
 | #29 | **Region list, content row, dan kartu** (A1 sesi 1), jenis halaman **Kartu** di wizard, contoh emp halaman 5 *Ringkasan*; perbaikan lebar kolom grid (BUG-012). **Butuh migrasi `0008`**: setelah `git pull`, jalankan langkah 4 dan 5 di atas (`db migrate`, `demo setup`) |
+| #30 | **Region selector** (tab, atau tautan ke region) dan **dynamic content** (HTML dari PL/pgSQL), A1 sesi 2; contoh emp halaman 5 (tab Rincian) dan 3 (Isi halaman). **Butuh migrasi `0009`**: jalankan langkah 4 dan 5 di atas |
 
 ## Langkah berikutnya
 
 1. Catatan dari uji lokal Tim PANDAWA diperbaiki lebih dulu.
-2. Region tambahan: list, tab, dynamic content, cards (±2 sesi).
+2. ~~Region tambahan: list, tab, dynamic content, cards (±2 sesi).~~ Selesai di #29 dan #30.
 3. Interactive Grid: menutup must-have terakhir dan flow F06 (±3 sesi).
 4. Format angka/tanggal saat input, upload file (±1 sesi).
 5. Developer toolbar dan debug (F10), saved report (±2 sesi).

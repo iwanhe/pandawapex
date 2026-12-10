@@ -340,6 +340,27 @@ a.r-list__row:focus-visible { outline-offset: -2px; }
    .r-crow__row { flex-wrap: wrap; }
    .r-crow__side { flex-direction: row; align-items: center; flex-basis: 100%; padding-left: calc(40px + var(--r-space-4)); }
 }
+
+/* ---------- region selector: tabs (one region at a time) and jump links (scroll) ---------- */
+.r-tabs__list { display: flex; gap: var(--r-space-2); padding: 0 var(--r-space-5); border-bottom: 1px solid var(--r-color-border); overflow-x: auto; scrollbar-width: thin; }
+.r-tabs__tab { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--r-space-4); color: var(--r-color-text-muted); font-weight: 600; text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.r-tabs__tab:hover { color: var(--r-color-text); }
+.r-tabs__tab[aria-selected="true"] { color: var(--r-color-accent); border-bottom-color: var(--r-color-accent); }
+.r-tabs__tab:focus-visible { outline-offset: -2px; }
+.r-tabs__panel:focus-visible { outline: 2px solid var(--r-color-focus); outline-offset: -2px; }
+/* without JS every panel shows; between them a line */
+.r-tabs__panel + .r-tabs__panel { border-top: 1px solid var(--r-color-border); }
+.r-tabs[data-tabs-ready] .r-tabs__panel + .r-tabs__panel { border-top: 0; }
+.r-region--in-tabs { background: none; border: 0; box-shadow: none; border-radius: 0; }
+.r-region--in-tabs > .r-region__footer { border-radius: 0; }
+.r-jump__list { display: flex; flex-wrap: wrap; gap: var(--r-space-2) var(--r-space-3); margin: 0; padding: 0; list-style: none; }
+.r-jump__link { display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--r-space-4); border: 1px solid var(--r-color-border); border-radius: var(--r-radius-pill); background: var(--r-color-surface); color: var(--r-color-text); font-size: var(--r-text-sm-size); text-decoration: none; }
+.r-jump__link:hover { border-color: var(--r-color-accent); color: var(--r-color-accent); }
+.r-region { scroll-margin-top: var(--r-space-5); }
+/* dynamic content: HTML from the region's code */
+.r-dynamic > :first-child { margin-top: 0; }
+.r-dynamic > :last-child { margin-bottom: 0; }
+.r-region__empty { margin: 0; color: var(--r-color-text-muted); }
 .r-facets { display: flex; flex-direction: column; gap: var(--r-space-6); }
 .r-facet { border: 0; padding: 0; margin: 0; }
 .r-facet legend { font-weight: 600; margin-bottom: var(--r-space-3); }

@@ -1,4 +1,8 @@
-# Parity: pandawapex vs Oracle APEX (2026-12-05)
+# Parity: pandawapex vs Oracle APEX (2026-12-10)
+
+> **Update setelah A1 sesi 2 (region selector, dynamic content):** feature parity **72.6** (dari 71.8), must-have **29/30**.
+> Sensus komponen 35 aplikasi contoh Oracle naik dari 83.2% ke **84.8%** (region 75.8%): region display selector (153) dan
+> dynamic content (113) kini dihitung penuh. Celah region terbesar berikutnya: breadcrumb (parsial), chart lain, Interactive Grid (72).
 
 > **Update setelah A1 sesi 1 (list, content row, cards):** feature parity **71.8** (dari 71.0), must-have **29/30**. Sensus
 > komponen 35 aplikasi contoh Oracle naik dari 82.1% ke **83.2%** (region 71.6%): list (199), content row (108), dan cards (71)
