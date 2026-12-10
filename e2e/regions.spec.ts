@@ -106,7 +106,7 @@ test.describe('A1 region selector and dynamic content', () => {
       expect(await axe(page)).toEqual([]);
       await page.reload();
       await expect(page.getByRole('tab', { name: 'Masa kerja terlama' })).toHaveAttribute('aria-selected', 'true');
-      await expect(page).toHaveURL(`${APP}/5`, { message: 'choosing a tab does not change the address' });
+      await expect(page, 'choosing a tab does not change the address').toHaveURL(`${APP}/5`);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, 'no horizontal scroll').toBeLessThanOrEqual(0);
       await page.getByRole('tablist', { name: 'Rincian' }).scrollIntoViewIfNeeded();
