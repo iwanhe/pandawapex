@@ -217,7 +217,7 @@ test.describe('A2 interactive grid', () => {
       await expect(detail.getByRole('gridcell', { name: `Anggota ${t} A` })).toBeVisible();
       expect(await axe(page)).toEqual([]);
       // keyboard: to the second row, then its link cell, Enter opens its team
-      await master.getByRole('gridcell', { name: `MD ${t} B` }).click();
+      await master.getByRole('gridcell', { name: `MD ${t} B`, exact: true }).click();
       await page.keyboard.press('End');
       await page.keyboard.press('ArrowLeft');
       await expect(master.getByRole('link', { name: `Tim untuk MD ${t} B` })).toBeFocused();
