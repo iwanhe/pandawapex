@@ -299,7 +299,7 @@ describe('page designer (B5)', () => {
       const s = await spec();
       assert.equal(s.name, 'Data Karyawan KCSI');
       assert.deepEqual(s.substitutions, { COMPANY: 'KCSI', KOTA: 'Kudus' });
-      assert.equal(s.pages.length, 5, 'pages are untouched');
+      assert.equal(s.pages.length, 6, 'pages are untouched');
       const bad = await dev.post('/builder/apps/emp/properties', { ...formFields((await dev.get('/builder/apps/emp/properties')).body), 'f.home_page': '404' });
       assert.equal(bad.statusCode, 422);
       assert.match(bad.body, /Perubahan tidak dapat disimpan/);
@@ -369,6 +369,20 @@ describe('page designer (B5)', () => {
       const d = await dev.get(`${P(5)}?node=region:${dyn}`);
       assert.match(d.body, /<textarea class="r-input r-mono r-prop-code"[^>]*name="f\.source\.plpgsql"[^>]*>declare/);
       assert.match(d.body, /rpx_rt\.esc\(nilai\)/, 'the help names the escape function');
+   });
+
+   test('A2 sesi 1: a grid column shows how its cell is edited; a select without a list is refused', async () => {
+      const r = await dev.get(`${P(6)}?node=column:0:3`);
+      assert.equal(r.statusCode, 200);
+      assert.match(r.body, /Cara mengedit sel \(grid\)/);
+      assert.match(r.body, /<select[^>]*name="f\.edit"[^>]*>[\s\S]*?<option value="select" selected>select<\/option>/);
+      assert.match(r.body, /<textarea[^>]*name="f\.lov"[^>]*>DEPARTEMEN<\/textarea>/);
+      const bad = await edit(6, 'column:0:3', { 'f.lov': '' });
+      assert.equal(bad.statusCode, 422);
+      assert.match(bad.body, /edit select needs lov/);
+      const ok = await edit(6, 'column:0:2', { 'f.max_length': '60' });
+      assert.equal(ok.statusCode, 303, ok.body.slice(0, 600));
+      assert.equal((await spec()).pages.find(x => x.page === 6)!.regions![0].columns![2].max_length, 60);
    });
 
    test('after all the edits, export and import still round-trip', async () => {

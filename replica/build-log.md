@@ -459,3 +459,30 @@ Lebih sulit dari perkiraan:
 - **Mode scroll** dipakai 66 dari 153 selector di aplikasi contoh, jadi ikut dibuat walaupun rencana awal hanya tab.
 
 Belum: pilihan "tampilkan semua" di tab (22 aplikasi contoh, semuanya mematikannya), tanda tautan aktif saat menggulir.
+
+## A2 sesi 1: interactive grid yang bisa diedit (2026-12-11), done
+
+| bagian | status | catatan |
+| --- | --- | --- |
+| Spec | done | `type: interactive_grid` dengan `source.table` dan `columns`; per kolom `edit` (text, textarea, number, date, datetime, select, switch, display_only), `lov` (untuk select), `required`, `max_length`; satu kolom `is_pk: true` wajib dan tidak diedit; 15 aturan dicek saat impor |
+| Engine | done | `src/engine/grid.ts`: server merender tabel biasa (cari, urut, halaman memakai fungsi Interactive Report); tiap baris membawa token versi bertanda tangan; `POST …/region/:sid/grid` menyimpan semua perubahan dalam satu transaksi sebagai role workspace, savepoint per baris |
+| Browser | done | `rpx.js`: grid ARIA (roving tabindex), panah/Home/End/Ctrl, Enter/F2/mengetik untuk mengedit, Esc batal, Tab simpan sel lalu edit sel berikutnya, Spasi untuk switch, Delete mengosongkan; Tambah baris, Hapus per baris (bisa dibatalkan), Simpan; masalah per sel ditandai dan didaftar dengan tautan ke selnya; konfirmasi sebelum meninggalkan perubahan yang belum disimpan |
+| Database | done | migrasi `0010_grid_columns.sql`: kolom `edit` (jsonb) di `rpx.region_columns` |
+| Builder | done | Page Designer: label dan bantuan untuk `edit`; `lov`, `required`, `max_length` memakai label yang sudah ada; select tanpa LOV ditolak |
+| Contoh | done | emp halaman 6 *Edit cepat* (menu, peran pengelola SDM): grid karyawan dengan teks, pilihan departemen, tanggal, angka, switch |
+
+Verifikasi: `npm test` 288/288 (+21 di `test/grid.test.ts`, +1 Page Designer; 4 tes lama menyesuaikan jumlah halaman
+contoh), e2e 158/158 (+5 × 2 viewport, axe bersih), typecheck bersih, screenshot `A2-grid` (1440 dan 390).
+Parity 72.6 → 73.3, sensus komponen 84.8% → 85.1%.
+
+Lebih sulit dari perkiraan:
+- **Perubahan orang lain (lost update).** Setiap baris membawa token `hash.tanda-tangan` dari nilai yang ditampilkan.
+  Saat simpan, baris dibaca ulang `for update`; bila nilainya sudah berubah atau baris sudah dihapus, hasilnya 409 dan
+  tidak ada yang tersimpan. Token yang dipalsukan ditolak 400.
+- **Satu transaksi, banyak baris.** Error database (mis. constraint) dilaporkan pada barisnya; semua baris dibatalkan,
+  supaya tidak ada simpan setengah jadi.
+- **Tab di dalam grid.** Tab menyimpan sel lalu langsung membuka sel berikutnya untuk diedit (seperti entri data di
+  spreadsheet); di luar mode edit, Tab keluar dari grid sesuai pola ARIA grid.
+
+Belum (sesi 2–3): validasi dan proses halaman untuk baris grid, otorisasi per operasi (tambah/ubah/hapus), master-detail,
+wizard halaman Interactive Grid, link kolom di grid.

@@ -87,6 +87,11 @@ export async function exportSpec(c: pg.PoolClient | pg.Pool, workspace: string, 
       name: r.name, label: unless(r.label, r.name), data_type: unless(r.data_type, 'text'), is_pk: r.is_pk || undefined,
       hidden: r.hidden || undefined, link: r.link ?? undefined, searchable: unless(r.searchable, true),
       sortable: unless(r.sortable, true), format: r.format_mask ?? undefined,
+      ...(r.edit ? {
+         edit: r.edit.type ?? undefined,
+         lov: r.edit.lov ? (r.edit.lov.name ?? clean({ static: r.edit.lov.static?.map((e: Row) => ({ display: e.display, return: e.return })), sql: r.edit.lov.sql, null_display: r.edit.lov.null_display })) : undefined,
+         required: r.edit.required || undefined, max_length: r.edit.max_length ?? undefined,
+      } : {}),
    } as ColumnSpec);
 
    const button = (r: Row): ButtonSpec => clean({

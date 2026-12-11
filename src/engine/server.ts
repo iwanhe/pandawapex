@@ -12,6 +12,7 @@ import { acceptPage, appBase, callDynamicAction, applyUrlArgs, HttpError, render
 import { cookieName, cookiePath, createSession, deleteSession, loadSession, saveState, type Session } from './session.ts';
 import { Evaluator } from './guard.ts';
 import { downloadRows } from './ir.ts';
+import { saveGrid } from './grid.ts';
 import { itemEndpoint } from './items.ts';
 import { toCsv, toXlsx } from './export.ts';
 import { enterUserCode } from './db.ts';
@@ -429,6 +430,30 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       }
       try {
          const r = await callDynamicAction({ pool: opts.pool, secret: opts.secret, app: appDef, session }, page, body);
+         return reply.code(r.status).send(r.body);
+      } catch (e) {
+         if (e instanceof HttpError) return reply.code(e.status).send({ error: e.message });
+         throw e;
+      }
+   });
+
+   // interactive grid: the changes of one grid, saved together (JSON for rpx.js)
+   app.post('/r/:ws/:app/:page/region/:sid/grid', async (req, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const appDef = await resolveApp(req);
+      const page = resolvePage(appDef, (req.params as { page: string }).page);
+      const region = page.regions.find(x => x.staticId === (req.params as { sid: string }).sid && x.type === 'interactive_grid');
+      if (!region) return reply.code(404).send({ error: 'Grid tidak ditemukan. Muat ulang halaman.' });
+      const session = await loadSession(opts.pool, appDef, req.cookies[cookieName(appDef)]);
+      if (!session || (page.requiresAuth && !session.appUserId)) {
+         return reply.code(401).send({ error: 'Sesi Anda sudah berakhir. Muat ulang halaman lalu masuk lagi.' });
+      }
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      if (!safeEqual(session.csrf, typeof body.__csrf === 'string' ? body.__csrf : undefined)) {
+         return reply.code(403).send({ error: 'Halaman ini sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.' });
+      }
+      try {
+         const r = await saveGrid({ pool: opts.pool, secret: opts.secret, app: appDef, session }, page, region, body);
          return reply.code(r.status).send(r.body);
       } catch (e) {
          if (e instanceof HttpError) return reply.code(e.status).send({ error: e.message });

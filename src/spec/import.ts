@@ -29,7 +29,11 @@ export interface AuthzSpec { name: string; type: string; source: string; evaluat
 export interface ComputationSpec { item: string; point?: string; type: string; expression: string; condition?: Condition }
 export interface ColumnSpec {
    name: string; label?: string; data_type?: string; is_pk?: boolean; hidden?: boolean; link?: Target; searchable?: boolean; sortable?: boolean; format?: 'number' | 'integer' | 'date' | 'datetime';
+   /** interactive_grid: how the cell is edited, its list, whether it may be empty, longest text */
+   edit?: GridEdit; lov?: LovSpec | string; required?: boolean; max_length?: number;
 }
+export const GRID_EDIT_TYPES = ['text', 'textarea', 'number', 'date', 'datetime', 'select', 'switch', 'display_only'] as const;
+export type GridEdit = typeof GRID_EDIT_TYPES[number];
 /** list / content_row / cards from SQL: text with #COLUMN# substitutions */
 export interface DisplaySpec {
    title: string; subtitle?: string; body?: string; badge?: string; meta?: string; icon?: string; initials?: string;
@@ -43,7 +47,7 @@ export const COLLECTION_TYPES = ['list', 'content_row', 'cards'] as const;
 export interface RegionSpec {
    static_id: string; title?: string;
    type: 'static' | 'classic_report' | 'form' | 'interactive_report' | 'chart' | 'list' | 'content_row' | 'cards'
-      | 'region_selector' | 'dynamic_content'; template?: string;
+      | 'region_selector' | 'dynamic_content' | 'interactive_grid'; template?: string;
    sort?: { column: string; dir?: 'asc' | 'desc' }; chart?: { type: 'bar' | 'pie'; format?: 'number' | 'integer'; value_label?: string };
    display?: DisplaySpec; entries?: ListEntrySpec[];
    /** region_selector: the regions it switches between (tabs) or jumps to (scroll) */
@@ -152,7 +156,7 @@ function checkSemantics(spec: AppSpec): void {
          regionIds.add(r.static_id);
          if ((r.type === 'classic_report' || r.type === 'interactive_report' || r.type === 'chart') && !r.source?.sql) p.push(`page ${page.page} region ${r.static_id}: ${r.type} needs source.sql`);
          if ((r.type === 'chart') !== !!r.chart) p.push(`page ${page.page} region ${r.static_id}: chart settings belong to (and are required for) type chart`);
-         if (r.sort && r.type !== 'interactive_report') p.push(`page ${page.page} region ${r.static_id}: sort applies to interactive reports`);
+         if (r.sort && r.type !== 'interactive_report' && r.type !== 'interactive_grid') p.push(`page ${page.page} region ${r.static_id}: sort applies to interactive reports and grids`);
          if (r.sort && r.columns && !r.columns.some(c => c.name.toUpperCase() === r.sort!.column.toUpperCase())) p.push(`page ${page.page} region ${r.static_id}: sort column ${r.sort.column} is not a column`);
          if (r.type === 'chart' && (r.items?.length || r.buttons?.length || r.columns?.length)) p.push(`page ${page.page} region ${r.static_id}: a chart has no items, buttons or columns`);
          const where = `page ${page.page} region ${r.static_id}`;
@@ -188,6 +192,31 @@ function checkSemantics(spec: AppSpec): void {
             if (r.remember !== undefined && r.mode === 'scroll') p.push(`${where}: remember only applies to mode tabs`);
          } else if (r.regions || r.mode || r.remember !== undefined) {
             p.push(`${where}: regions, mode and remember only apply to region_selector`);
+         }
+         // interactive grid: rows of one table, edited in place; each column says how its cells are edited
+         const gridCols = r.columns ?? [];
+         if (r.type === 'interactive_grid') {
+            if (!r.source?.table) p.push(`${where}: interactive_grid needs source.table (the table whose rows are edited)`);
+            if (r.source?.sql || r.source?.html) p.push(`${where}: interactive_grid reads source.table only`);
+            if (r.items?.length) p.push(`${where}: an interactive_grid has columns, not items`);
+            if (!gridCols.length) p.push(`${where}: interactive_grid needs columns`);
+            else if (!gridCols.some(c => c.is_pk)) p.push(`${where}: interactive_grid needs a column with is_pk: true (it identifies the row to change)`);
+            const seen = new Set<string>();
+            for (const c of gridCols) {
+               const cw = `${where} column ${c.name}`;
+               if (seen.has(c.name.toUpperCase())) p.push(`${cw}: duplicate column`);
+               seen.add(c.name.toUpperCase());
+               if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(c.name)) p.push(`${cw}: a grid column is a table column name (letters, digits, _)`);
+               if (c.is_pk && c.edit && c.edit !== 'display_only') p.push(`${cw}: a primary key column is not edited (its value comes from the table)`);
+               if (c.edit === 'select' && !c.lov) p.push(`${cw}: edit select needs lov`);
+               if (c.lov && c.edit !== 'select') p.push(`${cw}: lov only applies to edit select`);
+               if (typeof c.lov === 'string' && !spec.lovs?.[c.lov]) p.push(`${cw}: shared lov "${c.lov}" is not defined in lovs`);
+               if (c.max_length !== undefined && c.edit && !['text', 'textarea'].includes(c.edit)) p.push(`${cw}: max_length only applies to text cells`);
+               if (c.required && (c.is_pk || c.edit === 'display_only')) p.push(`${cw}: required only applies to edited cells`);
+               if (c.link) p.push(`${cw}: links are not available in a grid yet`);
+            }
+         } else if (gridCols.some(c => c.edit || c.lov || c.required !== undefined || c.max_length !== undefined)) {
+            p.push(`${where}: edit, lov, required and max_length only apply to interactive_grid columns`);
          }
          if (r.type === 'form') {
             if (!r.source?.table) p.push(`page ${page.page} region ${r.static_id}: form needs source.table`);
@@ -571,10 +600,14 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
          let cseq = 10;
          for (const col of r.columns ?? []) {
             await c.query(
-               `insert into rpx.region_columns (region_id, name, label, data_type, is_pk, hidden, link, seq, searchable, sortable, format_mask)
-                values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+               `insert into rpx.region_columns (region_id, name, label, data_type, is_pk, hidden, link, seq, searchable, sortable, format_mask, edit)
+                values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
                [regionId, col.name.toUpperCase(), col.label ?? col.name, col.data_type ?? 'text', col.is_pk ?? false,
-                col.hidden ?? false, col.link ?? null, cseq, col.searchable ?? true, col.sortable ?? true, col.format ?? null]);
+                col.hidden ?? false, col.link ?? null, cseq, col.searchable ?? true, col.sortable ?? true, col.format ?? null,
+                r.type === 'interactive_grid' && !col.is_pk
+                   ? { type: col.edit ?? null, lov: typeof col.lov === 'string' ? { name: col.lov } : col.lov ?? null,
+                       required: col.required ?? false, max_length: col.max_length ?? null }
+                   : null]);
             cseq += 10;
          }
          let iseq = 10;

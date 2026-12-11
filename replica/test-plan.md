@@ -445,3 +445,29 @@ Tes: `test/selector.test.ts` (int), tambahan di `test/export.test.ts` dan `test/
 
 Run: `npm test` 266/266, e2e 148/148 (2 skip). Bug baru: tidak ada. Dua kegagalan selama pengerjaan adalah kesalahan tes
 (halaman 3 kini punya 4 region; alamat `#…` hilang setelah login), bukan bug produk.
+
+## A2 sesi 1: interactive grid yang bisa diedit (2026-12-11)
+
+Tes: `test/grid.test.ts` (int), tambahan di `test/b5.test.ts`, dan `e2e/grid.spec.ts` (G-H1, G-H2, G-E1..G-E3, desktop +
+mobile). Contoh: emp halaman 6 **Edit cepat**.
+
+| ID | Area | Jenis | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- | --- |
+| IG-S1 | spec | negatif | 15 kesalahan ditolak: tanpa `source.table`, sumber SQL, item di grid, tanpa kolom, tanpa kolom PK, kolom ganda, nama kolom bukan nama kolom tabel, PK diedit, select tanpa LOV, LOV pada non-select, LOV bersama yang tidak ada, `max_length` pada non-teks, `required` pada display_only, link di grid, atribut grid di kolom region lain | int | ✅ |
+| IG-S2 | spec | happy | ekspor → impor → ekspor identik (LOV bersama dan LOV langsung) | int | ✅ |
+| IG-R1 | render | happy | tabel dengan header urut, nilai terformat, token per baris, metadata kolom; cari dan urut; tanpa hak lihat halaman → 403 | int | ✅ |
+| IG-W1 | simpan | happy | tambah, ubah, dan hapus dalam satu kiriman; nilai tanggal, angka (koma desimal), switch, pilihan tersimpan benar | int | ✅ |
+| IG-W2 | simpan | negatif | nilai salah per sel (wajib kosong, terlalu panjang, bukan angka, tanggal salah, pilihan di luar LOV) → 422, daftar per baris/kolom, tidak ada yang tersimpan | int | ✅ |
+| IG-W3 | simpan | negatif | error database di satu baris → 422 pada baris itu, semua perubahan dibatalkan | int | ✅ |
+| IG-W4 | simpan | tepi: dua pengguna | baris diubah atau dihapus orang lain setelah dibuka → 409, tidak ada yang tersimpan | int | ✅ |
+| IG-W5 | simpan | keamanan | token versi dipalsukan → 400; tanpa CSRF → 403; tanpa sesi → 401; region tak dikenal → 404; tanpa otorisasi halaman → 403 | int | ✅ |
+| IG-B1 | builder | happy/negatif | Page Designer: `edit` sebagai pilihan, `lov` tampil; select tanpa LOV ditolak 422; `max_length` tersimpan | int | ✅ |
+| G-H1 | browser | happy | panah memindah sel, mengetik membuka edit, Enter menyimpan sel, Simpan menyimpan ke database, pesan sukses; axe bersih | e2e | ✅ |
+| G-H2 | browser | happy | tambah baris dan isi semua jenis sel hanya dengan keyboard (Tab ke sel berikutnya), simpan, lalu hapus baris itu | e2e | ✅ |
+| G-E1 | browser | negatif | sel salah: tidak ada yang tersimpan, masalah didaftar dan ditandai, tautan masalah memindah fokus ke selnya | e2e | ✅ |
+| G-E2 | browser | tepi: navigasi | perubahan belum disimpan → konfirmasi sebelum klik urut memuat ulang halaman | e2e | ✅ |
+| G-E3 | browser | tepi: tanpa JavaScript | grid tampil sebagai tabel baca saja, tombol edit tersembunyi | e2e | ✅ |
+
+Run: `npm test` 288/288, e2e 158/158 (2 skip). Bug baru: tidak ada. Kegagalan selama pengerjaan adalah kesalahan tes
+(baris baru tanpa tanggal wajib, jumlah halaman contoh kini 6, nama header berspasi sebelum koma) dan satu keputusan
+perilaku: Tab kini langsung membuka sel berikutnya untuk diedit.

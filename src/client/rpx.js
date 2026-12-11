@@ -698,6 +698,430 @@
   readDas();
   runLoad(false);
 
+  // ---------------------------------------------------------------------------
+  // Interactive grid: the server renders a read-only table; here it becomes an editable grid (ARIA grid pattern).
+  // Navigation mode: arrows, Home/End (Ctrl = first/last row) move between cells, one cell is the tab stop.
+  // Edit mode: Enter/F2, a double click or typing starts it; Enter keeps, Esc cancels, Tab keeps and moves on.
+  // All changes are sent together on Simpan; the server checks every value and saves in one transaction.
+  // ---------------------------------------------------------------------------
+  const grids = new Map();
+  const gridShown = (col, v) => {
+    if (v === undefined || v === null || v === '') return '';
+    if (col.edit === 'select') { const o = (col.options || []).find((x) => x[0] === v); return o ? o[1] : v; }
+    if (col.edit === 'switch') return v === 'Y' ? 'Ya' : 'Tidak';
+    if (col.edit === 'date') { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v); return m ? m[3] + '-' + m[2] + '-' + m[1] : v; }
+    if (col.edit === 'datetime') { const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2})/.exec(v); return m ? m[3] + '-' + m[2] + '-' + m[1] + ' ' + m[4] : v; }
+    if ((col.format === 'number' || col.format === 'integer') && /^-?\d+(\.\d+)?$/.test(v)) {
+      return new Intl.NumberFormat('id-ID', { maximumFractionDigits: col.format === 'number' ? 2 : 0 }).format(Number(v));
+    }
+    return v;
+  };
+  const gridOf = (el) => grids.get(el.closest('[data-grid]'));
+  const gridCells = (tr) => [...tr.cells];
+  const gridRows = (g) => [...g.table.tBodies[0].rows];
+  const rowLabel = (g, tr) => {
+    if (tr.dataset.new) return 'baru ' + tr.dataset.new.slice(1);
+    const pk = [...g.cols.values()].find((c) => c.pk);
+    const cell = pk && tr.querySelector('td[data-col="' + pk.name + '"]');
+    return cell ? cell.textContent.trim() : String(gridRows(g).indexOf(tr) + 1);
+  };
+  const focusTarget = (td) => td.querySelector('button') || td;
+  const gridActive = (g, td, focus) => {
+    if (!td) return;
+    if (g.active && g.active !== td) focusTarget(g.active).tabIndex = -1;
+    g.active = td;
+    focusTarget(td).tabIndex = 0;
+    if (focus) focusTarget(td).focus();
+  };
+  const gridDirty = (g) => gridRows(g).some((tr) => tr.dataset.new || tr.dataset.deleted || tr.querySelector('.r-grid__cell--changed'));
+  const updateDirty = (g) => {
+    g.root.querySelector('[data-grid-save]').disabled = !gridDirty(g);
+  };
+  const markCell = (g, td) => {
+    const tr = td.parentElement;
+    const changed = tr.dataset.new ? td.dataset.value !== '' : td.dataset.value !== td.dataset.orig;
+    td.classList.toggle('r-grid__cell--changed', changed);
+    updateDirty(g);
+  };
+  const clearCellProblem = (td) => {
+    td.removeAttribute('aria-invalid');
+    td.classList.remove('r-grid__cell--error');
+    const m = td.querySelector('.r-grid__msg');
+    if (m) m.remove();
+    td.removeAttribute('aria-describedby');
+  };
+  const showCell = (g, td) => {
+    const col = g.cols.get(td.dataset.col);
+    const tr = td.parentElement;
+    if (col.pk && tr.dataset.new) { td.textContent = '(baru)'; return; }
+    td.textContent = gridShown(col, td.dataset.value);
+  };
+  const prepRow = (g, tr) => {
+    for (const td of gridCells(tr)) {
+      td.tabIndex = -1;
+      if (!td.dataset.col) continue;
+      td.dataset.orig = td.dataset.value || '';
+      if (td.dataset.value === undefined) td.dataset.value = '';
+      const col = g.cols.get(td.dataset.col);
+      if (!col || !col.edit) td.setAttribute('aria-readonly', 'true');
+    }
+    const act = tr.cells[tr.cells.length - 1];
+    act.textContent = '';
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'r-btn r-btn--sm r-btn--ghost';
+    b.setAttribute('data-grid-delete', '');
+    b.tabIndex = -1;
+    b.textContent = 'Hapus';
+    b.setAttribute('aria-label', 'Hapus baris ' + rowLabel(g, tr));
+    act.appendChild(b);
+  };
+  const initGrids = () => {
+    for (const [root] of grids) if (!document.contains(root)) grids.delete(root);
+    for (const root of document.querySelectorAll('[data-grid]:not([data-grid-ready])')) {
+      const metaEl = root.querySelector('[data-grid-meta]');
+      const table = root.querySelector('[data-grid-table]');
+      if (!metaEl || !table) continue;
+      let meta;
+      try { meta = JSON.parse(metaEl.textContent); } catch { continue; }
+      root.setAttribute('data-grid-ready', '');
+      const g = { root, table, cols: new Map(meta.columns.map((c) => [c.name, c])), active: null, editing: null, seq: 0 };
+      grids.set(root, g);
+      table.setAttribute('role', 'grid');
+      const wrap = table.closest('.r-table-wrap');
+      if (wrap) { wrap.removeAttribute('tabindex'); wrap.removeAttribute('role'); wrap.removeAttribute('aria-label'); }
+      root.querySelector('[data-grid-edit-tools]').hidden = false;
+      gridRows(g).forEach((tr) => prepRow(g, tr));
+      const first = table.tBodies[0].querySelector('td');
+      if (first) gridActive(g, first, false);
+      updateDirty(g);
+    }
+  };
+  const startEdit = (g, td, typed) => {
+    const col = g.cols.get(td.dataset.col);
+    if (!col || !col.edit || td.parentElement.dataset.deleted) return;
+    if (col.edit === 'switch') {
+      td.dataset.value = td.dataset.value === 'Y' ? 'N' : 'Y';
+      clearCellProblem(td);
+      showCell(g, td);
+      markCell(g, td);
+      announce(col.label + ': ' + gridShown(col, td.dataset.value));
+      return;
+    }
+    let input;
+    if (col.edit === 'select') {
+      input = document.createElement('select');
+      const empty = document.createElement('option');
+      empty.value = '';
+      empty.textContent = col.empty || '';
+      input.appendChild(empty);
+      for (const [ret, disp] of col.options || []) {
+        const o = document.createElement('option');
+        o.value = ret;
+        o.textContent = disp;
+        input.appendChild(o);
+      }
+    } else if (col.edit === 'textarea') {
+      input = document.createElement('textarea');
+      input.rows = 3;
+    } else {
+      input = document.createElement('input');
+      input.type = col.edit === 'date' ? 'date' : col.edit === 'datetime' ? 'datetime-local' : 'text';
+      if (col.edit === 'number') input.inputMode = 'decimal';
+    }
+    if (col.max && 'maxLength' in input && input.tagName !== 'SELECT') input.maxLength = col.max;
+    input.className = 'r-input r-grid__editor';
+    input.setAttribute('aria-label', col.label + ', baris ' + rowLabel(g, td.parentElement));
+    if (col.required) input.setAttribute('aria-required', 'true');
+    input.value = typed !== undefined ? typed : td.dataset.value;
+    g.editing = { td, input, before: td.dataset.value };
+    td.classList.add('r-grid__cell--editing');
+    td.textContent = '';
+    td.appendChild(input);
+    input.focus();
+    if (typed === undefined && input.select && input.type === 'text') input.select();
+  };
+  const endEdit = (g, keep, refocus) => {
+    const e = g.editing;
+    if (!e) return;
+    g.editing = null;
+    let v = keep ? e.input.value : e.before;
+    if (keep && e.input.tagName !== 'TEXTAREA') v = v.trim();
+    if (v !== e.before) clearCellProblem(e.td);
+    e.td.dataset.value = v;
+    e.td.classList.remove('r-grid__cell--editing');
+    showCell(g, e.td);
+    markCell(g, e.td);
+    if (refocus) gridActive(g, e.td, true);
+  };
+  const moveTo = (g, td, dr, dc, toEdge) => {
+    const tr = td.parentElement;
+    const rows = gridRows(g);
+    let r = rows.indexOf(tr);
+    let c = tr.cells.length ? [...tr.cells].indexOf(td) : 0;
+    if (toEdge === 'rowStart') c = 0;
+    else if (toEdge === 'rowEnd') c = tr.cells.length - 1;
+    else if (toEdge === 'first') r = 0;
+    else if (toEdge === 'last') r = rows.length - 1;
+    r = Math.max(0, Math.min(rows.length - 1, r + dr));
+    c = Math.max(0, Math.min(rows[r].cells.length - 1, c + dc));
+    gridActive(g, rows[r].cells[c], true);
+  };
+  const addRow = (g) => {
+    if (g.editing) endEdit(g, true, false);
+    const tr = document.createElement('tr');
+    tr.setAttribute('data-row', '');
+    tr.dataset.new = 'n' + (++g.seq);
+    for (const th of g.table.tHead.rows[0].cells) {
+      const td = document.createElement('td');
+      if (th.dataset.colHead) {
+        td.dataset.col = th.dataset.colHead;
+        td.dataset.value = '';
+        const col = g.cols.get(td.dataset.col);
+        if (col && col.num) td.className = 'r-num';
+        if (col && col.edit === 'switch') td.dataset.value = 'Y';
+      }
+      tr.appendChild(td);
+    }
+    g.table.tBodies[0].prepend(tr);
+    tr.classList.add('r-grid__row--new');
+    prepRow(g, tr);
+    for (const td of tr.cells) if (td.dataset.col) { showCell(g, td); markCell(g, td); }
+    const empty = g.root.querySelector('[data-grid-empty]');
+    if (empty) empty.remove();
+    const firstEditable = [...tr.cells].find((td) => { const c = g.cols.get(td.dataset.col); return c && c.edit && c.edit !== 'switch'; });
+    gridActive(g, firstEditable || tr.cells[0], true);
+    if (firstEditable) startEdit(g, firstEditable);
+    announce('Baris baru ditambahkan di atas.');
+  };
+  const toggleDelete = (g, tr) => {
+    if (g.editing) endEdit(g, false, false);
+    const btn = tr.querySelector('[data-grid-delete]');
+    if (tr.dataset.new) {
+      const rows = gridRows(g);
+      const next = rows[rows.indexOf(tr) + 1] || rows[rows.indexOf(tr) - 1];
+      tr.remove();
+      g.active = null;
+      if (next) gridActive(g, next.cells[next.cells.length - 1], true);
+      else { const add = g.root.querySelector('[data-grid-add]'); if (add) add.focus(); }
+      announce('Baris baru dibuang.');
+    } else if (tr.dataset.deleted) {
+      delete tr.dataset.deleted;
+      tr.classList.remove('r-grid__row--deleted');
+      btn.textContent = 'Hapus';
+      btn.setAttribute('aria-label', 'Hapus baris ' + rowLabel(g, tr));
+      announce('Baris ' + rowLabel(g, tr) + ' batal dihapus.');
+    } else {
+      tr.dataset.deleted = '1';
+      tr.classList.add('r-grid__row--deleted');
+      btn.textContent = 'Batal hapus';
+      btn.setAttribute('aria-label', 'Batal hapus baris ' + rowLabel(g, tr));
+      announce('Baris ' + rowLabel(g, tr) + ' akan dihapus saat disimpan.');
+    }
+    updateDirty(g);
+  };
+  const gridChanges = (g) => {
+    const out = [];
+    for (const tr of gridRows(g)) {
+      const editable = [...tr.cells].filter((td) => { const c = g.cols.get(td.dataset.col); return c && c.edit; });
+      const id = tr.dataset.new || tr.dataset.pk;
+      if (tr.dataset.new) {
+        const values = {};
+        for (const td of editable) values[td.dataset.col] = td.dataset.value;
+        out.push({ id, op: 'insert', values });
+      } else if (tr.dataset.deleted) {
+        out.push({ id, op: 'delete', pk: tr.dataset.pk, rv: tr.dataset.rv });
+      } else {
+        const values = {};
+        for (const td of editable) if (td.dataset.value !== td.dataset.orig) values[td.dataset.col] = td.dataset.value;
+        if (Object.keys(values).length) out.push({ id, op: 'update', pk: tr.dataset.pk, rv: tr.dataset.rv, values });
+      }
+    }
+    return out;
+  };
+  const showProblems = (g, error, problems) => {
+    const box = g.root.querySelector('[data-grid-problems]');
+    box.textContent = '';
+    if (!error) { box.hidden = true; return; }
+    const al = document.createElement('div');
+    al.className = 'r-alert r-alert--danger';
+    al.setAttribute('role', 'alert');
+    const p = document.createElement('p');
+    p.className = 'r-alert__title';
+    p.textContent = error;
+    al.appendChild(p);
+    const ul = document.createElement('ul');
+    const rows = gridRows(g);
+    for (const x of problems || []) {
+      const tr = rows.find((r) => (r.dataset.new || r.dataset.pk) === x.row);
+      const td = tr && (x.col ? tr.querySelector('td[data-col="' + x.col + '"]') : tr.cells[0]);
+      const col = x.col && g.cols.get(x.col);
+      const li = document.createElement('li');
+      const text = 'Baris ' + (tr ? rowLabel(g, tr) : '?') + (col ? ', ' + col.label : '') + ': ' + x.message;
+      if (td) {
+        td.setAttribute('aria-invalid', 'true');
+        td.classList.add('r-grid__cell--error');
+        if (!td.querySelector('.r-grid__msg')) {
+          const m = document.createElement('span');
+          m.className = 'r-grid__msg r-sr-only';
+          m.id = 'gm-' + Math.random().toString(36).slice(2);
+          m.textContent = x.message;
+          td.appendChild(m);
+          td.setAttribute('aria-describedby', m.id);
+        }
+        td.title = x.message;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'r-grid__goto';
+        b.textContent = text;
+        b.addEventListener('click', () => gridActive(g, td, true));
+        li.appendChild(b);
+      } else {
+        li.textContent = text;
+      }
+      ul.appendChild(li);
+    }
+    if (ul.children.length) al.appendChild(ul);
+    box.appendChild(al);
+    box.hidden = false;
+    al.tabIndex = -1;
+    al.focus();
+  };
+  const saveGrid = async (g) => {
+    if (g.editing) endEdit(g, true, false);
+    const changes = gridChanges(g);
+    if (!changes.length) { updateDirty(g); return; }
+    const form = document.querySelector('form[method="post"]');
+    const csrf = form && form.querySelector('input[name="__csrf"]');
+    const saveBtn = g.root.querySelector('[data-grid-save]');
+    saveBtn.disabled = true;
+    g.root.setAttribute('aria-busy', 'true');
+    let res = null;
+    let data = {};
+    try {
+      res = await fetch(g.root.getAttribute('data-grid-url'), {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ __csrf: csrf ? csrf.value : '', changes }),
+      });
+      if (sessionEnded(res)) return;
+      data = await res.json().catch(() => ({}));
+    } catch {
+      res = null;
+    } finally {
+      g.root.removeAttribute('aria-busy');
+    }
+    if (!res || !res.ok) {
+      showProblems(g, data.error || 'Perubahan gagal disimpan. Periksa koneksi lalu coba lagi.', data.problems);
+      updateDirty(g);
+      return;
+    }
+    const n = (data.inserted || 0) + (data.updated || 0) + (data.deleted || 0);
+    const msg = n + ' baris disimpan' + ' (' + [data.inserted ? data.inserted + ' baru' : '', data.updated ? data.updated + ' diubah' : '',
+      data.deleted ? data.deleted + ' dihapus' : ''].filter(Boolean).join(', ') + ').';
+    const section = g.root.closest('section[id]');
+    grids.delete(g.root);
+    g.root.removeAttribute('data-grid-ready');
+    g.root.setAttribute('data-grid-saved', '');
+    if (section) await refreshRegion(section.id);
+    const fresh = section && document.getElementById(section.id);
+    const box = fresh && fresh.querySelector('[data-grid-problems]');
+    if (box) {
+      box.textContent = '';
+      const al = document.createElement('div');
+      al.className = 'r-alert r-alert--success';
+      al.setAttribute('role', 'status');
+      al.textContent = msg;
+      box.appendChild(al);
+      box.hidden = false;
+    }
+    announce(msg);
+    const first = fresh && fresh.querySelector('[data-grid-table] tbody td');
+    const g2 = fresh && grids.get(fresh.querySelector('[data-grid]'));
+    if (g2 && first) gridActive(g2, first, true);
+  };
+  document.addEventListener('rpx:region-replaced', initGrids);
+  document.addEventListener('rpx:refreshed', initGrids);
+  document.addEventListener('click', (e) => {
+    const g = gridOf(e.target);
+    if (!g) return;
+    if (e.target.closest('[data-grid-add]')) { addRow(g); return; }
+    if (e.target.closest('[data-grid-save]')) { saveGrid(g); return; }
+    const del = e.target.closest('[data-grid-delete]');
+    if (del) { toggleDelete(g, del.closest('tr')); return; }
+    const nav = e.target.closest('a[data-grid-nav], button[data-grid-nav]');
+    if (nav && gridDirty(g) && !window.confirm('Perubahan di grid belum disimpan dan akan hilang. Lanjutkan?')) { e.preventDefault(); return; }
+    const td = e.target.closest('[data-grid-table] tbody td');
+    if (td && !td.contains(g.editing && g.editing.input)) {
+      if (g.active === td && td.dataset.col) startEdit(g, td);
+      else gridActive(g, td, true);
+    }
+  });
+  document.addEventListener('dblclick', (e) => {
+    const g = gridOf(e.target);
+    const td = g && e.target.closest('[data-grid-table] tbody td[data-col]');
+    if (td && !g.editing) startEdit(g, td);
+  });
+  document.addEventListener('focusout', (e) => {
+    const g = gridOf(e.target);
+    if (g && g.editing && e.target === g.editing.input) {
+      // a click on another cell or outside: keep what was typed
+      setTimeout(() => { if (g.editing && document.activeElement !== g.editing.input) endEdit(g, true, false); }, 0);
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    const g = gridOf(e.target);
+    if (!g) return;
+    if (g.editing && e.target === g.editing.input) {
+      const td = g.editing.td;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endEdit(g, false, true); }
+      else if (e.key === 'Enter' && (g.editing.input.tagName !== 'TEXTAREA' || e.ctrlKey)) { e.preventDefault(); endEdit(g, true, true); }
+      else if (e.key === 'Tab') {
+        // like data entry in a spreadsheet: keep the value and go on editing the next cell
+        e.preventDefault();
+        endEdit(g, true, false);
+        moveTo(g, td, 0, e.shiftKey ? -1 : 1);
+        const next = g.active;
+        const nc = next && g.cols.get(next.dataset.col);
+        if (next !== td && nc && nc.edit && nc.edit !== 'switch') startEdit(g, next);
+      }
+      return;
+    }
+    const td = e.target.closest('[data-grid-table] tbody td');
+    if (!td) return;
+    const col = g.cols.get(td.dataset.col);
+    const k = e.key;
+    if (k === 'ArrowDown') { e.preventDefault(); moveTo(g, td, 1, 0); }
+    else if (k === 'ArrowUp') { e.preventDefault(); moveTo(g, td, -1, 0); }
+    else if (k === 'ArrowRight') { e.preventDefault(); moveTo(g, td, 0, 1); }
+    else if (k === 'ArrowLeft') { e.preventDefault(); moveTo(g, td, 0, -1); }
+    else if (k === 'Home') { e.preventDefault(); moveTo(g, td, 0, 0, e.ctrlKey ? 'first' : 'rowStart'); }
+    else if (k === 'End') { e.preventDefault(); moveTo(g, td, 0, 0, e.ctrlKey ? 'last' : 'rowEnd'); }
+    else if (!col || !col.edit) return;
+    else if (k === 'Enter' || k === 'F2' || (k === ' ' && col.edit === 'switch')) { e.preventDefault(); startEdit(g, td); }
+    else if ((k === 'Delete' || k === 'Backspace') && col.edit !== 'switch' && !td.parentElement.dataset.deleted) {
+      e.preventDefault();
+      td.dataset.value = '';
+      clearCellProblem(td);
+      showCell(g, td);
+      markCell(g, td);
+    } else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && ['text', 'textarea', 'number'].includes(col.edit)) {
+      e.preventDefault();
+      startEdit(g, td, k);
+    }
+  });
+  // search / sort / paging reload the page: unsaved changes are confirmed first
+  document.addEventListener('submit', (e) => {
+    const id = e.target.id && e.target.id.match(/^grid-(.+)-q$/);
+    const root = id && document.querySelector('[data-grid="' + CSS.escape(id[1]) + '"]');
+    const g = root && grids.get(root);
+    if (g && gridDirty(g) && !window.confirm('Perubahan di grid belum disimpan dan akan hilang. Lanjutkan?')) e.preventDefault();
+  }, true);
+  window.addEventListener('beforeunload', (e) => {
+    for (const g of grids.values()) if (document.contains(g.root) && gridDirty(g)) { e.preventDefault(); e.returnValue = ''; return; }
+  });
+  initGrids();
+
   // Region selector, tabs mode: the server renders links to every panel (all panels visible without JS); here they
   // become a tab list that shows one panel at a time. Which tab: the address (#region or anything inside it), a panel
   // with a field in error, the tab chosen before a refresh, the remembered one (data-remember), else the first.

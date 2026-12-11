@@ -45,6 +45,7 @@ navigation:
   - { label: Karyawan, icon: users, page: 1 }
   - { label: Ringkasan, icon: layout-grid, page: 5 }
   - { label: Mutasi, icon: pencil, page: 4, authorization: pengelola_sdm }
+  - { label: Edit cepat, icon: table, page: 6, authorization: pengelola_sdm }
   - { label: Tentang aplikasi, icon: info, page: 3 }
 
 pages:
@@ -380,3 +381,24 @@ pages:
                end if;
                return '<p>Lima karyawan aktif yang paling lama bekerja:</p><ol>' || l_html || '</ol>';
             end;
+
+  # Interactive Grid: ubah banyak karyawan sekaligus langsung di tabel
+  - page: 6
+    name: Edit cepat
+    title: Edit cepat karyawan
+    authorization: pengelola_sdm
+    regions:
+      - static_id: grid_karyawan
+        title: Karyawan
+        type: interactive_grid
+        page_size: 10
+        sort: { column: NAMA, dir: asc }
+        source: { table: karyawan }
+        columns:
+          - { name: EMPNO, label: No., is_pk: true }
+          - { name: NAMA, label: Nama, required: true, max_length: 120 }
+          - { name: JABATAN, label: Jabatan, max_length: 80 }
+          - { name: DEPTNO, label: Departemen, edit: select, lov: DEPARTEMEN }
+          - { name: TGL_MASUK, label: Tanggal masuk, edit: date, required: true }
+          - { name: GAJI, label: Gaji pokok (Rp), edit: number, required: true, format: number }
+          - { name: AKTIF, label: Aktif, edit: switch }
