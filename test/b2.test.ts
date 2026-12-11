@@ -49,10 +49,10 @@ describe('builder accounts (B2)', () => {
       await env.pool.query(`insert into rpx.app_users (workspace_id, username, pwd_hash)
          select w.id, 'massal' || lpad(i::text, 3, '0'), 'x' from rpx.workspaces w, generate_series(1, 60) i where w.name = $1`, [env.ws]);
       const p1 = await b.get('/builder/users');
-      assert.match(p1.body, /Baris 1–50 dari 62/);
+      assert.match(p1.body, /Baris 1–50 dari 63/);
       assert.match(p1.body, /href="\/builder\/users\?p=1"/);
       const p2 = await b.get('/builder/users?p=1');
-      assert.match(p2.body, /Baris 51–62 dari 62/);
+      assert.match(p2.body, /Baris 51–63 dari 63/);
       await env.pool.query(`delete from rpx.app_users where username like 'massal%'`);
    });
 

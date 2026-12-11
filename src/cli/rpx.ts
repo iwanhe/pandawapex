@@ -117,10 +117,11 @@ async function main(): Promise<number> {
          const root = new URL('../../', import.meta.url);
          await pool.query(readFileSync(new URL('examples/emp/seed.sql', root), 'utf8'));
          const r = await importApp(pool, 'demo', readFileSync(new URL('examples/emp/app.yaml', root), 'utf8'));
-         await addUser(pool, 'demo', user, password, ['SDM']);
+         await addUser(pool, 'demo', user, password, ['SDM', 'SDM_ADMIN']);
          await addDeveloper(pool, 'demo', user, password, { admin: true });   // builder sign-in (/builder)
+         await addUser(pool, 'demo', 'staf', password, ['SDM']);      // grid Edit cepat: tambah dan ubah, tanpa hapus
          await addUser(pool, 'demo', 'tamu', password);
-         console.log(`demo ready: app ${r.appId}; users "${user}" (grup SDM) and "tamu" (hanya lihat), same password. Open /r/demo/emp`);
+         console.log(`demo ready: app ${r.appId}; users "${user}" (grup SDM, SDM_ADMIN), "staf" (grup SDM, tanpa hapus di grid) and "tamu" (hanya lihat), same password. Open /r/demo/emp`);
       } else if (cmd === 'pilot' && sub === 'setup') {
          const password = process.env.RPX_DEMO_PASSWORD ?? '';
          if (password.length < 10) throw new Error('RPX_DEMO_PASSWORD must be set (at least 10 characters)');

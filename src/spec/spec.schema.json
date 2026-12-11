@@ -533,6 +533,22 @@
         "remember": {
           "type": "boolean",
           "description": "region_selector in tabs mode: the browser remembers the selected tab for this page (default true)"
+        },
+        "operations": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "interactive_grid: which row operations users may do (each defaults to true)",
+          "properties": {
+            "insert": {
+              "$ref": "#/definitions/gridOperation"
+            },
+            "update": {
+              "$ref": "#/definitions/gridOperation"
+            },
+            "delete": {
+              "$ref": "#/definitions/gridOperation"
+            }
+          }
         }
       }
     },
@@ -570,6 +586,15 @@
         },
         "item": {
           "$ref": "#/definitions/itemName"
+        },
+        "region": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,59}$",
+          "description": "static_id of an interactive_grid on this page: the rule runs for every new or changed row, with the row's columns as :COLUMN binds (and :APEX$ROW_STATUS = C or U)"
+        },
+        "column": {
+          "type": "string",
+          "description": "with region: the grid column the error is shown on (and whose value not_null / regex / is_* rules check)"
         },
         "when_button": {
           "type": "string"
@@ -789,6 +814,26 @@
     "authzRef": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]{0,59}$"
+    },
+    "gridOperation": {
+      "description": "interactive_grid: true = allowed (default), false = not offered, or { authorization: scheme } = only for users the scheme allows",
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "authorization"
+          ],
+          "properties": {
+            "authorization": {
+              "$ref": "#/definitions/authzRef"
+            }
+          }
+        }
+      ]
     },
     "authzScheme": {
       "type": "object",

@@ -726,6 +726,11 @@
     return cell ? cell.textContent.trim() : String(gridRows(g).indexOf(tr) + 1);
   };
   const focusTarget = (td) => td.querySelector('button') || td;
+  // a cell is edited when its column is, and the row is new or the user may change existing rows
+  const canEdit = (g, td) => {
+    const col = td && g.cols.get(td.dataset.col);
+    return !!(col && col.edit && !td.parentElement.dataset.deleted && (td.parentElement.dataset.new || g.ops.update));
+  };
   const gridActive = (g, td, focus) => {
     if (!td) return;
     if (g.active && g.active !== td) focusTarget(g.active).tabIndex = -1;
@@ -762,11 +767,12 @@
       if (!td.dataset.col) continue;
       td.dataset.orig = td.dataset.value || '';
       if (td.dataset.value === undefined) td.dataset.value = '';
-      const col = g.cols.get(td.dataset.col);
-      if (!col || !col.edit) td.setAttribute('aria-readonly', 'true');
+      if (!canEdit(g, td)) td.setAttribute('aria-readonly', 'true');
     }
     const act = tr.cells[tr.cells.length - 1];
     act.textContent = '';
+    // existing rows get Hapus only when the user may delete; a new row can always be thrown away
+    if (!tr.dataset.new && !g.ops.delete) return;
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'r-btn r-btn--sm r-btn--ghost';
@@ -785,7 +791,8 @@
       let meta;
       try { meta = JSON.parse(metaEl.textContent); } catch { continue; }
       root.setAttribute('data-grid-ready', '');
-      const g = { root, table, cols: new Map(meta.columns.map((c) => [c.name, c])), active: null, editing: null, seq: 0 };
+      const ops = meta.ops || { insert: true, update: true, delete: true };
+      const g = { root, table, cols: new Map(meta.columns.map((c) => [c.name, c])), ops, active: null, editing: null, seq: 0 };
       grids.set(root, g);
       table.setAttribute('role', 'grid');
       const wrap = table.closest('.r-table-wrap');
@@ -799,7 +806,7 @@
   };
   const startEdit = (g, td, typed) => {
     const col = g.cols.get(td.dataset.col);
-    if (!col || !col.edit || td.parentElement.dataset.deleted) return;
+    if (!canEdit(g, td)) return;
     if (col.edit === 'switch') {
       td.dataset.value = td.dataset.value === 'Y' ? 'N' : 'Y';
       clearCellProblem(td);
@@ -1083,7 +1090,7 @@
         moveTo(g, td, 0, e.shiftKey ? -1 : 1);
         const next = g.active;
         const nc = next && g.cols.get(next.dataset.col);
-        if (next !== td && nc && nc.edit && nc.edit !== 'switch') startEdit(g, next);
+        if (next !== td && nc && canEdit(g, next) && nc.edit !== 'switch') startEdit(g, next);
       }
       return;
     }
@@ -1097,9 +1104,9 @@
     else if (k === 'ArrowLeft') { e.preventDefault(); moveTo(g, td, 0, -1); }
     else if (k === 'Home') { e.preventDefault(); moveTo(g, td, 0, 0, e.ctrlKey ? 'first' : 'rowStart'); }
     else if (k === 'End') { e.preventDefault(); moveTo(g, td, 0, 0, e.ctrlKey ? 'last' : 'rowEnd'); }
-    else if (!col || !col.edit) return;
+    else if (!canEdit(g, td)) return;
     else if (k === 'Enter' || k === 'F2' || (k === ' ' && col.edit === 'switch')) { e.preventDefault(); startEdit(g, td); }
-    else if ((k === 'Delete' || k === 'Backspace') && col.edit !== 'switch' && !td.parentElement.dataset.deleted) {
+    else if ((k === 'Delete' || k === 'Backspace') && col.edit !== 'switch') {
       e.preventDefault();
       td.dataset.value = '';
       clearCellProblem(td);

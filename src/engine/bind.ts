@@ -89,7 +89,8 @@ export function translateBinds(src: string, mode: BindMode, opts: BindOptions = 
       if (c === ':' && c2 !== undefined && IDENT_START.test(c2)
           && (i === 0 || !/[A-Za-z0-9_\])]/.test(src[i - 1]))) {
          let j = i + 1;
-         while (j < n && /[A-Za-z0-9_]/.test(src[j])) j++;
+         // `$` inside a name: APEX's :APEX$ROW_STATUS (grid validations)
+         while (j < n && /[A-Za-z0-9_$]/.test(src[j])) j++;
          const name = src.slice(i + 1, j).toUpperCase();
          if (mode === 'sql') {
             let k = index.get(name);

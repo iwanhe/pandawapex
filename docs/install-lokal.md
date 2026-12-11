@@ -187,7 +187,7 @@ Lanjut ke [Setelah terpasang](#setelah-terpasang).
 | --- | --- | --- |
 | **Builder** (developer) | http://localhost:8080/builder | Workspace `pandawa` atau `demo`, nama pengguna `admin` |
 | **DEMO Permintaan Barang** | http://localhost:8080/r/pandawa/demo | `admin`, `budi`, `sari`, `dodi`, `gudang` |
-| **Data Karyawan** | http://localhost:8080/r/demo/emp | `admin` (grup SDM, bisa mengubah), `tamu` (hanya melihat) |
+| **Data Karyawan** | http://localhost:8080/r/demo/emp | `admin` (grup SDM dan SDM_ADMIN, bisa mengubah dan menghapus), `staf` (grup SDM: di Edit cepat bisa menambah dan mengubah, tidak menghapus), `tamu` (hanya melihat) |
 
 Semua akun memakai kata sandi `RPX_DEMO_PASSWORD`. Peran tiap akun DEMO dijelaskan di
 [checkpoint-fase1.md](checkpoint-fase1.md#akun-login).

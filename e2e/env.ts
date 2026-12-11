@@ -6,5 +6,5 @@ export const E2E = {
    adminUrl, db, dbUrl,
    port: Number(process.env.E2E_PORT ?? 8099),
    ws: 'e2e', schema: 'e2e_app',
-   user: 'iwan', user2: 'dewi', password: 'rahasia-e2e-123',
+   user: 'iwan', user2: 'dewi', user3: 'staf', password: 'rahasia-e2e-123',
 };

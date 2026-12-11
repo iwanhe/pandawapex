@@ -57,7 +57,7 @@ const LABELS: Record<string, string> = {
    'display.badge': 'Tampilan: badge', 'display.meta': 'Tampilan: keterangan kecil', 'display.icon': 'Tampilan: ikon',
    'display.initials': 'Tampilan: inisial', 'display.link': 'Tampilan: link', 'display.per_row': 'Kartu per baris',
    edit: 'Cara mengedit sel (grid)', entries: 'Entri list', regions: 'Region yang ditampilkan', remember: 'Ingat tab terakhir',
-   'source.plpgsql': 'Sumber: kode PL/pgSQL (mengembalikan HTML)',
+   'source.plpgsql': 'Sumber: kode PL/pgSQL (mengembalikan HTML)', operations: 'Operasi baris (grid)', column: 'Kolom grid',
 };
 // help in the builder's language; the schema's own descriptions are written for spec authors
 const HELP: Record<string, string> = {
@@ -72,6 +72,9 @@ const HELP: Record<string, string> = {
    'chart.value_label': 'Arti nilai pada grafik, mis. Jumlah atau Rp. Query grafik mengembalikan label, nilai.',
    expression: 'sql_*: ekspresi atau query SQL; regex: pola; fn_boolean: body PL/pgSQL yang mengembalikan boolean; fn_returns_error: body yang mengembalikan teks error atau null.',
    mode: 'Halaman: modal = dibuka sebagai dialog di atas halaman pemanggil. Region selector: tabs = satu region tampil sekaligus (bawaan); scroll = tautan yang melompat ke region, semua tetap tampil di tempatnya.',
+   operations: 'Interactive grid: operasi yang boleh dilakukan pengguna. Bawaan semuanya boleh. Contoh:\ninsert: true\nupdate: true\ndelete: { authorization: admin_sdm }\nfalse = tidak ditawarkan; { authorization: … } = hanya untuk pengguna yang lolos skema itu.',
+   region: 'Proses form: static_id region form. Validasi: static_id interactive grid di halaman ini; validasi dijalankan untuk setiap baris baru atau berubah saat grid disimpan, dengan kolom baris sebagai bind (:GAJI) dan :APEX$ROW_STATUS (C atau U).',
+   column: 'Validasi grid: kolom tempat pesan error ditampilkan; not_null, regex, dan is_* memeriksa nilai kolom ini.',
    edit: 'Interactive grid: jenis isian saat sel diedit. Kosong = mengikuti tipe kolom di tabel (angka, tanggal, switch untuk boolean, teks). display_only = tampil saja.',
    regions: 'Region selector: static_id region lain di halaman ini, sesuai urutan tab, mis. [per_jabatan, sorotan]. Judul region menjadi label tab.',
    remember: 'Region selector (tabs): browser mengingat tab yang terakhir dipilih di halaman ini (bawaan ya).',
