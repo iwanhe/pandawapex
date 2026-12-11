@@ -53,13 +53,20 @@ export interface RegionSpec {
    /** region_selector: the regions it switches between (tabs) or jumps to (scroll) */
    regions?: string[]; mode?: 'tabs' | 'scroll'; remember?: boolean;
    max_download_rows?: number;
+   /** interactive_grid: which row operations users may do; each defaults to true */
+   operations?: { insert?: GridOperation; update?: GridOperation; delete?: GridOperation };
    col_span?: number; new_row?: boolean; source?: { sql?: string; table?: string; html?: string; plpgsql?: string };
    page_size?: number; empty_text?: string; columns?: ColumnSpec[]; items?: ItemSpec[]; buttons?: ButtonSpec[];
    condition?: Condition; authorization?: string;
 }
 export interface ValidationSpec {
    name: string; type: string; expression?: string; error_msg?: string; item?: string; when_button?: string; condition?: Condition;
+   /** static_id of an interactive_grid: the rule runs once per new or changed row of that grid; column = where the error shows */
+   region?: string; column?: string;
 }
+/** a grid row operation: allowed, not offered, or only for users an authorization scheme allows */
+export type GridOperation = boolean | { authorization: string };
+export const GRID_OPERATIONS = ['insert', 'update', 'delete'] as const;
 export interface ProcessSpec {
    name: string; point?: string; type: string; region?: string; code?: string;
    when_button?: string; success_msg?: string; error_msg?: string; condition?: Condition;
@@ -218,6 +225,7 @@ function checkSemantics(spec: AppSpec): void {
          } else if (gridCols.some(c => c.edit || c.lov || c.required !== undefined || c.max_length !== undefined)) {
             p.push(`${where}: edit, lov, required and max_length only apply to interactive_grid columns`);
          }
+         if (r.operations && r.type !== 'interactive_grid') p.push(`${where}: operations only apply to interactive_grid`);
          if (r.type === 'form') {
             if (!r.source?.table) p.push(`page ${page.page} region ${r.static_id}: form needs source.table`);
             if (!(r.items ?? []).some(i => i.source?.pk)) p.push(`page ${page.page} region ${r.static_id}: form needs an item with source.pk = true`);
@@ -256,10 +264,25 @@ function checkSemantics(spec: AppSpec): void {
          if (pr.type === 'plpgsql' && !pr.code) p.push(`page ${page.page} process ${pr.name}: plpgsql needs code`);
       }
       for (const v of page.validations ?? []) {
+         const vw = `page ${page.page} validation ${v.name}`;
          const itemRule = ['not_null', 'is_numeric', 'is_date', 'is_timestamp'].includes(v.type);
-         if (!itemRule && !v.expression) p.push(`page ${page.page} validation ${v.name}: needs expression`);
-         if (itemRule && !v.item) p.push(`page ${page.page} validation ${v.name}: ${v.type} needs item`);
-         if (v.type !== 'fn_returns_error' && !v.error_msg) p.push(`page ${page.page} validation ${v.name}: needs error_msg`);
+         if (!itemRule && !v.expression) p.push(`${vw}: needs expression`);
+         if (v.type !== 'fn_returns_error' && !v.error_msg) p.push(`${vw}: needs error_msg`);
+         if (v.region === undefined) {
+            if (itemRule && !v.item) p.push(`${vw}: ${v.type} needs item`);
+            if (v.column !== undefined) p.push(`${vw}: column only applies with region (a grid validation)`);
+            continue;
+         }
+         // a grid validation: once per new or changed row, the row's columns as binds
+         const grid = (page.regions ?? []).find(r => r.static_id === v.region);
+         if (!grid || grid.type !== 'interactive_grid') { p.push(`${vw}: region must name an interactive_grid on this page`); continue; }
+         if (v.item !== undefined) p.push(`${vw}: a grid validation names a column, not an item`);
+         if (v.when_button !== undefined) p.push(`${vw}: when_button does not apply to a grid validation (the grid saves without a page button)`);
+         if (itemRule && !v.column) p.push(`${vw}: ${v.type} needs column`);
+         if (v.type === 'regex' && !v.column) p.push(`${vw}: regex needs column`);
+         if (v.column !== undefined && !(grid.columns ?? []).some(c => c.name.toUpperCase() === v.column!.toUpperCase())) {
+            p.push(`${vw}: column ${v.column} is not a column of grid ${v.region}`);
+         }
       }
    }
    for (const page of spec.pages) {
@@ -353,6 +376,10 @@ function checkSemantics(spec: AppSpec): void {
          for (const it of r.items ?? []) authzRef(`item ${it.name}`, it.authorization);
          for (const b of r.buttons ?? []) authzRef(`page ${page.page} button ${b.name}`, b.authorization);
          for (const e of r.entries ?? []) authzRef(`page ${page.page} region ${r.static_id} entry "${e.label}"`, e.authorization);
+         for (const op of GRID_OPERATIONS) {
+            const o = r.operations?.[op];
+            if (typeof o === 'object') authzRef(`page ${page.page} region ${r.static_id} operations.${op}`, o.authorization);
+         }
       }
       for (const c of page.computations ?? []) {
          const owner = itemPage.get(c.item);
@@ -590,6 +617,7 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
              { title: r.title ?? null, page_size: r.page_size ?? 15, empty_text: r.empty_text ?? null, max_download_rows: r.max_download_rows ?? 10000,
                sort: r.sort ? { column: r.sort.column.toUpperCase(), dir: r.sort.dir ?? 'asc' } : null, chart: r.chart ?? null,
                display: r.display ?? null, entries: r.entries ?? null,
+               operations: r.type === 'interactive_grid' && r.operations ? r.operations : null,
                selector: r.type === 'region_selector'
                   ? { regions: r.regions ?? [], mode: r.mode ?? 'tabs', remember: r.mode === 'scroll' ? false : r.remember ?? true } : null },
              r.condition ?? null, authz(r.authorization)]);
@@ -643,9 +671,10 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
       let vseq = 10;
       for (const v of page.validations ?? []) {
          await c.query(
-            `insert into rpx.validations (page_id, name, val_type, expression, error_msg, associated_item, when_button, seq, condition)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-            [pageId, v.name, v.type, v.expression ?? null, v.error_msg ?? 'Data tidak valid.', v.item ?? null, v.when_button ?? null, vseq, v.condition ?? null]);
+            `insert into rpx.validations (page_id, region_id, name, val_type, expression, error_msg, associated_item, when_button, seq, condition)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+            [pageId, v.region ? regionIds.get(v.region) ?? null : null, v.name, v.type, v.expression ?? null, v.error_msg ?? 'Data tidak valid.',
+             v.region ? v.column?.toUpperCase() ?? null : v.item ?? null, v.when_button ?? null, vseq, v.condition ?? null]);
          vseq += 10;
       }
       let pseq = 10;

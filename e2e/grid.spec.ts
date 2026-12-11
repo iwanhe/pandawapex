@@ -1,4 +1,5 @@
-// A2 sesi 1: interactive grid on emp page 6 (Edit cepat), desktop 1440 and mobile 390.
+// A2 sesi 1 and 2: interactive grid on emp page 6 (Edit cepat), desktop 1440 and mobile 390.
+// Sesi 2: validations per row (errors on the cell) and rights per operation (staf may not delete).
 import { join } from 'node:path';
 import { test, expect, login, axe, APP } from './fixtures.ts';
 import { E2E } from './env.ts';
@@ -112,6 +113,52 @@ test.describe('A2 interactive grid', () => {
       // throw the new row away again
       await page.getByRole('button', { name: 'Hapus baris baru 1' }).click();
       await expect(page.getByRole('button', { name: 'Simpan' })).toBeDisabled();
+   });
+
+   test('G-V1 a page validation runs per row: the duplicate name is marked on its cell, nothing is saved; axe clean', async ({ page, db }) => {
+      const nama = `Grid Kembar ${tag()}`;
+      await db.query(`insert into ${E2E.schema}.karyawan (nama, gaji, jabatan) values ($1, 1000000, 'Awal')`, [nama]);
+      const before = (await db.query(`select count(*)::int as n from ${E2E.schema}.karyawan`)).rows[0].n;
+      await login(page, E2E.user, E2E.password, `${APP}/6`);
+      await page.getByRole('button', { name: 'Tambah baris' }).click();
+      await page.keyboard.type(nama.toUpperCase());           // same name, other case
+      await page.keyboard.press('Tab');
+      await page.keyboard.type('Manajer Mutu');                 // a manager without a department
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await page.getByLabel('Tanggal masuk, baris baru 1').fill('2026-12-01');
+      await page.keyboard.press('Tab');
+      await page.keyboard.type('4500000');
+      await page.keyboard.press('Enter');
+      await page.getByRole('button', { name: 'Simpan' }).click();
+      const problems = page.getByRole('alert').filter({ hasText: 'Perubahan belum disimpan' });
+      await expect(problems).toBeFocused();
+      await expect(problems.getByRole('button')).toHaveText([
+         'Baris baru 1, Nama: Nama ini sudah dipakai karyawan lain.', 'Baris baru 1, Jabatan: Manajer harus punya departemen.',
+      ]);
+      expect((await db.query(`select count(*)::int as n from ${E2E.schema}.karyawan`)).rows[0].n).toBe(before);
+      await problems.getByRole('button', { name: /Manajer harus punya departemen/ }).click();
+      const cell = page.getByRole('grid', { name: 'Karyawan' }).getByRole('gridcell', { name: /Manajer harus punya departemen/ });
+      await expect(cell).toBeFocused();
+      await expect(cell).toHaveAttribute('aria-invalid', 'true');
+      expect(await axe(page)).toEqual([]);
+      await shot(page, 'A2-validasi');
+      await page.getByRole('button', { name: 'Hapus baris baru 1' }).click();
+   });
+
+   test('G-V2 staf may add and change rows but is offered no Hapus on stored rows', async ({ page }) => {
+      await login(page, E2E.user3, E2E.password, `${APP}/6`);
+      const grid = page.getByRole('grid', { name: 'Karyawan' });
+      await expect(grid.getByRole('row').nth(1)).toBeVisible();
+      await expect(grid.getByRole('button', { name: /^Hapus baris \d+$/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Tambah baris' })).toBeVisible();
+      // a new row can still be thrown away before it is saved
+      await page.getByRole('button', { name: 'Tambah baris' }).click();
+      await expect(page.getByRole('button', { name: 'Hapus baris baru 1' })).toBeVisible();
+      await page.getByRole('button', { name: 'Hapus baris baru 1' }).click();
+      await expect(page.getByRole('button', { name: 'Simpan' })).toBeDisabled();
+      expect(await axe(page)).toEqual([]);
+      await shot(page, 'A2-hak-staf');
    });
 
    test('G-E2 unsaved changes are confirmed before sorting reloads the page', async ({ page }) => {

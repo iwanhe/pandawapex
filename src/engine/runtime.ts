@@ -10,7 +10,7 @@ import { renderCollection } from './collection.ts';
 import { renderGrid } from './grid.ts';
 import { absentMeansEmpty, checkValue, itemsHtml, postedValue, shownText, typeChecks } from './items.ts';
 import { attrIf, html, raw, type SafeHtml } from './html.ts';
-import type { ButtonDef, DaActionDef, ItemDef, NavDef, PageDef, ProcessDef, RegionDef, Target } from './model.ts';
+import type { ButtonDef, DaActionDef, ItemDef, NavDef, PageDef, ProcessDef, RegionDef, Target, ValidationDef } from './model.ts';
 import {
    AFTER_AUTH_KEY, bindValues, clearPages, consumeSubmitToken, FLASH_KEY, issueSubmitToken, NEW_SESSION_KEY, saveState, takeFlash,
 } from './session.ts';
@@ -787,42 +787,46 @@ async function validate(ev: Evaluator, page: PageDef, request: string, rendered:
       }
    }
    for (const rule of page.validations) {
+      if (rule.region) continue;              // grid validations run when the grid is saved, once per row
       if (rule.whenButton && rule.whenButton !== request) continue;
       if (rule.item && (!rendered.items.has(rule.item) || errors.some(e => e.item === rule.item))) continue;
       if (!(await ev.holds(rule.condition))) continue;
-      if (rule.type === 'not_null') {
-         if (rule.item && val(rule.item) === null) errors.push({ item: rule.item, message: rule.errorMsg });
-         continue;
-      }
-      if (rule.type === 'regex') {
-         const x = rule.item ? val(rule.item) : null;
-         if (x !== null && !new RegExp(rule.expression!).test(x)) errors.push({ item: rule.item, message: rule.errorMsg });
-         continue;
-      }
-      if (rule.type === 'is_numeric' || rule.type === 'is_date' || rule.type === 'is_timestamp') {
-         const x = rule.item ? val(rule.item) : null;
-         if (x !== null && typeChecks[rule.type](x, rule.item!)) errors.push({ item: rule.item, message: rule.errorMsg });
-         continue;
-      }
-      if (rule.type === 'fn_boolean' || rule.type === 'fn_returns_error') {
-         // PL/pgSQL function body: boolean (true = valid), or the error text (null = valid)
-         const r = await inSavepoint(c, () => runFunctionBody(c, ctx, rule.expression!, rule.type === 'fn_boolean' ? 'boolean' : 'text'));
-         if (!r.ok) errors.push({ item: rule.item, message: `${rule.errorMsg} (${pgMessage(r.error)})` });
-         else if (rule.type === 'fn_boolean' && r.value !== true) errors.push({ item: rule.item, message: rule.errorMsg });
-         else if (rule.type === 'fn_returns_error' && r.value !== null && r.value !== '') {
-            errors.push({ item: rule.item, message: substitute(String(r.value), values(ctx), false) });
-         }
-         continue;
-      }
-      // sql rules: an expression over an empty item is skipped ("required" covers emptiness)
-      if (rule.item && val(rule.item) === null) continue;
-      const wrap = rule.type === 'sql_expression' ? (s: string) => `select coalesce((${s})::boolean, false)`
-         : rule.type === 'sql_exists' ? (s: string) => `select exists (${s})` : (s: string) => `select not exists (${s})`;
-      const r = await inSavepoint(c, () => runSql(c, ctx, rule.expression!, [], wrap));
-      if (!r.ok) errors.push({ item: rule.item, message: `${rule.errorMsg} (${pgMessage(r.error)})` });
-      else if (r.value.rows[0][0] !== true) errors.push({ item: rule.item, message: rule.errorMsg });
+      const message = await checkRule(ev, rule, rule.item);
+      if (message !== null) errors.push({ item: rule.item, message });
    }
    return errors;
+}
+
+/**
+ * One validation rule, with the values of the evaluator's session (for a grid row: the row's columns laid over it).
+ * `target` = the item or grid column the value rules (not_null, regex, is_*) check. Returns the error text, or null.
+ */
+export async function checkRule(ev: Evaluator, rule: ValidationDef, target: string | null): Promise<string | null> {
+   const { ctx, c } = ev;
+   const val = (n: string) => ctx.session.state.get(n) ?? null;
+   if (rule.type === 'not_null') return target && val(target) === null ? rule.errorMsg : null;
+   if (rule.type === 'regex') {
+      const x = target ? val(target) : null;
+      return x !== null && !new RegExp(rule.expression!).test(x) ? rule.errorMsg : null;
+   }
+   if (rule.type === 'is_numeric' || rule.type === 'is_date' || rule.type === 'is_timestamp') {
+      const x = target ? val(target) : null;
+      return x !== null && typeChecks[rule.type](x, target!) ? rule.errorMsg : null;
+   }
+   if (rule.type === 'fn_boolean' || rule.type === 'fn_returns_error') {
+      // PL/pgSQL function body: boolean (true = valid), or the error text (null = valid)
+      const r = await inSavepoint(c, () => runFunctionBody(c, ctx, rule.expression!, rule.type === 'fn_boolean' ? 'boolean' : 'text'));
+      if (!r.ok) return `${rule.errorMsg} (${pgMessage(r.error)})`;
+      if (rule.type === 'fn_boolean') return r.value === true ? null : rule.errorMsg;
+      return r.value !== null && r.value !== '' ? substitute(String(r.value), values(ctx), false) : null;
+   }
+   // sql rules: an expression over an empty item is skipped ("required" covers emptiness)
+   if (target && val(target) === null) return null;
+   const wrap = rule.type === 'sql_expression' ? (s: string) => `select coalesce((${s})::boolean, false)`
+      : rule.type === 'sql_exists' ? (s: string) => `select exists (${s})` : (s: string) => `select not exists (${s})`;
+   const r = await inSavepoint(c, () => runSql(c, ctx, rule.expression!, [], wrap));
+   if (!r.ok) return `${rule.errorMsg} (${pgMessage(r.error)})`;
+   return r.value.rows[0][0] === true ? null : rule.errorMsg;
 }
 
 function postedVersions(page: PageDef, body: Record<string, string>): Record<string, string> {

@@ -110,6 +110,9 @@ export async function exportSpec(c: pg.PoolClient | pg.Pool, workspace: string, 
       label: e.label, description: e.description, icon: e.icon, badge: e.badge, target: targetOf(e.target),
       authorization: e.authorization, condition: e.condition ? cond(e.condition) : undefined,
    });
+   const operationsOf = (o: Row | null | undefined) => o ? clean({
+      insert: o.insert, update: o.update, delete: o.delete,
+   }) : undefined;
    const region = (r: Row): RegionSpec => {
       const at: Row = r.attributes ?? {};
       const source = r.source === null ? undefined
@@ -124,6 +127,7 @@ export async function exportSpec(c: pg.PoolClient | pg.Pool, workspace: string, 
          source, display: displayOf(at.display), entries: at.entries ? at.entries.map(entryOf) : undefined,
          regions: sel ? sel.regions : undefined, mode: sel ? unless(sel.mode, 'tabs') : undefined,
          remember: sel && sel.mode !== 'scroll' ? unless(sel.remember, true) : undefined,
+         operations: operationsOf(at.operations),
          page_size: unless(at.page_size ?? 15, 15), empty_text: at.empty_text ?? undefined,
          columns: columns.filter(x => x.region_id === r.id).map(column),
          items: items.filter(x => x.region_id === r.id).map(item),
@@ -167,7 +171,9 @@ export async function exportSpec(c: pg.PoolClient | pg.Pool, workspace: string, 
          computations: computations.filter(x => x.page_id === p.id).map(x => computation(x, 'before_header')),
          validations: validations.filter(v => v.page_id === p.id).map(v => clean({
             name: v.name, type: v.val_type, expression: v.expression ?? undefined, error_msg: v.error_msg,
-            item: v.associated_item ?? undefined, when_button: v.when_button ?? undefined, condition: cond(v.condition),
+            item: v.region_id ? undefined : v.associated_item ?? undefined,
+            region: v.region_id ? regionStatic.get(v.region_id) : undefined, column: v.region_id ? v.associated_item ?? undefined : undefined,
+            when_button: v.when_button ?? undefined, condition: cond(v.condition),
          } as ValidationSpec)),
          processes: processes.filter(x => x.page_id === p.id).map(x => clean({
             name: x.name, point: unless(x.point, x.proc_type === 'form_init' ? 'before_header' : 'after_submit'), type: x.proc_type,

@@ -471,3 +471,31 @@ mobile). Contoh: emp halaman 6 **Edit cepat**.
 Run: `npm test` 288/288, e2e 158/158 (2 skip). Bug baru: tidak ada. Kegagalan selama pengerjaan adalah kesalahan tes
 (baris baru tanpa tanggal wajib, jumlah halaman contoh kini 6, nama header berspasi sebelum koma) dan satu keputusan
 perilaku: Tab kini langsung membuka sel berikutnya untuk diedit.
+
+## A2 sesi 2: grid yang aman disimpan (2026-12-11)
+
+Tes: `test/grid-rows.test.ts` (int, baru), tambahan di `test/ops.test.ts` dan `test/b2.test.ts` (jumlah akun contoh kini 3),
+dan `e2e/grid.spec.ts` (G-V1, G-V2, desktop + mobile). Contoh: emp halaman 6 **Edit cepat**, akun `staf` (grup SDM saja).
+
+| ID | Area | Jenis | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- | --- |
+| IG2-S1 | spec | happy | `operations` dengan boolean dan authorization scheme; validasi grid dengan kolom, tanpa kolom, nama kolom huruf kecil | int | ✅ |
+| IG2-S2 | spec | negatif | 10 kesalahan ditolak: `operations` di region lain, scheme tak dikenal, operasi tak dikenal, `region` bukan grid, `item` di validasi grid, `when_button` di validasi grid, `not_null`/`regex` tanpa kolom, kolom yang tidak ada di grid, `column` tanpa `region` | int | ✅ |
+| IG2-S3 | spec | happy | ekspor → impor menyimpan `operations`, `region`, `column` | int | ✅ |
+| IG2-S4 | bind | happy | `:APEX$ROW_STATUS` satu nama bind di SQL dan PL/pgSQL | int | ✅ |
+| IG2-O1 | hak | happy | iwan (SDM_ADMIN) ditawari semua operasi; staf tanpa hapus; metadata grid memuat hak | int | ✅ |
+| IG2-O2 | hak | keamanan | staf mengirim ubah + hapus → 403, tidak ada yang tersimpan; tambah + ubah berhasil; iwan boleh menghapus | int | ✅ |
+| IG2-O3 | hak | keamanan | grid hanya tambah: ubah dan hapus → 403; grid tanpa operasi untuk user: tabel baca saja, tanpa metadata edit dan tanda wajib, kiriman apa pun 403 | int | ✅ |
+| IG2-V1 | validasi | negatif | nama ganda (beda huruf besar/kecil) pada baris baru dan ubah, manajer tanpa departemen → 422 dengan pesan per sel; tidak ada yang tersimpan; baris lain yang benar tetap tidak tersimpan | int | ✅ |
+| IG2-V2 | validasi | tepi | baris dibind utuh: kolom yang tidak dikirim berisi nilai tersimpan (nama sendiri tidak dianggap ganda; mengosongkan departemen manajer tertangkap) | int | ✅ |
+| IG2-V3 | validasi | tepi | baris dengan sel salah tidak divalidasi lebih lanjut; baris lain tetap divalidasi dalam jawaban yang sama | int | ✅ |
+| IG2-V4 | validasi | happy | `:APEX$ROW_STATUS`, `condition` pada kolom baris, pesan `fn_returns_error` berisi nilai baris | int | ✅ |
+| IG2-V5 | validasi | keamanan | insert di dalam validasi (gagal maupun lolos) dibatalkan; data tidak berubah | int | ✅ |
+| G-V1 | browser | negatif | dua pesan validasi baris tampil di daftar dan di sel, tautan memindah fokus, tidak ada yang tersimpan; axe bersih | e2e | CI |
+| G-V2 | browser | happy | staf: tidak ada tombol Hapus pada baris tersimpan, Tambah baris ada, baris baru bisa dibuang; axe bersih | e2e | CI |
+
+Run: `npm test` lokal lulus semua (lihat build-log). E2e tidak bisa dijalankan di lingkungan cloud ini (unduhan browser
+diblokir), jadi G-V1 dan G-V2 dijalankan oleh CI. Bug baru: tidak ada. Satu keputusan perilaku: validasi SQL grid
+dilewati bila nilai di `column` kosong, sama seperti validasi item, jadi aturan contoh "manajer harus punya departemen"
+dipasang pada kolom JABATAN.
+

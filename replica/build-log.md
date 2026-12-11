@@ -486,3 +486,31 @@ Lebih sulit dari perkiraan:
 
 Belum (sesi 2–3): validasi dan proses halaman untuk baris grid, otorisasi per operasi (tambah/ubah/hapus), master-detail,
 wizard halaman Interactive Grid, link kolom di grid.
+
+## A2 sesi 2: grid yang aman disimpan (2026-12-11), done
+
+| bagian | status | catatan |
+| --- | --- | --- |
+| Spec | done | `operations: { insert, update, delete }` di region `interactive_grid`, tiap operasi `true`/`false`/`{ authorization: … }`; validasi halaman dengan `region` (grid) dan `column` (kolom grid tempat pesan); 10 aturan baru dicek saat impor |
+| Engine | done | `src/engine/grid.ts`: hak dicek sebelum apa pun (operasi terlarang → 403, tidak ada yang tersimpan); urutan simpan: cek sel → kunci baris dan versi (409) → validasi per baris (422) → DML per savepoint → commit, semua dalam satu transaksi. Validasi berjalan per baris baru/ubah dengan nilai baris di atas session state, `:APEX$ROW_STATUS` = C/U, di dalam savepoint yang selalu dibatalkan |
+| Browser | done | `rpx.js`: hak dari metadata grid; sel baris lama tidak bisa diedit tanpa hak ubah, tombol Hapus hanya untuk baris baru tanpa hak hapus, Tambah baris hanya dengan hak tambah; tanpa operasi sama sekali grid dirender sebagai tabel baca saja |
+| Database | done | tidak ada migrasi baru: `operations` di `regions.attributes`, validasi grid memakai `validations.region_id` yang sudah ada sejak 0001 |
+| Builder | done | Page Designer: label dan bantuan untuk `operations`, `region`, `column` |
+| Contoh | done | emp halaman 6: hapus hanya untuk scheme baru `admin_sdm` (grup SDM_ADMIN); validasi `nama_unik` dan `manajer_punya_departemen`; `demo setup` memberi akun utama grup SDM_ADMIN dan membuat akun `staf` (grup SDM) |
+
+Verifikasi: `npm test` 308/308 (+20 di `test/grid-rows.test.ts`; 3 tes lama menyesuaikan jumlah akun contoh), typecheck
+bersih, contoh lolos `app check`. E2e (G-V1, G-V2 × 2 viewport) dan screenshot `A2-validasi`, `A2-hak-staf` berjalan di CI:
+lingkungan cloud ini memblokir unduhan browser Playwright. Parity tetap 73.3 (fitur IG masih parsial sampai master-detail
+di sesi 3); sensus komponen 85.1% → 85.2% (proses IG DML 42 kini dihitung penuh, proses 91.0% → 92.2%).
+
+Lebih sulit dari perkiraan:
+- **Baris dibind utuh.** Validasi butuh nilai semua kolom, bukan hanya yang diubah. Untuk baris yang diubah, nilai dibaca
+  dari baris yang sudah dikunci (`for update`) lalu ditimpa perubahan; untuk baris baru semua kolom mulai kosong. Karena
+  itu cek versi (409) kini terjadi sebelum validasi.
+- **Validasi tanpa efek samping.** Fungsi validasi bisa saja menulis ke tabel. Semua validasi satu kiriman berjalan di dalam
+  savepoint yang selalu di-rollback, berhasil atau tidak.
+- **Kolom kosong melewati validasi SQL** (sama seperti item). Aturan yang memeriksa dua kolom harus dipasang pada kolom yang
+  nilainya pasti terisi saat aturan berlaku.
+- **Nama bind dengan `$`.** Penerjemah bind kini menerima `$` di nama (`:APEX$ROW_STATUS`).
+
+Belum (sesi 3): master-detail, wizard halaman Interactive Grid, proses halaman per baris grid, link kolom di grid.

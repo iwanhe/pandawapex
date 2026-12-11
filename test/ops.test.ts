@@ -223,7 +223,7 @@ describe('backup and restore', { skip: missing ?? false }, () => {
       const log: string[] = [];
       const r = await restore(ADMIN_URL, bk.dump, target, m => log.push(m));
       assert.deepEqual(r.rolesCreated, [`ws_${env.ws}`]);
-      assert.deepEqual([r.workspaces, r.applications, r.appUsers, r.developers], [1, 1, 2, 1]);
+      assert.deepEqual([r.workspaces, r.applications, r.appUsers, r.developers], [1, 1, 3, 1]);
       assert.deepEqual(r.migrations, []);
 
       const pool = createPool(urlOf(target));
@@ -289,7 +289,7 @@ exit 1
          const target = `${db}_n`;
          made.push(target);
          const r = await restore(ADMIN_URL, bk.dump, target);
-         assert.deepEqual([r.workspaces, r.applications, r.appUsers], [1, 1, 2]);
+         assert.deepEqual([r.workspaces, r.applications, r.appUsers], [1, 1, 3]);
          const pool = createPool(urlOf(target));
          try {
             assert.equal((await pool.query(`select count(*)::int as n from ${env.schema}.karyawan`)).rows[0].n,

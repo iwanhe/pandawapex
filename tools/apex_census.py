@@ -33,7 +33,7 @@ SUPPORT = {
     },
     'process': {
         'formInitialization': 'yes', 'autoRowFetch': 'yes', 'autoRowProcessing': 'yes', 'formAutoRowProcessing': 'yes', 'executeCode': 'yes', 'closeDialog': 'yes',
-        'clearSessionState': 'yes', 'interactiveGridAutoRowProcessing': 'partial', 'sendEmail': 'no',
+        'clearSessionState': 'yes', 'interactiveGridAutoRowProcessing': 'yes', 'sendEmail': 'no',
         'invokeApi': 'no', 'executeServerSideCode': 'yes',
     },
     'validation': {

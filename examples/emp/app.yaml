@@ -15,6 +15,11 @@ authorization:
     type: group_member
     source: SDM
     error_msg: Halaman ini hanya untuk tim SDM.
+  # Grid Edit cepat: menghapus baris hanya untuk admin SDM (grup SDM_ADMIN); staf SDM boleh menambah dan mengubah.
+  - name: admin_sdm
+    type: group_member
+    source: SDM_ADMIN
+    error_msg: Hanya admin SDM yang boleh menghapus.
 
 application_items:
   - { name: AI_MASUK_SEJAK }
@@ -402,3 +407,22 @@ pages:
           - { name: TGL_MASUK, label: Tanggal masuk, edit: date, required: true }
           - { name: GAJI, label: Gaji pokok (Rp), edit: number, required: true, format: number }
           - { name: AKTIF, label: Aktif, edit: switch }
+        # operasi baris: tambah dan ubah untuk semua yang membuka halaman ini, hapus hanya untuk admin SDM
+        operations:
+          insert: true
+          update: true
+          delete: { authorization: admin_sdm }
+    # validasi grid: dijalankan untuk setiap baris baru atau berubah saat Simpan; kolom baris menjadi bind (:NAMA, :EMPNO)
+    validations:
+      - name: nama_unik
+        region: grid_karyawan
+        column: NAMA
+        type: sql_not_exists
+        expression: "select 1 from karyawan where lower(nama) = lower(:NAMA) and empno is distinct from :EMPNO::int"
+        error_msg: Nama ini sudah dipakai karyawan lain.
+      - name: manajer_punya_departemen
+        region: grid_karyawan
+        column: JABATAN
+        type: sql_expression
+        expression: ":JABATAN not ilike 'manajer%' or :DEPTNO is not null"
+        error_msg: Manajer harus punya departemen.

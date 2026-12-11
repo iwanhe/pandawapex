@@ -615,8 +615,67 @@ pindah halaman, atau menutup tab sebelum menyimpan, browser meminta konfirmasi d
 
 Tanpa JavaScript grid tampil sebagai tabel baca saja.
 
-Yang belum ada (akan datang): validasi dan proses halaman yang berjalan per baris grid, hak berbeda untuk tambah/ubah/hapus,
-grid master-detail, dan wizard halaman Interactive Grid.
+#### Langkah 5 (pilihan). Batasi tambah, ubah, dan hapus
+
+Secara bawaan, siapa pun yang bisa membuka halaman boleh menambah, mengubah, dan menghapus baris. Atur per operasi
+dengan `operations` di region grid. Tiap operasi bisa `true` (boleh), `false` (mati), atau dibatasi authorization scheme:
+
+```yaml
+    - static_id: grid_karyawan
+      type: interactive_grid
+      operations:
+        insert: true
+        update: true
+        delete: { authorization: admin_sdm }   # hanya admin SDM yang boleh menghapus
+```
+
+Yang tidak berhak tidak ditawari tombolnya: tanpa hak hapus tidak ada tombol **Hapus** pada baris yang sudah tersimpan
+(baris baru yang belum disimpan tetap bisa dibuang), tanpa hak ubah sel baris lama tidak bisa diedit, tanpa hak tambah
+tidak ada **Tambah baris**. Bila tidak ada operasi yang boleh sama sekali, grid tampil sebagai tabel baca saja. Server
+memeriksa hak yang sama: kiriman yang memuat operasi terlarang ditolak seluruhnya (403) dan tidak ada yang tersimpan.
+
+Di contoh emp, akun utama demo masuk grup **SDM** dan **SDM_ADMIN** sehingga boleh semuanya. Akun **staf** (grup SDM
+saja, kata sandi sama) boleh menambah dan mengubah, tetapi tidak menghapus.
+
+#### Langkah 6 (pilihan). Validasi per baris
+
+Validasi halaman bisa dipasang pada grid dengan `region` (static id grid) dan `column` (kolom tempat pesan
+ditampilkan). Validasi ini berjalan **sekali untuk setiap baris baru atau yang diubah** saat **Simpan**; baris yang
+dihapus tidak divalidasi. Di dalamnya setiap kolom grid bisa dipakai sebagai bind variable dengan nama kolomnya
+(`:NAMA`, `:DEPTNO`), berisi nilai baris itu setelah diedit (kolom yang tidak diubah tetap berisi nilai yang tersimpan).
+`:APEX$ROW_STATUS` berisi `C` untuk baris baru dan `U` untuk baris yang diubah.
+
+```yaml
+  validations:
+    - name: nama_unik
+      region: grid_karyawan
+      column: NAMA
+      type: sql_not_exists
+      expression: "select 1 from karyawan where lower(nama) = lower(:NAMA) and empno is distinct from :EMPNO::int"
+      error_msg: Nama ini sudah dipakai karyawan lain.
+    - name: manajer_punya_departemen
+      region: grid_karyawan
+      column: JABATAN
+      type: sql_expression
+      expression: ":JABATAN not ilike 'manajer%' or :DEPTNO is not null"
+      error_msg: Manajer harus punya departemen.
+```
+
+Aturannya:
+
+- Semua jenis validasi bisa dipakai. `not_null`, `regex`, `is_numeric`, `is_date`, dan `is_timestamp` wajib punya
+  `column`; jenis lain boleh tanpa `column` (pesannya lalu tampil di sel pertama baris).
+- Seperti validasi item, validasi SQL dilewati bila nilai di `column` kosong. Karena itu pasang aturan pada kolom yang
+  nilainya diperiksa (pada contoh di atas: `JABATAN`, bukan `DEPTNO`).
+- `condition` bisa memakai kolom baris, misalnya `{ item_not_null: JABATAN }`.
+- `when_button` dan `item` tidak berlaku untuk validasi grid.
+- Bila ada satu saja pesan, **tidak ada yang disimpan**. Pesan tampil di sel yang ditandai dan di daftar atas tabel,
+  sama seperti sel yang salah. Baris yang selnya sudah salah (misalnya bukan angka) tidak divalidasi lebih lanjut sampai
+  diperbaiki.
+- Validasi tidak pernah mengubah data: apa pun yang dijalankan di dalamnya dibatalkan.
+
+Yang belum ada (akan datang): proses halaman yang berjalan per baris grid, grid master-detail, dan wizard halaman
+Interactive Grid.
 
 ### Dynamic actions (aksi di browser)
 
@@ -1115,5 +1174,5 @@ builder lewat hostname yang terdaftar, atau, di laptop sendiri, jalankan server 
 `demo setup` dan `pilot setup` setiap kali image dibangun ulang. Ekspor aplikasi contoh sebelum memperbarui, atau buat
 aplikasi sendiri.
 
-**Interactive Grid?** Sudah bisa edit langsung di tabel (lihat [Interactive Grid](#interactive-grid-edit-langsung-di-tabel)); validasi per baris dan master-detail menyusul. **Drag-drop tata letak?** Belum ada. Lihat bagian "Belum ada" di
+**Interactive Grid?** Sudah bisa edit langsung di tabel, dengan validasi per baris dan hak tambah/ubah/hapus terpisah (lihat [Interactive Grid](#interactive-grid-edit-langsung-di-tabel)); master-detail menyusul. **Drag-drop tata letak?** Belum ada. Lihat bagian "Belum ada" di
 [checkpoint-fase3.md](checkpoint-fase3.md#yang-belum-ada).

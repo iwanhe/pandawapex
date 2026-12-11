@@ -28,6 +28,10 @@ jobs:
       - run: npm test
       - run: npm run rpx -- app check examples/emp/app.yaml
       - run: npm run e2e
+      - uses: actions/upload-artifact@v4   # the screenshots the e2e run takes (replica/clone-screens), for builds that cannot run a browser
+        with:
+          name: clone-screens
+          path: replica/clone-screens/*.png
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

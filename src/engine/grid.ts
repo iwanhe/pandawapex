@@ -4,20 +4,25 @@ import { quoteIdent, quoteQualified, toText, enterUserCode } from './db.ts';
 import { html, raw, type SafeHtml } from './html.ts';
 import { applyParams, buildQuery, describe, formatValue, P, readState, stateKey, type Col, type IrState } from './ir.ts';
 import { checkValue, lovOptions } from './items.ts';
-import type { ItemDef, PageDef, RegionDef } from './model.ts';
+import type { GridOp, ItemDef, PageDef, RegionDef } from './model.ts';
 import { sign, verify } from './checksum.ts';
 import { alert, icon } from './templates.ts';
-import { inSavepoint, pgMessage, userCtx, type Ctx } from './usercode.ts';
+import { inSavepoint, pgMessage, syncItems, userCtx, type Ctx } from './usercode.ts';
 import { Evaluator } from './guard.ts';
-import { HttpError, pageUrl, type View } from './runtime.ts';
+import { checkRule, HttpError, pageUrl, type View } from './runtime.ts';
 
 // Interactive grid: the rows of one table, edited in place.
 //
 // The server renders a plain table (without JavaScript it is a read-only report with search, sort and paging);
 // rpx.js turns it into an editable grid. Changes are sent together to POST …/:page/region/:sid/grid and saved in one
-// transaction as the workspace role: every value is checked like a page item (type, list, required, length), every
-// changed or deleted row must carry the signed version token it was shown with (so only rows this session saw can be
-// changed, and a row someone else changed meanwhile is refused instead of overwritten).
+// transaction as the workspace role (padanan "Interactive Grid - Automatic Row Processing (DML)"):
+// - each operation (insert, update, delete) may be switched off or put behind an authorization scheme; the browser
+//   is only offered what the user may do, and a request with anything else is refused whole (403);
+// - every value is checked like a page item (type, list, required, length);
+// - every changed or deleted row must carry the signed version token it was shown with (so only rows this session saw
+//   can be changed, and a row someone else changed meanwhile is refused instead of overwritten);
+// - the page's validations for the grid run once per new or changed row, with the row's columns as binds;
+// - nothing is saved unless every row is fine.
 
 export const GRID_TYPES = new Set(['text', 'textarea', 'number', 'date', 'datetime', 'select', 'switch', 'display_only']);
 
@@ -138,6 +143,10 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
       }));
    }
 
+   // what this user may do; with none of the three the grid stays a read-only report, also with JavaScript
+   const ops = await allowedOps(ev, r);
+   const editable = ops.insert || ops.update || ops.delete;
+
    const base = pageUrl(ctx, page.no);
    const url = (q: Record<string, string>) => pageUrl(ctx, page.no, {}, '', Object.fromEntries(Object.entries(q).map(([k, x]) => [P(r, k), x]))) + `#${r.staticId}`;
    const formId = `grid-${r.staticId}-q`;
@@ -148,17 +157,17 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
         <input class="r-input" type="search" name="${P(r, 'q')}" value="${st.q}" form="${formId}" placeholder="Cari…" data-grid-nav></label>
       <button type="submit" class="r-btn" form="${formId}" data-grid-nav>Cari</button>
       ${st.q.trim() || JSON.stringify(st.sort) !== JSON.stringify(r.defaultSort) ? html`<a class="r-btn r-btn--ghost" href="${url({ reset: '1' })}" data-grid-nav>Atur ulang</a>` : ''}
-      <div class="r-ir-toolbar__end" data-grid-edit-tools hidden>
-        <button type="button" class="r-btn" data-grid-add>${icon('plus')} Tambah baris</button>
+      ${editable ? html`<div class="r-ir-toolbar__end" data-grid-edit-tools hidden>
+        ${ops.insert ? html`<button type="button" class="r-btn" data-grid-add>${icon('plus')} Tambah baris</button>` : ''}
         <button type="button" class="r-btn r-btn--primary" data-grid-save disabled>Simpan</button>
-      </div>
+      </div>` : ''}
    </div>`;
 
    const first = (st.page - 1) * size + 1;
    const status = rows.length ? `Baris ${first}–${first + rows.length - 1}${hasMore ? '' : ` dari ${first + rows.length - 1}`}` : 'Tidak ada baris';
    const head = visible.map(col => {
       const num = col.kind === 'number' ? raw(' class="r-num"') : html``;
-      const req = col.edit?.required && col.editType ? html`<span class="r-req" aria-hidden="true"> *</span>` : html``;
+      const req = col.edit?.required && col.editType && (ops.insert || ops.update) ? html`<span class="r-req" aria-hidden="true"> *</span>` : html``;
       if (!col.sortable) return html`<th scope="col"${num} data-col-head="${col.name}">${col.label}${req}</th>`;
       const active = st.sort?.col === col.name;
       const nextDir = active && st.sort!.dir === 'asc' ? 'desc' : 'asc';
@@ -176,7 +185,7 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
    });
 
    return html`<div class="r-grid" data-grid="${r.staticId}" data-grid-url="${gridSaveUrl(ctx, page.no, r)}">
-   <script type="application/json" data-grid-meta>${raw(jsonForHtml({ columns: meta }))}</script>
+   ${editable ? html`<script type="application/json" data-grid-meta>${raw(jsonForHtml({ columns: meta, ops }))}</script>` : ''}
    ${toolbar}
    <div class="r-grid__problems" data-grid-problems hidden></div>
    <p class="r-sr-only" aria-live="polite" data-grid-status>${status}</p>
@@ -245,6 +254,63 @@ function storedValue(col: GridCol, v: string | null): string | null {
    return v;
 }
 
+/** The row operations this user may do on the grid: offered by the spec, and allowed by its authorization scheme. */
+export async function allowedOps(ev: Evaluator, r: RegionDef): Promise<Record<GridOp, boolean>> {
+   const out = { insert: false, update: false, delete: false };
+   for (const op of GRID_OPS) {
+      const rule = r.gridOps[op];
+      out[op] = rule.allowed && (await ev.authorized(rule.authzId));
+   }
+   return out;
+}
+const GRID_OPS: GridOp[] = ['insert', 'update', 'delete'];
+const OP_DENIED: Record<GridOp, string> = {
+   insert: 'Anda tidak berhak menambah baris di grid ini.',
+   update: 'Anda tidak berhak mengubah baris di grid ini.',
+   delete: 'Anda tidak berhak menghapus baris di grid ini.',
+};
+
+/** Run fn in a savepoint that is always rolled back: validations never change data. */
+async function withoutChanges<T>(c: pg.PoolClient, fn: () => Promise<T>): Promise<T> {
+   await c.query('savepoint rpx_val');
+   try {
+      return await fn();
+   } finally {
+      await c.query('rollback to savepoint rpx_val');
+      await c.query('release savepoint rpx_val');
+   }
+}
+
+/**
+ * The page's validations for this grid, once per new or changed row. The row's columns (all of them: for a changed
+ * row the stored values with the changes laid over) are bound by column name, like :GAJI, and :APEX$ROW_STATUS is
+ * C (created) or U (updated). Returns the problems, each on the rule's column (or on the row when it names none).
+ */
+async function validateRows(c: pg.PoolClient, ctx: Ctx, page: PageDef, r: RegionDef, rows: { ch: Change; vals: Record<string, string | null> }[],
+                            skip: Set<string>): Promise<GridProblem[]> {
+   const rules = page.validations.filter(v => v.region === r.staticId);
+   const problems: GridProblem[] = [];
+   if (!rules.length) return problems;
+   for (const { ch, vals } of rows) {
+      if (skip.has(ch.id)) continue;           // a row with a wrong cell is fixed first
+      const state = new Map(ctx.session.state);
+      for (const [k, v] of Object.entries(vals)) state.set(k, v);
+      state.set('APEX$ROW_STATUS', ch.op === 'insert' ? 'C' : 'U');
+      const rowCtx: Ctx = { ...ctx, session: { ...ctx.session, state } };
+      const ev = new Evaluator(c, rowCtx, '');
+      await withoutChanges(c, async () => {
+         for (const rule of rules) {
+            if (rule.column && problems.some(x => x.row === ch.id && x.col === rule.column)) continue;
+            if (!(await ev.holds(rule.condition))) continue;
+            const message = await checkRule(ev, rule, rule.column);
+            if (message !== null) problems.push({ row: ch.id, col: rule.column, message });
+         }
+      });
+   }
+   await syncItems(c, ctx);                    // developer code after this sees the session again, not the last row
+   return problems;
+}
+
 export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Record<string, unknown>): Promise<GridSaveResult> {
    const c = await ctx.pool.connect();
    const ev = new Evaluator(c, ctx, '');
@@ -257,6 +323,11 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
       const cols = await gridColumns(c, ctx, r);
       const changes = readChanges(body, cols);
       if (typeof changes === 'string') { await c.query('rollback'); return { status: 400, body: { error: changes } }; }
+
+      // 0. the operations this user may do (the browser does not offer the others; a crafted request is refused whole)
+      const ops = await allowedOps(ev, r);
+      const denied = GRID_OPS.find(op => !ops[op] && changes.some(ch => ch.op === op));
+      if (denied) throw new HttpError(403, 'Akses ditolak', OP_DENIED[denied]);
 
       // 1. every value checked like a page item; required cells of new rows must be filled
       const problems: GridProblem[] = [];
@@ -284,37 +355,57 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
             }
          }
       }
+
+      // 2. changed and deleted rows: locked, and still as they were shown (someone else may have changed them)
+      const table = quoteQualified(r.source!);
+      const pkCols = cols.filter(col => col.isPk);
+      const where = pkCols.map((col, n) => `${quoteIdent(col.name.toLowerCase())} = $${n + 1}`).join(' and ');
+      const selectList = cols.map(col => quoteIdent(col.name.toLowerCase())).join(', ');
+      const pkOf = new Map<Change, (string | null)[]>();
+      const conflicts: GridProblem[] = [];
+      const rows: { ch: Change; vals: Record<string, string | null> }[] = [];
+      for (const ch of changes) {
+         if (ch.op === 'insert') {
+            rows.push({ ch, vals: { ...Object.fromEntries(cols.map(col => [col.name, null])), ...ch.values } });
+            continue;
+         }
+         let pkVals: (string | null)[] = [];
+         try { pkVals = JSON.parse(ch.pk); } catch { pkVals = []; }
+         if (!Array.isArray(pkVals) || pkVals.length !== pkCols.length || pkVals.some(x => x !== null && typeof x !== 'string')) {
+            await c.query('rollback');
+            return { status: 400, body: { error: 'Baris yang diubah tidak dikenali.' } };
+         }
+         pkOf.set(ch, pkVals);
+         const cur = await c.query({ text: `select ${selectList} from ${table} where ${where} for update`, values: pkVals, rowMode: 'array' });
+         const current = cur.rowCount ? (cur.rows[0] as unknown[]).map(toText) : null;
+         const state = current ? checkToken(ctx, page.no, r, ch.pk, ch.rv, current) : 'missing';
+         if (state === 'forged') {
+            await c.query('rollback');
+            return { status: 400, body: { error: 'Baris yang diubah tidak dikenali. Muat ulang halaman lalu coba lagi.' } };
+         }
+         if (state === 'missing') { conflicts.push({ row: ch.id, col: null, message: 'Baris ini sudah dihapus pengguna lain.' }); continue; }
+         if (state === 'changed') {
+            conflicts.push({ row: ch.id, col: null, message: 'Baris ini diubah pengguna lain sejak Anda membukanya. Muat ulang grid untuk melihat versi terbaru.' });
+            continue;
+         }
+         if (ch.op === 'update') rows.push({ ch, vals: { ...Object.fromEntries(cols.map((col, i) => [col.name, current![i]])), ...ch.values } });
+      }
+      if (conflicts.length) {
+         await c.query('rollback');
+         return { status: 409, body: { error: 'Perubahan belum disimpan. Tidak ada baris yang berubah.', problems: [...conflicts, ...problems] } };
+      }
+
+      // 3. the page's validations for this grid, per new or changed row
+      problems.push(...await validateRows(c, ctx, page, r, rows, new Set(problems.map(x => x.row))));
       if (problems.length) {
          await c.query('rollback');
          return { status: 422, body: { error: 'Perubahan belum disimpan. Perbaiki isian yang ditandai.', problems } };
       }
 
-      // 2. write, each row in its own savepoint so a database error is reported on its row
-      const table = quoteQualified(r.source!);
-      const pkCols = cols.filter(col => col.isPk);
-      const where = pkCols.map((col, n) => `${quoteIdent(col.name.toLowerCase())} = $${n + 1}`).join(' and ');
-      const selectList = cols.map(col => quoteIdent(col.name.toLowerCase())).join(', ');
+      // 4. write, each row in its own savepoint so a database error is reported on its row
       let inserted = 0, updated = 0, deleted = 0;
       for (const ch of changes) {
-         let pkVals: (string | null)[] = [];
-         if (ch.op !== 'insert') {
-            try { pkVals = JSON.parse(ch.pk); } catch { pkVals = []; }
-            if (!Array.isArray(pkVals) || pkVals.length !== pkCols.length || pkVals.some(x => x !== null && typeof x !== 'string')) {
-               await c.query('rollback');
-               return { status: 400, body: { error: 'Baris yang diubah tidak dikenali.' } };
-            }
-            const cur = await c.query({ text: `select ${selectList} from ${table} where ${where} for update`, values: pkVals, rowMode: 'array' });
-            const state = cur.rowCount ? checkToken(ctx, page.no, r, ch.pk, ch.rv, (cur.rows[0] as unknown[]).map(toText)) : 'missing';
-            if (state === 'forged') {
-               await c.query('rollback');
-               return { status: 400, body: { error: 'Baris yang diubah tidak dikenali. Muat ulang halaman lalu coba lagi.' } };
-            }
-            if (state === 'missing') { problems.push({ row: ch.id, col: null, message: 'Baris ini sudah dihapus pengguna lain.' }); continue; }
-            if (state === 'changed') {
-               problems.push({ row: ch.id, col: null, message: 'Baris ini diubah pengguna lain sejak Anda membukanya. Muat ulang grid untuk melihat versi terbaru.' });
-               continue;
-            }
-         }
+         const pkVals = pkOf.get(ch) ?? [];
          const run = await inSavepoint(c, async () => {
             if (ch.op === 'delete') return c.query(`delete from ${table} where ${where}`, pkVals);
             const set = Object.entries(ch.values);
@@ -334,8 +425,7 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
       }
       if (problems.length) {
          await c.query('rollback');
-         const conflict = problems.some(x => /pengguna lain/.test(x.message));
-         return { status: conflict ? 409 : 422, body: { error: 'Perubahan belum disimpan. Tidak ada baris yang berubah.', problems } };
+         return { status: 422, body: { error: 'Perubahan belum disimpan. Tidak ada baris yang berubah.', problems } };
       }
       await c.query('commit');
       return { status: 200, body: { inserted, updated, deleted } };

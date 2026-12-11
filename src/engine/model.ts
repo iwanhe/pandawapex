@@ -57,7 +57,12 @@ export interface RegionDef {
    entries: ListEntryDef[];
    /** region_selector: the regions it shows as tabs (one at a time) or jumps to (scroll) */
    selector: { regions: string[]; mode: 'tabs' | 'scroll'; remember: boolean } | null;
+   /** interactive_grid: which row operations are offered, each possibly behind an authorization scheme */
+   gridOps: Record<GridOp, GridOpRule>;
 }
+export type GridOp = 'insert' | 'update' | 'delete';
+/** allowed = offered at all; authzId = and only for users this scheme allows */
+export interface GridOpRule { allowed: boolean; authzId: string | null }
 export interface DisplayDef {
    title: string; subtitle?: string; body?: string; badge?: string; meta?: string; icon?: string; initials?: string;
    link?: Target; per_row?: number;
@@ -68,6 +73,8 @@ export interface ListEntryDef {
 }
 export interface ValidationDef {
    name: string; type: string; expression: string | null; errorMsg: string; item: string | null; whenButton: string | null; condition: Condition | null;
+   /** grid validation: static_id of the interactive grid (runs once per new or changed row) and the column it is about */
+   region: string | null; column: string | null;
 }
 export interface ProcessDef {
    name: string; point: string; type: string; regionId: string | null; code: string | null;
@@ -195,6 +202,14 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
       const nd = e.lov?.null_display ?? sh?.nullDisplay ?? null;
       return { type: e.type ?? null, lov, nullDisplay: nd ?? (e.required ? null : ''), required: !!e.required, maxLength: e.max_length ?? null };
    };
+   // a scheme name that is not defined (import refuses it) must never grant access: it becomes an id no scheme has
+   const authzByName = (name: string) => authzQ.find(a => a.name === name)?.id ?? `missing:${name}`;
+   const gridOps = (o: any): Record<GridOp, GridOpRule> => {
+      const rule = (x: unknown): GridOpRule => x === false ? { allowed: false, authzId: null }
+         : x && typeof x === 'object' ? { allowed: true, authzId: authzByName(String((x as { authorization: string }).authorization)) }
+         : { allowed: true, authzId: null };
+      return { insert: rule(o?.insert), update: rule(o?.update), delete: rule(o?.delete) };
+   };
    const button = (r: any): ButtonDef => ({
       name: r.name, label: r.label, action: r.action, target: r.target, hot: r.is_hot, position: r.position,
       confirm: r.confirm_msg, style: r.attributes?.style ?? 'normal', regionId: r.region_id, condition: r.condition,
@@ -224,6 +239,7 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
             authzId: e.authorization ? authzQ.find(a => a.name === e.authorization)?.id ?? null : null, condition: e.condition ?? null,
          })),
          selector: r.attributes?.selector ?? null,
+         gridOps: gridOps(r.attributes?.operations),
          columns: colsQ.filter(c => c.region_id === r.id).map(c => ({
             name: c.name, label: c.label, dataType: c.data_type, isPk: c.is_pk, hidden: c.hidden, link: c.link,
             searchable: c.searchable, sortable: c.sortable, format: c.format_mask,
@@ -238,7 +254,9 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
          breadcrumbParent: p.attributes?.breadcrumb_parent ?? null, regions, items, buttons,
          validations: valQ.filter(v => v.page_id === p.id).map(v => ({
             name: v.name, type: v.val_type, expression: v.expression, errorMsg: v.error_msg,
-            item: v.associated_item, whenButton: v.when_button, condition: v.condition,
+            item: v.region_id ? null : v.associated_item, whenButton: v.when_button, condition: v.condition,
+            region: v.region_id ? regionsQ.find(r => r.id === v.region_id)?.static_id ?? null : null,
+            column: v.region_id ? v.associated_item : null,
          })),
          processes: procQ.filter(x => x.page_id === p.id).map(x => ({
             name: x.name, point: x.point, type: x.proc_type, regionId: x.region_id, code: x.code,
