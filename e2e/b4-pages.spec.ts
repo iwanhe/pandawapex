@@ -68,3 +68,39 @@ test('B4-H1 F02: add a report + form page and a SQL report to an application', a
    await expect(page.getByRole('heading', { name: 'Departemen', level: 1 })).toBeVisible();
    await expect(page.locator('#r-nav a', { hasText: 'Lokasi' })).toHaveCount(1);   // menu entry (the drawer is closed on mobile)
 });
+
+test('B4-H2 A2: an Interactive Grid page with a detail grid, from the wizard; axe clean', async ({ page }, info) => {
+   const project = info.project.name;
+   const name = `Grid ${project} ${Date.now().toString(36)}`;
+   await devLogin(page);
+   await page.goto('/builder/apps/new');
+   await page.getByLabel('Nama aplikasi').fill(name);
+   await page.getByRole('button', { name: 'Buat aplikasi' }).click();
+   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+   await page.getByRole('link', { name: 'Tambah halaman' }).click();
+   await page.getByRole('radio', { name: 'Interactive Grid', exact: true }).check();
+   await expect(page.getByLabel('Tabel detail (opsional)')).toBeVisible();
+   await page.getByLabel(/^Tabel di skema/).selectOption('departemen');
+   await page.getByLabel('Tabel detail (opsional)').selectOption('karyawan');
+   expect(await axe(page)).toEqual([]);
+   await shot(page, 'S07-grid', project);
+   await page.getByRole('button', { name: 'Tambah halaman' }).click();
+   await expect(page.getByRole('status').filter({ hasText: 'Halaman 2 (Departemen) ditambahkan.' })).toBeVisible();
+   // a detail that does not refer to the table is refused with the reason
+   await page.getByRole('link', { name: 'Tambah halaman' }).click();
+   await page.getByRole('radio', { name: 'Interactive Grid', exact: true }).check();
+   await page.getByLabel(/^Tabel di skema/).selectOption('jabatan');
+   await page.getByRole('button', { name: 'Tambah halaman' }).click();
+   await expect(page.getByRole('alert')).toContainText('jabatan:');
+   await expect(page.getByLabel('Tabel detail (opsional)')).toBeVisible();     // the choice survives the round trip
+
+   await page.goto(page.url().replace(/\/pages\/new.*$/, ''));
+   await page.getByRole('link', { name: 'Jalankan halaman 2' }).click();
+   await page.getByLabel('Nama pengguna').fill(E2E.user);
+   await page.getByLabel('Kata sandi').fill(E2E.password);
+   await page.getByRole('button', { name: 'Masuk' }).click();
+   await expect(page.getByRole('grid', { name: 'Departemen' })).toBeVisible();
+   await expect(page.getByRole('grid', { name: 'Karyawan' })).toBeVisible();
+   await expect(page.getByRole('link', { name: /^Karyawan untuk / }).first()).toHaveAttribute('aria-current', 'true');
+   expect(await axe(page)).toEqual([]);
+});

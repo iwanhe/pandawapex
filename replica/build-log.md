@@ -514,3 +514,28 @@ Lebih sulit dari perkiraan:
 - **Nama bind dengan `$`.** Penerjemah bind kini menerima `$` di nama (`:APEX$ROW_STATUS`).
 
 Belum (sesi 3): master-detail, wizard halaman Interactive Grid, proses halaman per baris grid, link kolom di grid.
+
+## A2 sesi 3: master-detail dan builder (2026-12-11), done
+
+| bagian | status | catatan |
+| --- | --- | --- |
+| Spec | done | `master: { region, column }` di region `interactive_grid`: grid master di halaman yang sama dengan tepat satu kolom key, kolom detail yang berisi key master; 9 aturan dicek saat impor (termasuk loop) |
+| Engine | done | `src/engine/grid.ts`: pemuatan grid dibagi per tampilan halaman sehingga master dan detail memakai hasil yang sama. Pilihan baris master dari tautan `…__sel` disimpan di sesi, hanya bila baris itu tampil di master; selain itu baris pertama. Detail disaring dengan key itu, kolom penghubung tidak diedit, kembali ke halaman 1 saat master berganti. Simpan: grid master harus boleh dilihat (403), baris master harus ada (409), baris baru diisi key master, ubah/hapus baris master lain → 409 |
+| Browser | done | `rpx.js`: sel tautan detail jadi satu tab stop di grid, `master` ikut dikirim saat simpan, detail dimuat ulang setelah master disimpan, konfirmasi perubahan belum disimpan berlaku untuk semua grid di halaman |
+| Builder | done | Wizard Tambah halaman: jenis **Interactive Grid** dari tabel, opsional tabel detail yang punya foreign key ke primary key tabel itu. Page Designer: tombol **Kolom** pada grid menambah kolom tabel berikutnya; label dan bantuan untuk `master` |
+| Database | done | tidak ada migrasi baru: `master` disimpan di `regions.attributes` |
+| Contoh | done | emp halaman 7 **Departemen dan tim** (menu, untuk pengelola SDM): grid departemen → grid tim, hapus hanya untuk admin SDM, validasi nama departemen unik |
+
+Verifikasi: `npm test` 333/333 (+25 baru; 3 tes lama menyesuaikan jumlah halaman contoh), typecheck bersih, contoh lolos
+`app check` (7 halaman). E2e G-M1, G-M2, B4-H2 × 2 viewport dan screenshot `A2-master-detail`, `S07-grid` berjalan di CI.
+Parity 73.3 → **75.0**, must-have **30/30** (Create Page wizard kini lengkap); fitur Master-detail IG kini *yes*. Fitur
+Interactive Grid tetap *partial* (belum: proses PL/pgSQL khusus per baris). Sensus komponen tetap 85.2% (region IG tetap
+dihitung parsial).
+
+Lebih sulit dari perkiraan:
+- **Pilihan master harus baris yang boleh dilihat.** Key dari URL hanya dipakai bila baris itu ada di halaman master yang
+  sedang tampil (dengan pencarian dan urutannya), jadi detail tidak bisa dipakai untuk mengintip baris lain.
+- **Token versi tidak cukup untuk detail.** Token versi sah untuk baris yang pernah dilihat, jadi simpan detail juga
+  memeriksa bahwa baris itu milik baris master yang dikirim.
+- **Dua kontrol dalam satu sel.** Tautan detail dan tombol Hapus di sel yang sama tidak bisa dicapai keyboard dengan satu
+  tab stop per sel, jadi tautan detail punya sel sendiri.

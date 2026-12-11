@@ -281,6 +281,7 @@ Di beranda aplikasi, region **Halaman → Tambah halaman**. Pilih jenisnya:
 | **Report** | Interactive Report hanya baca | tabel, atau **query SQL** |
 | **Kartu** | region kartu dari tabel atau query, hanya baca | tabel, atau **query SQL** |
 | **Form** | form satu baris tabel, sebagai dialog atau halaman biasa | tabel, **Buka sebagai dialog**, **Setelah simpan atau batal, kembali ke** |
+| **Interactive Grid** | tabel yang diedit langsung di sel, opsional dengan grid detail di bawahnya | tabel, **Tabel detail** (pilihan) |
 | **Halaman kosong** | satu region teks | nama halaman |
 
 Isian umum: **Nama halaman** (kosong = nama tabel), **Nomor halaman** (terisi nomor bebas berikutnya), **Tambahkan ke menu navigasi**.
@@ -294,6 +295,16 @@ Isian umum: **Nama halaman** (kosong = nama tabel), **Nomor halaman** (terisi no
   bila ada lebih dari satu.
 - Saat **Tambah halaman**, query dicoba dulu sebagai role workspace tanpa mengambil data, lalu dibatalkan. Kesalahan
   (kolom tidak ada, tanpa hak akses) ditampilkan dengan pesan PostgreSQL dan halaman tidak dibuat.
+
+**Interactive Grid**:
+
+- Tabelnya harus punya primary key dan boleh dipakai untuk form (bukan tabel report saja). Kolom kunci tidak bisa diedit,
+  kolom foreign key menjadi pilihan dari LOV, kolom `NOT NULL` tanpa default menjadi wajib, sisanya mengikuti tipenya
+  (angka, tanggal, switch untuk boolean). Paling banyak 12 kolom; tambah sisanya di Page Designer (tombol **Kolom**).
+- **Tabel detail** (pilihan): tabel yang punya tepat satu foreign key ke primary key tabel utama, mis. `karyawan` untuk
+  `departemen`. Halaman lalu berisi dua grid: memilih baris di grid utama menampilkan baris detail miliknya (lihat
+  [master-detail](#langkah-7-pilihan-grid-master-detail)). Tabel tanpa foreign key itu ditolak dengan alasannya.
+- Siapa pun yang bisa membuka halaman bisa mengubah datanya; batasi lewat authorization halaman atau `operations`.
 
 ## 7. Mengubah halaman di Page Designer
 
@@ -674,8 +685,52 @@ Aturannya:
   diperbaiki.
 - Validasi tidak pernah mengubah data: apa pun yang dijalankan di dalamnya dibatalkan.
 
-Yang belum ada (akan datang): proses halaman yang berjalan per baris grid, grid master-detail, dan wizard halaman
-Interactive Grid.
+#### Langkah 7 (pilihan). Grid master-detail
+
+Dua grid di halaman yang sama bisa berpasangan: grid **detail** hanya menampilkan baris milik baris yang dipilih di
+grid **master**. Contohnya emp halaman 7 **Departemen dan tim**: pilih departemen, timnya tampil di bawah.
+
+```yaml
+    - static_id: grid_departemen
+      title: Departemen
+      type: interactive_grid
+      source: { table: departemen }
+      columns:
+        - { name: DEPTNO, label: No., is_pk: true }
+        - { name: NAMA, label: Nama, required: true, max_length: 80 }
+    - static_id: grid_tim
+      title: Tim
+      type: interactive_grid
+      source: { table: karyawan }
+      master: { region: grid_departemen, column: DEPTNO }   # DEPTNO karyawan berisi key departemen
+      columns:
+        - { name: EMPNO, label: No., is_pk: true }
+        - { name: DEPTNO, label: Departemen, hidden: true }
+        - { name: NAMA, label: Nama, required: true }
+```
+
+Cara kerjanya:
+
+- Setiap baris master punya tombol **Tim** (judul grid detail). Klik atau tekan Enter di sel itu untuk memilih baris;
+  baris terpilih ditandai dan judul detail menyebutnya, mis. "Departemen: Riset". Pilihan diingat selama sesi. Tanpa
+  pilihan, baris pertama yang tampil yang dipilih.
+- Kolom penghubung (`DEPTNO` di atas) tidak bisa diedit. Baris baru di detail otomatis menjadi milik baris master yang
+  dipilih.
+- Server memeriksa ulang saat **Simpan**: baris master harus masih ada, dan baris detail yang diubah atau dihapus harus
+  milik baris master itu. Bila tidak, tidak ada yang disimpan dan Anda diminta memuat ulang.
+- Bila ada perubahan yang belum disimpan, memilih baris master lain meminta konfirmasi dulu. Setelah grid master
+  disimpan, grid detail ikut dimuat ulang.
+- Pengguna yang tidak boleh melihat grid master juga tidak melihat isi detailnya.
+
+Aturan spec: `master` hanya untuk `interactive_grid`; grid master harus ada di halaman yang sama dan punya tepat satu
+kolom `is_pk`; `column` adalah kolom grid detail yang berisi key master (bukan primary key detail itu sendiri); master
+tidak boleh saling menunjuk. Pelanggaran ditolak saat impor dengan pesan yang menyebut region dan kolomnya.
+
+Di Page Designer, region grid punya tombol **Kolom** (sebagai ganti **Item** dan **Tombol**) untuk menambah kolom tabel
+yang belum ada di grid, dengan cara edit sesuai tipenya. Properti **Grid master** dan **Kolom penghubung ke master**
+tampil di region detail.
+
+Yang belum ada (akan datang): proses halaman PL/pgSQL yang berjalan per baris grid.
 
 ### Dynamic actions (aksi di browser)
 
@@ -1174,5 +1229,5 @@ builder lewat hostname yang terdaftar, atau, di laptop sendiri, jalankan server 
 `demo setup` dan `pilot setup` setiap kali image dibangun ulang. Ekspor aplikasi contoh sebelum memperbarui, atau buat
 aplikasi sendiri.
 
-**Interactive Grid?** Sudah bisa edit langsung di tabel, dengan validasi per baris dan hak tambah/ubah/hapus terpisah (lihat [Interactive Grid](#interactive-grid-edit-langsung-di-tabel)); master-detail menyusul. **Drag-drop tata letak?** Belum ada. Lihat bagian "Belum ada" di
+**Interactive Grid?** Sudah bisa edit langsung di tabel, dengan validasi per baris dan hak tambah/ubah/hapus terpisah (lihat [Interactive Grid](#interactive-grid-edit-langsung-di-tabel)); juga master-detail dan wizard **Tambah halaman → Interactive Grid**. **Drag-drop tata letak?** Belum ada. Lihat bagian "Belum ada" di
 [checkpoint-fase3.md](checkpoint-fase3.md#yang-belum-ada).

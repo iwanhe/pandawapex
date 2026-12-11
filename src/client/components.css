@@ -580,5 +580,12 @@ textarea.r-grid__editor { height: auto; padding: var(--r-space-2); min-width: 24
 .r-grid__table tr.r-grid__row--new td { background: var(--r-color-success-subtle); }
 .r-grid__table tr.r-grid__row--deleted td[data-col] { color: var(--r-color-text-muted); text-decoration: line-through; background: var(--r-color-surface-sunken); }
 .r-grid__table td.r-grid__act, .r-grid__table th.r-grid__act { width: 1%; padding-top: var(--r-space-1); padding-bottom: var(--r-space-1); text-align: right; }
+.r-grid__table td.r-grid__detail, .r-grid__table th.r-grid__detail { width: 1%; padding-top: var(--r-space-1); padding-bottom: var(--r-space-1); white-space: nowrap; }
+.r-grid__table td.r-grid__detail a { gap: var(--r-space-1); }
+.r-grid__table tr.r-grid__row--selected td { background: var(--r-color-accent-subtle); }
+.r-grid__table tr.r-grid__row--selected td:first-child { box-shadow: inset 3px 0 0 var(--r-color-accent); }
+.r-grid__table td.r-grid__detail a[aria-current="true"] { font-weight: 600; }
+.r-grid__context { margin: 0; padding: var(--r-space-3) var(--r-space-5) 0; color: var(--r-color-text-muted); }
+.r-grid__context strong { color: var(--r-color-text); }
 .r-grid__empty { margin: 0; padding: var(--r-space-5); color: var(--r-color-text-muted); }
 .r-grid[aria-busy="true"] .r-grid__table { opacity: .6; }

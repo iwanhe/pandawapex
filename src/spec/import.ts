@@ -55,6 +55,8 @@ export interface RegionSpec {
    max_download_rows?: number;
    /** interactive_grid: which row operations users may do; each defaults to true */
    operations?: { insert?: GridOperation; update?: GridOperation; delete?: GridOperation };
+   /** interactive_grid: show only the rows of the row selected in this master grid */
+   master?: { region: string; column: string };
    col_span?: number; new_row?: boolean; source?: { sql?: string; table?: string; html?: string; plpgsql?: string };
    page_size?: number; empty_text?: string; columns?: ColumnSpec[]; items?: ItemSpec[]; buttons?: ButtonSpec[];
    condition?: Condition; authorization?: string;
@@ -226,6 +228,28 @@ function checkSemantics(spec: AppSpec): void {
             p.push(`${where}: edit, lov, required and max_length only apply to interactive_grid columns`);
          }
          if (r.operations && r.type !== 'interactive_grid') p.push(`${where}: operations only apply to interactive_grid`);
+         if (r.master) {
+            const mw = `${where} master`;
+            const m = page.regions?.find(x => x.static_id === r.master!.region);
+            if (r.type !== 'interactive_grid') p.push(`${mw}: master only applies to interactive_grid`);
+            else if (r.master.region === r.static_id) p.push(`${mw}: a grid cannot be its own master`);
+            else if (!m) p.push(`${mw}: region "${r.master.region}" is not on this page`);
+            else if (m.type !== 'interactive_grid') p.push(`${mw}: region "${r.master.region}" is not an interactive_grid`);
+            else if ((m.columns ?? []).filter(c => c.is_pk).length !== 1) p.push(`${mw}: region "${r.master.region}" needs exactly one is_pk column to be a master`);
+            else {
+               // a chain of masters must end: follow it and refuse a loop
+               const seen = new Set([r.static_id]);
+               for (let x: RegionSpec | undefined = m; x?.master; x = page.regions?.find(y => y.static_id === x!.master!.region)) {
+                  if (seen.has(x.static_id)) { p.push(`${mw}: masters form a loop`); break; }
+                  seen.add(x.static_id);
+               }
+            }
+            const lc = gridCols.find(c => c.name.toUpperCase() === r.master!.column.toUpperCase());
+            if (r.type === 'interactive_grid') {
+               if (!lc) p.push(`${mw}: column "${r.master.column}" is not a column of this grid`);
+               else if (lc.is_pk) p.push(`${mw}: column "${r.master.column}" is this grid's primary key; name the column that holds the master's key`);
+            }
+         }
          if (r.type === 'form') {
             if (!r.source?.table) p.push(`page ${page.page} region ${r.static_id}: form needs source.table`);
             if (!(r.items ?? []).some(i => i.source?.pk)) p.push(`page ${page.page} region ${r.static_id}: form needs an item with source.pk = true`);
@@ -618,6 +642,7 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
                sort: r.sort ? { column: r.sort.column.toUpperCase(), dir: r.sort.dir ?? 'asc' } : null, chart: r.chart ?? null,
                display: r.display ?? null, entries: r.entries ?? null,
                operations: r.type === 'interactive_grid' && r.operations ? r.operations : null,
+               master: r.type === 'interactive_grid' && r.master ? { region: r.master.region, column: r.master.column.toUpperCase() } : null,
                selector: r.type === 'region_selector'
                   ? { regions: r.regions ?? [], mode: r.mode ?? 'tabs', remember: r.mode === 'scroll' ? false : r.remember ?? true } : null },
              r.condition ?? null, authz(r.authorization)]);

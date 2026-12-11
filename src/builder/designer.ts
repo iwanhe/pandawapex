@@ -10,6 +10,8 @@ import { applyRowOp, daFormHtml, daYaml, DA_EVENTS, draftFromBody, draftFromDa, 
 import type { BuilderContext } from './routes.ts';
 import { setFlash, StaleVersion, takeFlash, type DevSession, type Flash } from './session.ts';
 import { appUrl, runUrl, shell, specTermsHtml } from './views.ts';
+import { nextGridColumn } from './generate.ts';
+import { listTables } from './introspect.ts';
 
 // S06 Page Designer (B5, flow F03) and S13 application properties.
 // Left: the page as a tree (regions with their items, buttons and columns; validations, processes, branches, computations).
@@ -58,6 +60,7 @@ const LABELS: Record<string, string> = {
    'display.initials': 'Tampilan: inisial', 'display.link': 'Tampilan: link', 'display.per_row': 'Kartu per baris',
    edit: 'Cara mengedit sel (grid)', entries: 'Entri list', regions: 'Region yang ditampilkan', remember: 'Ingat tab terakhir',
    'source.plpgsql': 'Sumber: kode PL/pgSQL (mengembalikan HTML)', operations: 'Operasi baris (grid)', column: 'Kolom grid',
+   'master.region': 'Grid master', 'master.column': 'Kolom penghubung ke master',
 };
 // help in the builder's language; the schema's own descriptions are written for spec authors
 const HELP: Record<string, string> = {
@@ -75,6 +78,8 @@ const HELP: Record<string, string> = {
    operations: 'Interactive grid: operasi yang boleh dilakukan pengguna. Bawaan semuanya boleh. Contoh:\ninsert: true\nupdate: true\ndelete: { authorization: admin_sdm }\nfalse = tidak ditawarkan; { authorization: … } = hanya untuk pengguna yang lolos skema itu.',
    region: 'Proses form: static_id region form. Validasi: static_id interactive grid di halaman ini; validasi dijalankan untuk setiap baris baru atau berubah saat grid disimpan, dengan kolom baris sebagai bind (:GAJI) dan :APEX$ROW_STATUS (C atau U).',
    column: 'Validasi grid: kolom tempat pesan error ditampilkan; not_null, regex, dan is_* memeriksa nilai kolom ini.',
+   'master.region': 'Grid detail: static_id interactive grid lain di halaman ini. Grid ini hanya menampilkan baris untuk baris yang dipilih di grid master, dan baris baru otomatis masuk ke baris itu. Kosongkan bila bukan grid detail.',
+   'master.column': 'Grid detail: kolom grid ini yang berisi primary key baris master (mis. DEPTNO). Kolom ini diisi otomatis, tidak diedit pengguna.',
    edit: 'Interactive grid: jenis isian saat sel diedit. Kosong = mengikuti tipe kolom di tabel (angka, tanggal, switch untuk boolean, teks). display_only = tampil saja.',
    regions: 'Region selector: static_id region lain di halaman ini, sesuai urutan tab, mis. [per_jabatan, sorotan]. Judul region menjadi label tab.',
    remember: 'Region selector (tabs): browser mengingat tab yang terakhir dipilih di halaman ini (bawaan ya).',
@@ -261,7 +266,7 @@ function treeHtml(page: PageSpec, base: string, selected: string, add: (action: 
             const items = sub('item'); const buttons = sub('button'); const columns = sub('column');
             return html`<li>${link(`region:${ri}`, 'region', String(r.title ?? r.static_id), String(r.type))}
               <ul>${items}${buttons}${columns}</ul>
-              <div class="r-tree__adds">${add('add_item', 'Item', { region: String(ri) })}${add('add_button', 'Tombol', { region: String(ri) })}</div></li>`;
+              <div class="r-tree__adds">${r.type === 'interactive_grid' ? add('add_column', 'Kolom', { region: String(ri) }) : html`${add('add_item', 'Item', { region: String(ri) })}${add('add_button', 'Tombol', { region: String(ri) })}`}</div></li>`;
          })}</ul>` : ''}</li>
       ${group('validation', 'Validasi', 'add_validation')}
       ${group('process', 'Proses', 'add_process')}
@@ -511,6 +516,30 @@ export function registerDesigner(app: FastifyInstance, ctx: DesignerContext): vo
       if (b.version !== version) return conflict();
       const apply = async () => {
          const action = String(b.action ?? '');
+         if (action === 'add_column') {
+            // interactive grid: the next column of its table, edited the way its type suggests
+            const ri = Number(b.region ?? -1);
+            const region = (page.regions ?? [])[ri] as unknown as Json | undefined;
+            const table = region?.type === 'interactive_grid' ? String((region.source as Json | undefined)?.table ?? '') : '';
+            if (!region || !table) throw new HttpError(400, 'Tidak bisa ditambahkan', 'Kolom hanya bisa ditambahkan ke interactive grid yang membaca tabel.');
+            const [schemaName, tableName] = table.includes('.') ? table.split('.', 2) : [spec.parsing_schema, table];
+            const role = (await pool.query('select db_role from rpx.workspaces where id = $1', [s.workspaceId])).rows[0].db_role as string;
+            const t = (await listTables(pool, schemaName, role)).find(x => x.name === tableName);
+            if (!t) throw new HttpError(400, 'Tidak bisa ditambahkan', `Tabel ${table} tidak ditemukan atau tidak bisa dibaca role workspace.`);
+            const lovs = ((spec as unknown as Json).lovs ??= {}) as Record<string, unknown>;
+            const columns = (region.columns ??= []) as Json[];
+            const col = nextGridColumn(t, columns.map(c => String(c.name)), lovs);
+            if (!Object.keys(lovs).length) delete (spec as unknown as Json).lovs;
+            if (!col) throw new HttpError(400, 'Tidak bisa ditambahkan', 'Semua kolom tabel sudah ada di grid ini.');
+            columns.push(col as Json);
+            const problems = await save(s, spec, a.alias, version);
+            if (problems) {
+               const node = locate(page, 'page')!;
+               return render(node, { values: valuesOf(node.obj, fieldsFor(node.def, node.exclude)), errors: {}, problems }, 422);
+            }
+            await setFlash(pool, s, { kind: 'success', text: `Kolom ${String(col.name)} ditambahkan. Ubah propertinya lalu simpan.` });
+            return reply.redirect(`${base}?node=column:${ri}:${columns.length - 1}`, 303);
+         }
          if (action.startsWith('add_')) {
             const created = addComponent(page, action, Number(b.region ?? -1));
             if (!created) throw new HttpError(400, 'Tidak bisa ditambahkan', action === 'add_computation' ? 'Computation membutuhkan item; tambahkan item dulu.'

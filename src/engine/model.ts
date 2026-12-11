@@ -59,6 +59,8 @@ export interface RegionDef {
    selector: { regions: string[]; mode: 'tabs' | 'scroll'; remember: boolean } | null;
    /** interactive_grid: which row operations are offered, each possibly behind an authorization scheme */
    gridOps: Record<GridOp, GridOpRule>;
+   /** interactive_grid detail: master grid static id and this grid's column holding the master row's key */
+   master: { region: string; column: string } | null;
 }
 export type GridOp = 'insert' | 'update' | 'delete';
 /** allowed = offered at all; authzId = and only for users this scheme allows */
@@ -240,6 +242,7 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
          })),
          selector: r.attributes?.selector ?? null,
          gridOps: gridOps(r.attributes?.operations),
+         master: r.attributes?.master ?? null,
          columns: colsQ.filter(c => c.region_id === r.id).map(c => ({
             name: c.name, label: c.label, dataType: c.data_type, isPk: c.is_pk, hidden: c.hidden, link: c.link,
             searchable: c.searchable, sortable: c.sortable, format: c.format_mask,

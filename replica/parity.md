@@ -1,5 +1,9 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Update setelah A2 sesi 3 (master-detail, builder):** feature parity **75.0** (dari 73.3), must-have **30/30**: wizard
+> Tambah halaman kini membuat halaman Interactive Grid (opsional dengan grid detail). Fitur Master-detail IG *yes*; fitur
+> Interactive Grid tetap *partial* (belum: proses PL/pgSQL khusus per baris). Sensus komponen tetap **85.2%**.
+
 > **Update setelah A2 sesi 1–2 (Interactive Grid):** feature parity **73.3** (dari 72.6), must-have **29/30**. Sensus
 > komponen naik dari 84.8% ke **85.2%**: region IG (72) dihitung parsial, proses DML IG (42) kini penuh setelah sesi 2 menambah
 > validasi per baris dan hak tambah/ubah/hapus. Fitur IG tetap *partial* sampai master-detail (sesi 3).

@@ -1,5 +1,6 @@
 // A2 sesi 1 and 2: interactive grid on emp page 6 (Edit cepat), desktop 1440 and mobile 390.
 // Sesi 2: validations per row (errors on the cell) and rights per operation (staf may not delete).
+// Sesi 3: master-detail on emp page 7 (departemen -> tim): the detail follows the selected master row.
 import { join } from 'node:path';
 import { test, expect, login, axe, APP } from './fixtures.ts';
 import { E2E } from './env.ts';
@@ -184,5 +185,81 @@ test.describe('A2 interactive grid', () => {
       await expect(page.getByRole('button', { name: 'Tambah baris' })).toBeHidden();
       await expect(page.getByRole('button', { name: 'Simpan' })).toBeHidden();
       await ctx.close();
+   });
+
+   // two departments of this test's own (other tests change the seed rows), each with one member
+   async function departments(db: import('pg').Pool, t: string) {
+      const ids: string[] = [];
+      for (const x of ['A', 'B']) {
+         const d = (await db.query(`insert into ${E2E.schema}.departemen (nama, lokasi) values ($1, 'Kudus') returning deptno::text`, [`MD ${t} ${x}`])).rows[0].deptno;
+         await db.query(`insert into ${E2E.schema}.karyawan (nama, gaji, deptno) values ($1, 1000000, $2)`, [`Anggota ${t} ${x}`, d]);
+         ids.push(d);
+      }
+      return ids;
+   }
+   async function openMaster(page: import('@playwright/test').Page, t: string) {
+      await login(page, E2E.user, E2E.password, `${APP}/7`);
+      await page.getByRole('searchbox', { name: 'Cari di Departemen' }).fill(`MD ${t}`);
+      await page.getByRole('searchbox', { name: 'Cari di Departemen' }).press('Enter');
+      await expect(page.getByRole('grid', { name: 'Departemen' }).getByRole('row')).toHaveCount(3);
+   }
+
+   test('G-M1 master-detail: pick a department from the keyboard, its team shows, a new team row joins it; axe clean', async ({ page, db }) => {
+      const t = tag();
+      const nama = `Tim Baru ${t}`;
+      await departments(db, t);
+      await openMaster(page, t);
+      const master = page.getByRole('grid', { name: 'Departemen' });
+      const detail = page.getByRole('grid', { name: 'Tim' });
+      // the first department shown is selected at first
+      await expect(master.getByRole('link', { name: `Tim untuk MD ${t} A` })).toHaveAttribute('aria-current', 'true');
+      await expect(page.getByText(`Departemen: MD ${t} A`)).toBeVisible();
+      await expect(detail.getByRole('gridcell', { name: `Anggota ${t} A` })).toBeVisible();
+      expect(await axe(page)).toEqual([]);
+      // keyboard: to the second row, then its link cell, Enter opens its team
+      await master.getByRole('gridcell', { name: `MD ${t} B` }).click();
+      await page.keyboard.press('End');
+      await page.keyboard.press('ArrowLeft');
+      await expect(master.getByRole('link', { name: `Tim untuk MD ${t} B` })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.getByText(`Departemen: MD ${t} B`)).toBeVisible();
+      await expect(master.getByRole('link', { name: `Tim untuk MD ${t} B` })).toHaveAttribute('aria-current', 'true');
+      await expect(detail.getByRole('gridcell', { name: `Anggota ${t} B` })).toBeVisible();
+      await expect(detail.getByRole('gridcell', { name: `Anggota ${t} A` })).toHaveCount(0);
+      // a new team row: no department to pick, it belongs to B
+      await page.getByRole('button', { name: 'Tambah baris' }).nth(1).click();
+      await expect(page.getByRole('textbox', { name: 'Nama, baris baru 1' })).toBeFocused();
+      await page.keyboard.type(nama);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await page.getByLabel('Tanggal masuk, baris baru 1').fill('2026-12-01');
+      await page.keyboard.press('Tab');
+      await page.keyboard.type('5100000');
+      await page.keyboard.press('Enter');
+      await page.getByRole('button', { name: 'Simpan' }).nth(1).click();
+      await expect(page.getByRole('status').filter({ hasText: '1 baris disimpan (1 baru).' })).toBeVisible();
+      await expect(detail.getByRole('gridcell', { name: nama })).toBeVisible();
+      const row = (await db.query(`select d.nama from ${E2E.schema}.karyawan k join ${E2E.schema}.departemen d using (deptno) where k.nama = $1`, [nama])).rows;
+      expect(row).toEqual([{ nama: `MD ${t} B` }]);
+      expect(await axe(page)).toEqual([]);
+      await shot(page, 'A2-master-detail');
+   });
+
+   test('G-M2 unsaved detail changes are confirmed before another department is picked', async ({ page, db }) => {
+      const t = tag();
+      await departments(db, t);
+      await openMaster(page, t);
+      const master = page.getByRole('grid', { name: 'Departemen' });
+      await page.getByRole('button', { name: 'Tambah baris' }).nth(1).click();
+      await page.keyboard.type('Belum disimpan');
+      await page.keyboard.press('Enter');
+      page.once('dialog', d => { expect(d.message()).toContain('belum disimpan'); void d.dismiss(); });
+      await master.getByRole('link', { name: `Tim untuk MD ${t} B` }).click();
+      await expect(page.getByText(`Departemen: MD ${t} A`)).toBeVisible();
+      await expect(page.getByRole('gridcell', { name: 'Belum disimpan' })).toBeVisible();
+      page.once('dialog', d => void d.accept());
+      await master.getByRole('link', { name: `Tim untuk MD ${t} B` }).click();
+      await expect(page.getByText(`Departemen: MD ${t} B`)).toBeVisible();
+      await expect(page.getByRole('gridcell', { name: 'Belum disimpan' })).toHaveCount(0);
    });
 });

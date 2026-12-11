@@ -54,7 +54,8 @@ function cellItem(r: RegionDef, col: Col, type: string): ItemDef {
 export async function gridColumns(c: pg.PoolClient, ctx: Ctx, r: RegionDef): Promise<GridCol[]> {
    const cols = await describe(c, ctx, asReport(r));
    return cols.map(col => {
-      const t = col.isPk || col.hidden || !col.edit ? null : (col.edit.type ?? DEFAULT_EDIT[col.kind] ?? 'text');
+      // the detail grid's link column is filled from the selected master row, never typed
+      const t = col.isPk || col.hidden || !col.edit || col.name === r.master?.column ? null : (col.edit.type ?? DEFAULT_EDIT[col.kind] ?? 'text');
       const editType = t === 'display_only' ? null : t;
       return { ...col, editType, item: editType ? cellItem(r, col, editType) : null };
    });
@@ -100,30 +101,97 @@ export function gridSaveUrl(ctx: Ctx, pageNo: number, r: RegionDef): string {
    return `${pageUrl(ctx, pageNo)}/region/${encodeURIComponent(r.staticId)}/grid`;
 }
 
-export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
-   const { ctx, page, ev } = v;
-   const c = ev.c;
+// --- loading: the rows a grid shows (shared by a master grid and its details, once per page view) -------------
+interface Loaded { cols: GridCol[]; st: IrState; rows: (string | null)[][]; hasMore: boolean; master: Selection | null }
+/** a detail grid's master: its region, the selected row's key (null = nothing to select) and a label for that row */
+interface Selection { region: RegionDef; pk: string | null; label: string | null }
+type Load = { ok: true; value: Loaded } | { ok: false; error: SafeHtml };
+const loads = new WeakMap<View, Map<string, Promise<Load>>>();
+const selKey = (m: RegionDef) => `__gsel_${m.staticId}`;
+const shownMasterKey = (r: RegionDef) => `__gmaster_${r.staticId}`;
+const failed = (msg: string): Load => ({ ok: false, error: alert('danger', 'Grid gagal dimuat.', html`<p class="r-mono">${msg}</p>`) });
+
+function loadGrid(v: View, r: RegionDef): Promise<Load> {
+   let m = loads.get(v);
+   if (!m) loads.set(v, m = new Map());
+   let p = m.get(r.staticId);
+   if (!p) m.set(r.staticId, p = loadUncached(v, r));
+   return p;
+}
+
+/** The master grid's selected row: the one the user picked (if it is still among the rows shown), else the first. */
+async function selection(v: View, r: RegionDef): Promise<Selection | null | 'denied'> {
+   if (!r.master) return null;
+   const region = v.page.regions.find(x => x.staticId === r.master!.region && x.type === 'interactive_grid');
+   if (!region || !(await v.ev.allows(region))) return 'denied';
+   const ml = await loadGrid(v, region);
+   if (!ml.ok) return { region, pk: null, label: null };
+   const { cols, rows } = ml.value;
+   const pkAt = cols.findIndex(c => c.isPk);
+   const picked = v.rs.query?.[P(region, 'sel')];
+   if (picked !== undefined && rows.some(x => x[pkAt] === picked)) {
+      v.ctx.session.state.set(selKey(region), picked);
+      v.changes[selKey(region)] = picked;
+   }
+   const stored = v.ctx.session.state.get(selKey(region)) ?? null;
+   const row = rows.find(x => x[pkAt] === stored) ?? rows[0];
+   if (!row) return { region, pk: null, label: null };
+   return { region, pk: row[pkAt], label: rowLabel(cols, row) };
+}
+/** how a row is named to the user: its first visible column that is not the key, else its key */
+function rowLabel(cols: GridCol[], row: (string | null)[]): string {
+   const i = cols.findIndex(c => !c.hidden && !c.isPk && row[cols.indexOf(c)] !== null);
+   return String(row[i >= 0 ? i : cols.findIndex(c => c.isPk)] ?? '');
+}
+
+async function loadUncached(v: View, r: RegionDef): Promise<Load> {
+   const { ctx } = v;
+   const c = v.ev.c;
    const desc = await inSavepoint(c, () => gridColumns(c, ctx, r));
-   if (!desc.ok) return alert('danger', 'Grid gagal dimuat.', html`<p class="r-mono">${pgMessage(desc.error)}</p>`);
+   if (!desc.ok) return failed(pgMessage(desc.error));
    const cols = desc.value;
    const report = asReport(r);
-   const visible = cols.filter(col => !col.hidden);
 
    // search / sort / page: the interactive report's commands and session state
    const applied = applyParams(report, cols, readState(ctx, report), v.rs.query ?? {});
    if (Object.keys(v.rs.query ?? {}).some(k => k.startsWith(`${r.staticId}__`))) v.rs.irParamsApplied = true;
    const st: IrState = applied.state;
-   if (applied.changed) {
+   let changed = applied.changed;
+
+   // a detail grid: only the rows of the selected master row, from its first page when that row changes
+   const sel = await selection(v, r);
+   const master = sel === 'denied' ? { region: r, pk: null, label: null } : sel;
+   if (master) {
+      const shown = ctx.session.state.get(shownMasterKey(r)) ?? null;
+      if (shown !== master.pk) {
+         ctx.session.state.set(shownMasterKey(r), master.pk);
+         v.changes[shownMasterKey(r)] = master.pk;
+         if (shown !== null && st.page !== 1) { st.page = 1; changed = true; }
+      }
+   }
+   if (changed) {
       ctx.session.state.set(stateKey(r), JSON.stringify(st));
       v.changes[stateKey(r)] = JSON.stringify(st);
    }
+   if (master && master.pk === null) return { ok: true, value: { cols, st, rows: [], hasMore: false, master } };
+
    const size = r.pageSize;
-   const { sql, params } = buildQuery(ctx, report, cols, st, size + 1, (st.page - 1) * size);
+   const query = master ? { ...st, filters: [...st.filters, { col: r.master!.column, op: 'eq', val: master.pk }] } : st;
+   const { sql, params } = buildQuery(ctx, report, cols, query, size + 1, (st.page - 1) * size);
    const res = await inSavepoint(c, () => c.query({ text: sql, values: params, rowMode: 'array' }));
-   if (!res.ok) return alert('danger', 'Grid gagal dimuat.', html`<p class="r-mono">${pgMessage(res.error)}</p>`);
+   if (!res.ok) return failed(pgMessage(res.error));
    const idx = new Map(res.value.fields.map((f, i) => [f.name, i]));
    const rows = res.value.rows.slice(0, size).map(arr => cols.map(col => toText(arr[idx.get(col.field)!])));
-   const hasMore = res.value.rows.length > size;
+   return { ok: true, value: { cols, st, rows, hasMore: res.value.rows.length > size, master } };
+}
+
+export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
+   const { ctx, page, ev } = v;
+   const c = ev.c;
+   const load = await loadGrid(v, r);
+   if (!load.ok) return load.error;
+   const { cols, st, rows, hasMore, master } = load.value;
+   const visible = cols.filter(col => !col.hidden);
 
    // the lists of select cells, once per column
    const options = new Map<string, Map<string, string>>();
@@ -144,8 +212,15 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
    }
 
    // what this user may do; with none of the three the grid stays a read-only report, also with JavaScript
-   const ops = await allowedOps(ev, r);
+   // a detail grid without a selected master row has nothing to add rows to
+   const ops = master && master.pk === null ? { insert: false, update: false, delete: false } : await allowedOps(ev, r);
    const editable = ops.insert || ops.update || ops.delete;
+   const size = r.pageSize;
+   // a master grid: each row links to its details (the first detail grid on the page is where the link goes)
+   const detail = page.regions.find(x => x.type === 'interactive_grid' && x.master?.region === r.staticId);
+   const pkAt = cols.findIndex(col => col.isPk);
+   const selected = detail ? (await loadGrid(v, detail)) : null;
+   const selectedPk = selected?.ok ? selected.value.master?.pk ?? null : null;
 
    const base = pageUrl(ctx, page.no);
    const url = (q: Record<string, string>) => pageUrl(ctx, page.no, {}, '', Object.fromEntries(Object.entries(q).map(([k, x]) => [P(r, k), x]))) + `#${r.staticId}`;
@@ -175,28 +250,42 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
       const ic = active ? icon(st.sort!.dir === 'asc' ? 'arrow-up' : 'arrow-down') : html``;
       return html`<th scope="col"${num}${ariaSort} data-col-head="${col.name}"><a class="r-sort" href="${url({ sort: col.name, dir: nextDir })}" data-grid-nav>${col.label}${req}${ic}<span class="r-sr-only">, urutkan ${nextDir === 'asc' ? 'naik' : 'turun'}</span></a></th>`;
    });
+   const detailTitle = detail ? detail.title ?? detail.staticId : '';
    const body = rows.map(vals => {
       const byName = Object.fromEntries(cols.map((col, i) => [col.name, vals[i]]));
       const pk = pkKey(cols, byName);
-      return html`<tr data-row data-pk="${pk}" data-rv="${rowToken(ctx, page.no, r, pk, vals)}">${visible.map(col => {
+      const isSel = detail && vals[pkAt] !== null && vals[pkAt] === selectedPk;
+      const act = detail && vals[pkAt] !== null
+         ? html`<a class="r-btn r-btn--sm r-btn--ghost" href="${pageUrl(ctx, page.no, {}, '', { [P(r, 'sel')]: vals[pkAt]! })}#${detail.staticId}" data-grid-nav${isSel ? raw(' aria-current="true"') : ''}>${icon('chevron-right')}${detailTitle}<span class="r-sr-only"> untuk ${rowLabel(cols, vals)}</span></a>`
+         : html``;
+      return html`<tr data-row data-pk="${pk}" data-rv="${rowToken(ctx, page.no, r, pk, vals)}"${isSel ? raw(' class="r-grid__row--selected"') : ''}>${visible.map(col => {
          const vv = byName[col.name];
          return html`<td data-col="${col.name}" data-value="${editValue(col, vv)}"${col.kind === 'number' ? raw(' class="r-num"') : ''}>${shownValue(col, vv, options)}</td>`;
-      })}<td class="r-grid__act"></td></tr>`;
+      })}${detail ? html`<td class="r-grid__detail">${act}</td>` : ''}<td class="r-grid__act"></td></tr>`;
    });
+   const masterTitle = master && master.region !== r ? master.region.title ?? master.region.staticId : null;
+   const context = !master ? html``
+      : master.pk === null
+         ? html``
+         : html`<p class="r-grid__context" data-grid-context>${masterTitle ?? ''}: <strong>${master.label ?? ''}</strong></p>`;
+   const emptyText = master && master.pk === null
+      ? (masterTitle ? `Pilih baris di ${masterTitle} untuk melihat ${title}.` : 'Belum ada baris yang dipilih.')
+      : r.emptyText ?? (st.q.trim() ? 'Tidak ada data yang cocok.' : 'Belum ada data.');
 
-   return html`<div class="r-grid" data-grid="${r.staticId}" data-grid-url="${gridSaveUrl(ctx, page.no, r)}">
-   ${editable ? html`<script type="application/json" data-grid-meta>${raw(jsonForHtml({ columns: meta, ops }))}</script>` : ''}
+   return html`<div class="r-grid" data-grid="${r.staticId}" data-grid-url="${gridSaveUrl(ctx, page.no, r)}"${master && master.region !== r ? html` data-grid-master="${master.region.staticId}"` : ''}>
+   ${editable ? html`<script type="application/json" data-grid-meta>${raw(jsonForHtml(clean({ columns: meta, ops, master: master?.pk ?? undefined })))}</script>` : ''}
+   ${context}
    ${toolbar}
    <div class="r-grid__problems" data-grid-problems hidden></div>
    <p class="r-sr-only" aria-live="polite" data-grid-status>${status}</p>
    <div class="r-table-wrap" tabindex="0" role="group" aria-label="Tabel ${title}">
      <table class="r-table r-grid__table" data-grid-table>
        <caption class="r-sr-only">${title}</caption>
-       <thead><tr>${head}<th scope="col" class="r-grid__act"><span class="r-sr-only">Aksi baris</span></th></tr></thead>
+       <thead><tr>${head}${detail ? html`<th scope="col" class="r-grid__detail"><span class="r-sr-only">${detailTitle}</span></th>` : ''}<th scope="col" class="r-grid__act"><span class="r-sr-only">Aksi baris</span></th></tr></thead>
        <tbody>${body}</tbody>
      </table>
    </div>
-   ${rows.length ? '' : html`<p class="r-grid__empty" data-grid-empty>${r.emptyText ?? (st.q.trim() ? 'Tidak ada data yang cocok.' : 'Belum ada data.')}</p>`}
+   ${rows.length ? '' : html`<p class="r-grid__empty" data-grid-empty>${emptyText}</p>`}
    <div class="r-pagination">
      <span>${status}</span>
      <nav class="r-pagination__nav" aria-label="Halaman ${title}">
@@ -329,6 +418,21 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
       const denied = GRID_OPS.find(op => !ops[op] && changes.some(ch => ch.op === op));
       if (denied) throw new HttpError(403, 'Akses ditolak', OP_DENIED[denied]);
 
+      // 0b. a detail grid works on the rows of one master row: it must still exist, and the user must see its grid
+      let masterPk: string | null = null;
+      if (r.master) {
+         const m = page.regions.find(x => x.staticId === r.master!.region && x.type === 'interactive_grid');
+         if (!m || !(await ev.allows(m))) throw new HttpError(403, 'Akses ditolak', 'Grid ini tidak tersedia untuk Anda.');
+         if (typeof body.master !== 'string' || !body.master) { await c.query('rollback'); return { status: 400, body: { error: 'Pilih baris induknya dulu.' } }; }
+         const mPk = m.columns.find(col => col.isPk)!;
+         const found = await inSavepoint(c, () => c.query(`select 1 from ${quoteQualified(m.source!)} where ${quoteIdent(mPk.name.toLowerCase())}::text = $1`, [body.master]));
+         if (!found.ok || !found.value.rowCount) {
+            await c.query('rollback');
+            return { status: 409, body: { error: `Baris ${m.title ?? m.staticId} yang dipilih sudah tidak ada. Muat ulang halaman.` } };
+         }
+         masterPk = body.master;
+      }
+
       // 1. every value checked like a page item; required cells of new rows must be filled
       const problems: GridProblem[] = [];
       const byName = new Map(cols.map(col => [col.name, col]));
@@ -355,6 +459,9 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
             }
          }
       }
+
+      // new rows of a detail grid belong to the selected master row
+      if (r.master) for (const ch of changes) if (ch.op === 'insert') ch.values[r.master.column] = masterPk;
 
       // 2. changed and deleted rows: locked, and still as they were shown (someone else may have changed them)
       const table = quoteQualified(r.source!);
@@ -386,6 +493,10 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
          if (state === 'missing') { conflicts.push({ row: ch.id, col: null, message: 'Baris ini sudah dihapus pengguna lain.' }); continue; }
          if (state === 'changed') {
             conflicts.push({ row: ch.id, col: null, message: 'Baris ini diubah pengguna lain sejak Anda membukanya. Muat ulang grid untuk melihat versi terbaru.' });
+            continue;
+         }
+         if (r.master && current![cols.findIndex(col => col.name === r.master!.column)] !== masterPk) {
+            conflicts.push({ row: ch.id, col: null, message: 'Baris ini bukan milik baris induk yang dipilih. Muat ulang grid.' });
             continue;
          }
          if (ch.op === 'update') rows.push({ ch, vals: { ...Object.fromEntries(cols.map((col, i) => [col.name, current![i]])), ...ch.values } });

@@ -299,7 +299,7 @@ describe('page designer (B5)', () => {
       const s = await spec();
       assert.equal(s.name, 'Data Karyawan KCSI');
       assert.deepEqual(s.substitutions, { COMPANY: 'KCSI', KOTA: 'Kudus' });
-      assert.equal(s.pages.length, 6, 'pages are untouched');
+      assert.equal(s.pages.length, 7, 'pages are untouched');
       const bad = await dev.post('/builder/apps/emp/properties', { ...formFields((await dev.get('/builder/apps/emp/properties')).body), 'f.home_page': '404' });
       assert.equal(bad.statusCode, 422);
       assert.match(bad.body, /Perubahan tidak dapat disimpan/);
