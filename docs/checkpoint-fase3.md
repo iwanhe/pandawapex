@@ -157,6 +157,9 @@ git push origin fase3-checkpoint
 
 ## Langkah berikutnya
 
+Sudah dilanjutkan di [checkpoint 4](checkpoint-fase4.md) (PR #32–#34).
+
+
 1. Catatan dari uji lokal Tim PANDAWA diperbaiki lebih dulu.
 2. ~~Region tambahan: list, tab, dynamic content, cards (±2 sesi).~~ Selesai di #29 dan #30.
 3. Interactive Grid: menutup must-have terakhir dan flow F06 (±3 sesi). Sesi 1 selesai di #31.
