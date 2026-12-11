@@ -725,7 +725,7 @@
     const cell = pk && tr.querySelector('td[data-col="' + pk.name + '"]');
     return cell ? cell.textContent.trim() : String(gridRows(g).indexOf(tr) + 1);
   };
-  const focusTarget = (td) => td.querySelector('button') || td;
+  const focusTarget = (td) => td.querySelector('button, a') || td;
   // a cell is edited when its column is, and the row is new or the user may change existing rows
   const canEdit = (g, td) => {
     const col = td && g.cols.get(td.dataset.col);
@@ -771,6 +771,8 @@
     }
     const act = tr.cells[tr.cells.length - 1];
     act.textContent = '';
+    // a master row's link to its details is a cell of its own: one tab stop, like a cell
+    for (const a of tr.querySelectorAll('.r-grid__detail a')) a.tabIndex = -1;
     // existing rows get Hapus only when the user may delete; a new row can always be thrown away
     if (!tr.dataset.new && !g.ops.delete) return;
     const b = document.createElement('button');
@@ -792,7 +794,7 @@
       try { meta = JSON.parse(metaEl.textContent); } catch { continue; }
       root.setAttribute('data-grid-ready', '');
       const ops = meta.ops || { insert: true, update: true, delete: true };
-      const g = { root, table, cols: new Map(meta.columns.map((c) => [c.name, c])), ops, active: null, editing: null, seq: 0 };
+      const g = { root, table, cols: new Map(meta.columns.map((c) => [c.name, c])), ops, master: meta.master, active: null, editing: null, seq: 0 };
       grids.set(root, g);
       table.setAttribute('role', 'grid');
       const wrap = table.closest('.r-table-wrap');
@@ -1009,7 +1011,7 @@
       res = await fetch(g.root.getAttribute('data-grid-url'), {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ __csrf: csrf ? csrf.value : '', changes }),
+        body: JSON.stringify({ __csrf: csrf ? csrf.value : '', changes, master: g.master }),
       });
       if (sessionEnded(res)) return;
       data = await res.json().catch(() => ({}));
@@ -1031,6 +1033,12 @@
     g.root.removeAttribute('data-grid-ready');
     g.root.setAttribute('data-grid-saved', '');
     if (section) await refreshRegion(section.id);
+    // a master grid's details show its rows: they are loaded again too (a deleted row may have been the selected one)
+    for (const d of document.querySelectorAll('[data-grid-master="' + CSS.escape(g.root.getAttribute('data-grid')) + '"]')) {
+      const ds = d.closest('section[id]');
+      const dg = grids.get(d);
+      if (ds && !(dg && gridDirty(dg))) await refreshRegion(ds.id);
+    }
     const fresh = section && document.getElementById(section.id);
     const box = fresh && fresh.querySelector('[data-grid-problems]');
     if (box) {
@@ -1057,7 +1065,8 @@
     const del = e.target.closest('[data-grid-delete]');
     if (del) { toggleDelete(g, del.closest('tr')); return; }
     const nav = e.target.closest('a[data-grid-nav], button[data-grid-nav]');
-    if (nav && gridDirty(g) && !window.confirm('Perubahan di grid belum disimpan dan akan hilang. Lanjutkan?')) { e.preventDefault(); return; }
+    // the link reloads the page: every grid on it loses its unsaved changes
+    if (nav && [...grids.values()].some((x) => document.contains(x.root) && gridDirty(x)) && !window.confirm('Perubahan di grid belum disimpan dan akan hilang. Lanjutkan?')) { e.preventDefault(); return; }
     const td = e.target.closest('[data-grid-table] tbody td');
     if (td && !td.contains(g.editing && g.editing.input)) {
       if (g.active === td && td.dataset.col) startEdit(g, td);
@@ -1122,7 +1131,7 @@
     const id = e.target.id && e.target.id.match(/^grid-(.+)-q$/);
     const root = id && document.querySelector('[data-grid="' + CSS.escape(id[1]) + '"]');
     const g = root && grids.get(root);
-    if (g && gridDirty(g) && !window.confirm('Perubahan di grid belum disimpan dan akan hilang. Lanjutkan?')) e.preventDefault();
+    if (g && [...grids.values()].some((x) => document.contains(x.root) && gridDirty(x)) && !window.confirm('Perubahan di grid belum disimpan dan akan hilang. Lanjutkan?')) e.preventDefault();
   }, true);
   window.addEventListener('beforeunload', (e) => {
     for (const g of grids.values()) if (document.contains(g.root) && gridDirty(g)) { e.preventDefault(); e.returnValue = ''; return; }

@@ -51,6 +51,7 @@ navigation:
   - { label: Ringkasan, icon: layout-grid, page: 5 }
   - { label: Mutasi, icon: pencil, page: 4, authorization: pengelola_sdm }
   - { label: Edit cepat, icon: table, page: 6, authorization: pengelola_sdm }
+  - { label: Departemen dan tim, icon: building-2, page: 7, authorization: pengelola_sdm }
   - { label: Tentang aplikasi, icon: info, page: 3 }
 
 pages:
@@ -426,3 +427,51 @@ pages:
         type: sql_expression
         expression: ":JABATAN not ilike 'manajer%' or :DEPTNO is not null"
         error_msg: Manajer harus punya departemen.
+
+  - page: 7
+    name: Departemen dan tim
+    title: Departemen dan tim
+    authorization: pengelola_sdm
+    regions:
+      # master: daftar departemen; pilih satu baris untuk melihat timnya di grid bawah
+      - static_id: grid_departemen
+        title: Departemen
+        type: interactive_grid
+        page_size: 10
+        sort: { column: NAMA, dir: asc }
+        source: { table: departemen }
+        columns:
+          - { name: DEPTNO, label: No., is_pk: true }
+          - { name: NAMA, label: Departemen, required: true, max_length: 80 }
+          - { name: LOKASI, label: Lokasi, required: true, max_length: 80 }
+        operations:
+          insert: true
+          update: true
+          delete: { authorization: admin_sdm }
+      # detail: karyawan departemen yang dipilih; baris baru otomatis masuk ke departemen itu
+      - static_id: grid_tim
+        title: Tim
+        type: interactive_grid
+        page_size: 10
+        sort: { column: NAMA, dir: asc }
+        source: { table: karyawan }
+        master: { region: grid_departemen, column: DEPTNO }
+        columns:
+          - { name: EMPNO, label: No., is_pk: true }
+          - { name: DEPTNO, label: Departemen, hidden: true }
+          - { name: NAMA, label: Nama, required: true, max_length: 120 }
+          - { name: JABATAN, label: Jabatan, max_length: 80 }
+          - { name: TGL_MASUK, label: Tanggal masuk, edit: date, required: true }
+          - { name: GAJI, label: Gaji pokok (Rp), edit: number, required: true, format: number }
+          - { name: AKTIF, label: Aktif, edit: switch }
+        operations:
+          insert: true
+          update: true
+          delete: { authorization: admin_sdm }
+    validations:
+      - name: nama_departemen_unik
+        region: grid_departemen
+        column: NAMA
+        type: sql_not_exists
+        expression: "select 1 from departemen where lower(nama) = lower(:NAMA) and deptno is distinct from :DEPTNO::int"
+        error_msg: Nama departemen ini sudah dipakai.

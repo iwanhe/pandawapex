@@ -534,6 +534,25 @@
           "type": "boolean",
           "description": "region_selector in tabs mode: the browser remembers the selected tab for this page (default true)"
         },
+        "master": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "region",
+            "column"
+          ],
+          "description": "interactive_grid: a detail grid that shows the rows of the selected row of another grid on this page",
+          "properties": {
+            "region": {
+              "type": "string",
+              "description": "static_id of the master interactive_grid on the same page"
+            },
+            "column": {
+              "type": "string",
+              "description": "column of this grid that holds the master row's primary key"
+            }
+          }
+        },
         "operations": {
           "type": "object",
           "additionalProperties": false,

@@ -1,5 +1,5 @@
 import YAML from 'yaml';
-import type { ColumnInfo, TableInfo } from './introspect.ts';
+import type { ColumnInfo, ForeignKey, TableInfo } from './introspect.ts';
 
 // Create App wizard (B3): turns the developer's choices into an application spec. Pure function, so the output can
 // be tested without a browser; the spec goes through the same importer and checks as a hand-written one.
@@ -94,6 +94,114 @@ export function tableReportPage(t: TableInfo, page: number, o: { alias: string; 
    };
 }
 
+/** a shared list of values for a foreign key column (the referenced table's display column); reused when equal */
+function fkLov(fk: ForeignKey, lovs: Record<string, unknown>): string {
+   let lov = fk.refTable.toUpperCase().replace(/[^A-Z0-9_]/g, '_').slice(0, 50);
+   if (!/^[A-Z]/.test(lov)) lov = `L_${lov}`;
+   const sqlLov = `select ${qi(fk.display)}::text as d, ${qi(fk.refColumn)} as r from ${qi(fk.refSchema)}.${qi(fk.refTable)} order by 1`;
+   let key = lov;
+   for (let n = 2; lovs[key] && (lovs[key] as { sql?: string }).sql !== sqlLov; n++) key = `${lov}_${n}`;
+   lovs[key] = { sql: sqlLov };
+   return key;
+}
+/** a shared static list of values for an enum column */
+function enumLov(t: TableInfo, c: ColumnInfo, lovs: Record<string, unknown>): string {
+   const base = `${t.name}_${c.name}`.toUpperCase().slice(0, 55);
+   const values = { static: c.enumValues.map(v => ({ display: v, return: v })) };
+   let key = base;
+   for (let n = 2; lovs[key] && JSON.stringify(lovs[key]) !== JSON.stringify(values); n++) key = `${base}_${n}`;
+   lovs[key] = values;
+   return key;
+}
+
+const GRID_COLUMNS_MAX = 12;
+const GRID_COL = /^[a-z_][a-z0-9_]*$/;
+const gridId = (s: string) => {
+   const x = s.toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+/, '').slice(0, 50);
+   return /^[a-z]/.test(x) ? x : `g_${x}`.slice(0, 50);
+};
+
+/** The columns of an interactive grid on a table: key first, then the others in table order; every required column
+ *  is kept (a new row needs it), the rest up to GRID_COLUMNS_MAX. Each column is edited the way its type suggests. */
+function gridColumns(t: TableInfo, lovs: Record<string, unknown>, link?: string): Record<string, unknown>[] {
+   const cols = t.columns.filter(c => usable(c) && GRID_COL.test(c.name));
+   const required = (c: ColumnInfo) => c.notNull && !c.hasDefault && c.kind !== 'boolean' && !c.generated;
+   const keys = cols.filter(c => t.pk.includes(c.name));
+   const others = cols.filter(c => !t.pk.includes(c.name) && c.name !== link);
+   const room = Math.max(0, GRID_COLUMNS_MAX - keys.length - (link ? 1 : 0) - others.filter(required).length);
+   const kept = new Set([...others.filter(required), ...others.filter(c => !required(c)).slice(0, room)]);
+   const linkCol = link ? cols.find(c => c.name === link) : undefined;
+   return [...keys, ...(linkCol ? [linkCol] : []), ...others.filter(c => kept.has(c))].map(c => gridColumnSpec(t, c, lovs, link));
+}
+
+/** The next column of the table that the grid does not show yet, as a grid column; null when it shows them all. */
+export function nextGridColumn(t: TableInfo, shown: string[], lovs: Record<string, unknown>): Record<string, unknown> | null {
+   const have = new Set(shown.map(x => x.toUpperCase()));
+   const c = t.columns.find(x => usable(x) && GRID_COL.test(x.name) && !have.has(x.name.toUpperCase()));
+   return c ? gridColumnSpec(t, c, lovs) : null;
+}
+
+function gridColumnSpec(t: TableInfo, c: ColumnInfo, lovs: Record<string, unknown>, link?: string): Record<string, unknown> {
+   const required = (x: ColumnInfo) => x.notNull && !x.hasDefault && x.kind !== 'boolean' && !x.generated;
+   const fk = t.fks.find(f => f.column === c.name);
+   const col: Record<string, unknown> = { name: c.name.toUpperCase(), label: fk && !t.pk.includes(c.name) ? humanize(fk.refTable) : humanize(c.name) };
+   if (t.pk.includes(c.name)) { col.is_pk = true; return col; }
+   // the detail's link to its master is filled in by the grid itself
+   if (c.name === link) { col.hidden = true; return col; }
+   if (c.generated) { col.edit = 'display_only'; return col; }
+   if (fk) Object.assign(col, { edit: 'select', lov: fkLov(fk, lovs) });
+   else if (c.kind === 'enum') Object.assign(col, { edit: 'select', lov: enumLov(t, c, lovs) });
+   else {
+      switch (c.kind) {
+         case 'integer': Object.assign(col, { edit: 'number', format: 'integer' }); break;
+         case 'number': Object.assign(col, { edit: 'number', format: 'number' }); break;
+         case 'date': col.edit = 'date'; break;
+         case 'timestamp': col.edit = 'datetime'; break;
+         case 'boolean': col.edit = 'switch'; break;
+         case 'longtext': col.edit = 'textarea'; break;
+         default: col.edit = 'text';
+      }
+      if (c.maxLength && (col.edit === 'text' || col.edit === 'textarea')) col.max_length = c.maxLength;
+   }
+   if (required(c)) col.required = true;
+   return col;
+}
+const sortOf = (t: TableInfo, columns: Record<string, unknown>[]) => {
+   const text = t.columns.find(c => !t.pk.includes(c.name) && (c.kind === 'text' || c.kind === 'longtext') && columns.some(x => x.name === c.name.toUpperCase()));
+   return { column: String(text ? text.name.toUpperCase() : columns[0].name) };
+};
+
+/** The foreign key of `detail` that refers to the single-column key of `master`, if there is exactly one. */
+export function detailLink(master: TableInfo, detail: TableInfo): ForeignKey | null {
+   if (master.pk.length !== 1) return null;
+   const fks = detail.fks.filter(f => f.refSchema === master.schema && f.refTable === master.name && f.refColumn === master.pk[0]
+      && GRID_COL.test(f.column) && !detail.pk.includes(f.column));
+   return fks.length === 1 ? fks[0] : null;
+}
+
+/** Interactive Grid page on a table; with a detail table, a second grid shows the rows of the selected row. */
+export function tableGridPage(t: TableInfo, page: number, o: { alias: string; label: string; lovs: Record<string, unknown>; detail?: TableInfo }): Record<string, unknown> {
+   const sid = gridId(`grid_${t.name}`);
+   const columns = gridColumns(t, o.lovs);
+   const regions: Record<string, unknown>[] = [{
+      static_id: sid, title: o.label, type: 'interactive_grid', page_size: 15, sort: sortOf(t, columns),
+      empty_text: 'Belum ada data. Tambahkan dengan tombol "Tambah baris".', source: { table: `${t.schema}.${t.name}` }, columns,
+   }];
+   const d = o.detail;
+   const fk = d ? detailLink(t, d) : null;
+   if (d && fk) {
+      let did = gridId(`grid_${d.name}`);
+      if (did === sid) did = gridId(`${did}_detail`);
+      const dcols = gridColumns(d, o.lovs, fk.column);
+      regions.push({
+         static_id: did, title: humanize(d.name), type: 'interactive_grid', page_size: 10, sort: sortOf(d, dcols),
+         empty_text: 'Belum ada data. Tambahkan dengan tombol "Tambah baris".', source: { table: `${d.schema}.${d.name}` },
+         master: { region: sid, column: fk.column.toUpperCase() }, columns: dcols,
+      });
+   }
+   return { page, alias: o.alias, name: o.label, regions };
+}
+
 /** Form page on a table (insert, update, delete). returnPage: where the form goes after saving or cancelling. */
 export function tableFormPage(t: TableInfo, page: number, o: { alias: string; label: string; returnPage: number; modal: boolean; lovs: Record<string, unknown> }): Record<string, unknown> {
    const { lovs } = o;
@@ -107,20 +215,9 @@ export function tableFormPage(t: TableInfo, page: number, o: { alias: string; la
       const fk = fkBy.get(c.name);
       const it: Record<string, unknown> = { name: item(c), label: fk ? humanize(fk.refTable) : humanize(c.name) };
       if (fk) {
-         let lov = fk.refTable.toUpperCase().replace(/[^A-Z0-9_]/g, '_').slice(0, 50);
-         if (!/^[A-Z]/.test(lov)) lov = `L_${lov}`;
-         const sqlLov = `select ${qi(fk.display)}::text as d, ${qi(fk.refColumn)} as r from ${qi(fk.refSchema)}.${qi(fk.refTable)} order by 1`;
-         let key = lov;
-         for (let n = 2; lovs[key] && (lovs[key] as { sql?: string }).sql !== sqlLov; n++) key = `${lov}_${n}`;
-         lovs[key] = { sql: sqlLov };
-         Object.assign(it, { type: 'select', lov: key, null_display: `- Pilih ${humanize(fk.refTable).toLowerCase()} -` });
+         Object.assign(it, { type: 'select', lov: fkLov(fk, lovs), null_display: `- Pilih ${humanize(fk.refTable).toLowerCase()} -` });
       } else if (c.kind === 'enum') {
-         const base = `${t.name}_${c.name}`.toUpperCase().slice(0, 55);
-         const values = { static: c.enumValues.map(v => ({ display: v, return: v })) };
-         let key = base;
-         for (let n = 2; lovs[key] && JSON.stringify(lovs[key]) !== JSON.stringify(values); n++) key = `${base}_${n}`;
-         lovs[key] = values;
-         Object.assign(it, { type: 'select', lov: key, null_display: '- Pilih -' });
+         Object.assign(it, { type: 'select', lov: enumLov(t, c, lovs), null_display: '- Pilih -' });
       } else {
          switch (c.kind) {
             case 'integer': case 'number': it.type = 'number'; break;

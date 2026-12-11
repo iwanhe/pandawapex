@@ -5,7 +5,7 @@ import { attrIf, html, raw, type SafeHtml } from '../engine/html.ts';
 import { alert, icon } from '../engine/templates.ts';
 import { exportSpec, specToYaml } from '../spec/export.ts';
 import { SpecError, type AppSpec } from '../spec/import.ts';
-import { humanize, tableFormPage, tableReportPage, uniqueAlias } from './generate.ts';
+import { detailLink, humanize, tableFormPage, tableGridPage, tableReportPage, uniqueAlias } from './generate.ts';
 import { listTables, type TableInfo } from './introspect.ts';
 import type { BuilderContext } from './routes.ts';
 import { setFlash, StaleVersion, type DevSession } from './session.ts';
@@ -15,12 +15,13 @@ import { appUrl, shell, specTermsHtml } from './views.ts';
 // spec, the new pages are appended, and the spec is imported again, so the result goes through the same checks and
 // lands in the version history like any other change.
 
-export type PageKind = 'report_form' | 'report' | 'cards' | 'form' | 'blank';
+export type PageKind = 'report_form' | 'report' | 'cards' | 'form' | 'grid' | 'blank';
 const KINDS: { kind: PageKind; title: string; text: string }[] = [
    { kind: 'report_form', title: 'Report + form', text: 'Interactive Report dari tabel, dengan form dialog untuk tambah, ubah, dan hapus. Memakai dua nomor halaman.' },
    { kind: 'report', title: 'Report', text: 'Interactive Report dari tabel atau query SQL, hanya baca.' },
    { kind: 'cards', title: 'Kartu', text: 'Kartu dari tabel atau query SQL: judul, subjudul, dan isi per baris. Hanya baca.' },
    { kind: 'form', title: 'Form', text: 'Form untuk satu baris tabel: tambah, ubah, hapus.' },
+   { kind: 'grid', title: 'Interactive Grid', text: 'Tabel yang diedit langsung: tambah, ubah, dan hapus banyak baris sekaligus. Bisa dengan grid detail (master-detail).' },
    { kind: 'blank', title: 'Halaman kosong', text: 'Satu region teks; isinya diubah lewat spec atau Page Designer.' },
 ];
 const PAGE_MAX = 99999;
@@ -34,6 +35,8 @@ export interface PagesContext extends BuilderContext {
 export interface PageForm {
    kind: PageKind; name: string; page: string; source: 'table' | 'sql'; table: string; sql: string;
    modal: boolean; nav: boolean; returnPage: string;
+   /** grid: a table whose rows are shown for the selected row (master-detail); '' = none */
+   detail: string;
 }
 
 interface SqlColumn { name: string; type: string }
@@ -130,6 +133,7 @@ export function pageWizardView(dev: DevSession, d: ViewData, f: PageForm, e: Rec
       return html`<option value="${t.name}"${attrIf('selected', t.name === f.table)}${attrIf('disabled', t.build === 'none')}>${t.name}${note}</option>`;
    };
    const reasons = d.tables.filter(t => t.reason && t.build !== 'form');
+   const detailTables = d.tables.filter(t => t.build === 'form' && t.fks.length);
    const body = html`<form class="r-builder-stack" method="post" action="${appUrl(d.app.alias)}/pages/new" novalidate data-page-wizard>
   <input type="hidden" name="__csrf" value="${dev.csrf}">
   ${summary}
@@ -151,7 +155,7 @@ export function pageWizardView(dev: DevSession, d: ViewData, f: PageForm, e: Rec
         <p class="r-help" id="page-help">Report + form juga memakai nomor berikutnya untuk form. Terakhir dipakai: ${d.nextPage - 1}.</p>${err('page')}</div>
     </div></div>
   </section>
-  <section class="r-region" aria-labelledby="source-title" data-show-for="report_form report cards form">
+  <section class="r-region" aria-labelledby="source-title" data-show-for="report_form report cards form grid">
     <div class="r-region__header"><h2 class="r-region__title" id="source-title">Sumber data</h2></div>
     <div class="r-region__body"><div class="r-form">
       <fieldset class="r-field r-fieldset r-col-12" data-show-for="report cards">
@@ -161,13 +165,20 @@ export function pageWizardView(dev: DevSession, d: ViewData, f: PageForm, e: Rec
           <label class="r-choice"><input type="radio" name="source" value="sql"${attrIf('checked', f.source === 'sql')}> Query SQL</label>
         </div>
       </fieldset>
-      <div class="r-field r-col-12" data-show-for="report_form report cards form" data-show-source="table">
+      <div class="r-field r-col-12" data-show-for="report_form report cards form grid" data-show-source="table">
         <label class="r-label" for="table">Tabel di skema ${d.app.parsingSchema}</label>
         <select class="r-input r-mono" id="table" name="table"${inv('table', reasons.length ? 'table-help' : undefined)}>
           <option value="">- Pilih tabel -</option>${d.tables.map(tableOpt)}</select>
         ${reasons.length ? html`<details class="r-help" id="table-help"><summary>Kenapa ada tabel yang hanya report atau tidak bisa?</summary>
            <ul>${reasons.map(t => html`<li><span class="r-mono">${t.name}</span>: ${t.reason}</li>`)}</ul></details>` : ''}
         ${err('table')}
+      </div>
+      <div class="r-field r-col-12" data-show-for="grid">
+        <label class="r-label" for="detail">Tabel detail (opsional)</label>
+        <select class="r-input r-mono" id="detail" name="detail"${inv('detail', 'detail-help')}>
+          <option value="">- Tanpa detail -</option>${detailTables.map(t => html`<option value="${t.name}"${attrIf('selected', t.name === f.detail)}>${t.name} (rujuk ${[...new Set(t.fks.map(k => k.refTable))].join(', ')})</option>`)}</select>
+        <p class="r-help" id="detail-help">Grid kedua di bawahnya menampilkan baris tabel ini untuk baris yang dipilih di grid utama. Tabel detail harus punya satu foreign key ke primary key tabel utama.</p>
+        ${err('detail')}
       </div>
       <div class="r-field r-col-12" data-show-for="report cards" data-show-source="sql">
         <label class="r-label" for="sql">Query SQL</label>
@@ -219,7 +230,7 @@ export function registerPages(app: FastifyInstance, ctx: PagesContext): void {
       const kind = KINDS.some(k => k.kind === q.kind) ? q.kind as PageKind : 'report_form';
       const f: PageForm = {
          kind, name: '', page: String(d.nextPage), source: 'table', table: '', sql: '', modal: true, nav: kind !== 'form',
-         returnPage: String(d.spec.home_page ?? d.pages[0]?.page ?? 1),
+         returnPage: String(d.spec.home_page ?? d.pages[0]?.page ?? 1), detail: '',
       };
       return send(reply, pageWizardView(s, d.view, f, {}));
    });
@@ -233,7 +244,7 @@ export function registerPages(app: FastifyInstance, ctx: PagesContext): void {
          kind: (KINDS.some(k => k.kind === b.kind) ? b.kind : '') as PageKind,
          name: String(b.name ?? '').trim(), page: String(b.page ?? '').trim(), source: b.source === 'sql' ? 'sql' : 'table',
          table: String(b.table ?? ''), sql: String(b.sql ?? '').replace(/\r\n/g, '\n'), modal: b.modal === '1', nav: b.nav === '1',
-         returnPage: String(b.returnPage ?? ''),
+         returnPage: String(b.returnPage ?? ''), detail: b.kind === 'grid' ? String(b.detail ?? '') : '',
       };
       const e: Record<string, string> = {};
       const used = new Set(d.pages.map(p => p.page));
@@ -245,12 +256,23 @@ export function registerPages(app: FastifyInstance, ctx: PagesContext): void {
       if (f.name.length > 120) e.name = 'Nama halaman paling panjang 120 karakter.';
 
       const readOnly = f.kind === 'report' || f.kind === 'cards';
-      const fromTable = f.kind === 'report_form' || f.kind === 'form' || (readOnly && f.source === 'table');
+      const fromTable = f.kind === 'report_form' || f.kind === 'form' || f.kind === 'grid' || (readOnly && f.source === 'table');
       const t = d.tables.find(x => x.name === f.table);
       if (fromTable) {
          if (!f.table) e.table = 'Pilih tabel.';
          else if (!t) e.table = `Tabel "${f.table}" tidak ada di skema ${d.a.parsingSchema}.`;
          else if (readOnly ? t.build === 'none' : t.build !== 'form') e.table = `${t.name}: ${t.reason ?? 'tidak bisa dipakai.'}`;
+         else if (f.kind === 'grid' && t.pk.some(k => !/^[a-z_][a-z0-9_]*$/.test(k))) e.table = `${t.name}: nama kolom primary key belum didukung grid.`;
+      }
+      const dt = f.detail ? d.tables.find(x => x.name === f.detail) : undefined;
+      if (f.detail && !e.table && t) {
+         if (!dt || dt.build !== 'form') e.detail = dt ? `${dt.name}: ${dt.reason ?? 'tidak bisa dipakai.'}` : `Tabel "${f.detail}" tidak ada di skema ${d.a.parsingSchema}.`;
+         else if (t.pk.length !== 1) e.detail = `${t.name} punya primary key lebih dari satu kolom, jadi belum bisa menjadi master.`;
+         else if (!detailLink(t, dt)) {
+            const n = dt.fks.filter(k => k.refTable === t.name && k.refSchema === t.schema).length;
+            e.detail = n > 1 ? `${dt.name} punya lebih dari satu foreign key ke ${t.name}; pilih tabel lain atau atur grid detail di Page Designer.`
+               : `${dt.name} tidak punya foreign key ke primary key ${t.name}.`;
+         }
       }
       let columns: SqlColumn[] = [];
       if (readOnly && f.source === 'sql') {
@@ -286,6 +308,8 @@ export function registerPages(app: FastifyInstance, ctx: PagesContext): void {
                name: c.name, pk: t!.pk.includes(c.name.toLowerCase()), text: ['text', 'longtext', undefined].includes(kinds.get(c.name)?.kind),
             }))));
          }
+      } else if (f.kind === 'grid') {
+         added.push(tableGridPage(t!, no, { alias, label, lovs, detail: dt }));
       } else if (f.kind === 'form') {
          added.push(tableFormPage(t!, no, { alias, label, returnPage: Number(f.returnPage), modal: f.modal, lovs }));
       } else {
@@ -293,7 +317,7 @@ export function registerPages(app: FastifyInstance, ctx: PagesContext): void {
       }
       if (!Object.keys(lovs).length) delete spec.lovs;
       spec.pages.push(...(added as unknown as AppSpec['pages']));
-      if (f.nav) (spec.navigation ??= []).push({ label, icon: f.kind === 'blank' ? 'file-text' : f.kind === 'cards' ? 'layout-grid' : 'list', page: no } as never);
+      if (f.nav) (spec.navigation ??= []).push({ label, icon: f.kind === 'blank' ? 'file-text' : f.kind === 'cards' ? 'layout-grid' : f.kind === 'grid' ? 'table' : 'list', page: no } as never);
 
       try {
          await ctx.importText(s, specToYaml(spec, { workspace: s.workspace, exportedBy: ctx.importedBy(s) }), { alias: d.a.alias, hash: d.version });

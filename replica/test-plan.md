@@ -499,3 +499,36 @@ diblokir), jadi G-V1 dan G-V2 dijalankan oleh CI. Bug baru: tidak ada. Satu kepu
 dilewati bila nilai di `column` kosong, sama seperti validasi item, jadi aturan contoh "manajer harus punya departemen"
 dipasang pada kolom JABATAN.
 
+
+## A2 sesi 3: master-detail dan builder (2026-12-11)
+
+Tes: `test/grid-master.test.ts` (int, baru, 20), `test/grid-wizard.test.ts` (int, baru, 5), jumlah halaman contoh di
+`test/spec.test.ts`, `test/b4.test.ts`, `test/b5.test.ts` (emp kini 7 halaman), `e2e/grid.spec.ts` (G-M1, G-M2) dan
+`e2e/b4-pages.spec.ts` (B4-H2), desktop + mobile. Contoh: emp halaman 7 **Departemen dan tim**.
+
+| ID | Area | Jenis | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- | --- |
+| MD-S1 | spec | happy | grid detail dengan `master: { region, column }` (nama kolom huruf kecil diterima) | int | ✅ |
+| MD-S2 | spec | negatif | 9 kesalahan ditolak: `master` di region lain, grid jadi master dirinya, region tak ada, master bukan grid, kolom tak ada di detail, kolom = primary key detail, tanpa `column`, master dengan dua kolom key, master saling menunjuk (loop) | int | ✅ |
+| MD-S3 | spec | happy | ekspor → impor menyimpan `master` | int | ✅ |
+| MD-R1 | tampil | happy | tampilan pertama: baris master pertama terpilih (`aria-current`), detail hanya baris departemen itu, judul "Departemen: …", kolom penghubung tidak ditawarkan untuk diedit | int | ✅ |
+| MD-R2 | tampil | tepi | pilih baris lewat tautan, diingat di sesi; key yang tidak tampil di master (tak dikenal atau tersaring pencarian) diabaikan, kembali ke baris pertama; sesi lain punya pilihan sendiri | int | ✅ |
+| MD-R3 | tampil | tepi | detail kembali ke halaman 1 saat baris master berganti | int | ✅ |
+| MD-R4 | tampil | tepi | master kosong: detail meminta memilih baris master, tanpa metadata edit; baris master baru tanpa anggota: "Belum ada data." dan bisa ditambah | int | ✅ |
+| MD-W1 | simpan | happy | baris baru detail otomatis milik baris master terpilih | int | ✅ |
+| MD-W2 | simpan | keamanan | kolom penghubung dikirim → 400; tanpa `master` → 400; master yang sudah tidak ada → 409 | int | ✅ |
+| MD-W3 | simpan | keamanan | ubah/hapus baris milik master lain (token versi sah) lewat master yang berbeda → 409, tidak ada yang tersimpan | int | ✅ |
+| MD-W4 | hak | keamanan | pengguna yang tidak boleh melihat grid master: detail kosong, master tidak disebut, simpan detail → 403 | int | ✅ |
+| MD-W5 | simpan | happy | grid master: validasi nama unik per baris, staf tidak boleh menghapus (403) | int | ✅ |
+| MD-X1 | XSS | keamanan | nama departemen berisi markup tampil ter-escape di judul detail dan tautan | int | ✅ |
+| WZ-G1 | wizard | happy | jenis "Interactive Grid" ditawarkan; tabel detail hanya tabel yang bisa form dan punya foreign key | int | ✅ |
+| WZ-G2 | wizard | happy | departemen + karyawan: kolom diedit sesuai tipe (angka, tanggal, switch, teks, wajib bila NOT NULL tanpa default), kolom penghubung tersembunyi, menu ikon tabel; halaman hasil dipakai pengguna dan baris baru masuk ke departemen pertama | int | ✅ |
+| WZ-G3 | wizard | happy | grid saja: foreign key jadi pilihan LOV, LOV yang sama dipakai ulang | int | ✅ |
+| WZ-G4 | wizard | negatif | detail tanpa foreign key ke tabel utama, tabel report saja, tabel tak dikenal → 422 dengan alasan, tidak ada halaman ditambah | int | ✅ |
+| PD-G1 | designer | happy | grid punya tombol "Kolom" (bukan Item/Tombol); menambah kolom tabel berikutnya dengan cara edit sesuai tipe; properti master tampil di region detail; semua kolom sudah ada → ditolak dengan alasan | int | ✅ |
+| G-M1 | browser | happy | pilih departemen lewat keyboard (End, panah kiri, Enter), tim berganti, baris baru masuk ke departemen itu; axe bersih | e2e | CI |
+| G-M2 | browser | tepi | perubahan detail belum disimpan dikonfirmasi sebelum memilih departemen lain; batal tetap, lanjut membuang | e2e | CI |
+| B4-H2 | browser | happy | wizard Interactive Grid dengan detail, penolakan tabel report saja, halaman hasil jalan; axe bersih | e2e | CI |
+
+Run: `npm test` lokal lulus semua (lihat build-log). E2e berjalan di CI (unduhan browser diblokir di lingkungan cloud ini).
+Bug baru: tidak ada.
