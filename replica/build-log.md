@@ -539,3 +539,10 @@ Lebih sulit dari perkiraan:
   memeriksa bahwa baris itu milik baris master yang dikirim.
 - **Dua kontrol dalam satu sel.** Tautan detail dan tombol Hapus di sel yang sama tidak bisa dicapai keyboard dengan satu
   tab stop per sel, jadi tautan detail punya sel sendiri.
+
+## Checkpoint 4 (2026-12-11)
+
+Region tambahan (A1, PR #29–#30) dan Interactive Grid (A2, PR #31–#33) selesai; must-have 30/30, parity 75.0, sensus
+komponen 85.2%, `npm test` 333, e2e 168 (+2 sengaja dilewati). Migrasi terakhir `0010`. Dokumen: `docs/checkpoint-fase4.md`
+(memperbarui dari checkpoint 3, alamat dan akun, checklist ±25 menit, yang belum ada, cara membuat tag `fase4-checkpoint`).
+README dan panduan menunjuk ke checkpoint 4.
