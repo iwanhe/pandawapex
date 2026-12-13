@@ -402,7 +402,17 @@
   for (const form of document.querySelectorAll('form[data-page-wizard]')) {
     const sync = () => {
       const kind = (form.querySelector('input[name="kind"]:checked') || {}).value;
-      const source = kind === 'report' ? (form.querySelector('input[name="source"]:checked') || {}).value : 'table';
+      // the table/SQL choice only counts for the kinds that offer it (its group says which: report, cards)
+      const choice = form.querySelector('[data-source-choice]');
+      const offersSource = !!choice && choice.getAttribute('data-show-for').split(' ').includes(kind);
+      const source = offersSource ? (form.querySelector('input[name="source"]:checked') || {}).value : 'table';
+      // detail table: only tables with a foreign key to the chosen table (the server checks the same)
+      const table = (form.querySelector('select[name="table"]') || {}).value || '';
+      const detail = form.querySelector('select[name="detail"]');
+      if (detail) {
+        for (const o of detail.options) if (o.value) o.hidden = o.disabled = !(o.getAttribute('data-refs') || '').split(' ').includes(table);
+        if (detail.selectedOptions[0] && detail.selectedOptions[0].disabled) detail.value = '';
+      }
       for (const el of form.querySelectorAll('[data-show-for]')) {
         let show = el.getAttribute('data-show-for').split(' ').includes(kind);
         const src = el.getAttribute('data-show-source');
@@ -410,7 +420,7 @@
         el.hidden = !show;
       }
     };
-    form.addEventListener('change', (e) => { if (e.target.name === 'kind' || e.target.name === 'source') sync(); });
+    form.addEventListener('change', (e) => { if (['kind', 'source', 'table'].includes(e.target.name)) sync(); });
     sync();
   }
 

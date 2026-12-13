@@ -530,7 +530,10 @@ export function registerDesigner(app: FastifyInstance, ctx: DesignerContext): vo
             const columns = (region.columns ??= []) as Json[];
             const col = nextGridColumn(t, columns.map(c => String(c.name)), lovs);
             if (!Object.keys(lovs).length) delete (spec as unknown as Json).lovs;
-            if (!col) throw new HttpError(400, 'Tidak bisa ditambahkan', 'Semua kolom tabel sudah ada di grid ini.');
+            if (!col) {
+               await setFlash(pool, s, { kind: 'info', text: `Semua kolom tabel ${tableName} sudah ada di grid ini.` });
+               return reply.redirect(`${base}?node=region:${ri}`, 303);
+            }
             columns.push(col as Json);
             const problems = await save(s, spec, a.alias, version);
             if (problems) {

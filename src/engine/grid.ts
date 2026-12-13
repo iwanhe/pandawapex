@@ -32,6 +32,9 @@ export interface GridCol extends Col {
    item: ItemDef | null;
 }
 
+/** Right aligned: numbers, but not a list of values whose cells show names (e.g. Departemen). */
+const isNum = (col: GridCol): boolean => col.kind === 'number' && col.editType !== 'select';
+
 /** The grid's own query: the declared columns of its table, in order. */
 function gridSql(r: RegionDef): string {
    return `select ${r.columns.map(c => quoteIdent(c.name.toLowerCase())).join(', ')} from ${quoteQualified(r.source!)}`;
@@ -206,7 +209,7 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
       }
       meta.push(clean({
          name: col.name, label: col.label, edit: col.editType, required: col.edit?.required || undefined,
-         max: col.edit?.maxLength ?? undefined, num: col.kind === 'number' || undefined, pk: col.isPk || undefined,
+         max: col.edit?.maxLength ?? undefined, num: isNum(col) || undefined, pk: col.isPk || undefined,
          options: opts, empty: col.editType === 'select' ? col.edit?.nullDisplay : undefined, format: col.format ?? undefined,
       }));
    }
@@ -241,7 +244,7 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
    const first = (st.page - 1) * size + 1;
    const status = rows.length ? `Baris ${first}–${first + rows.length - 1}${hasMore ? '' : ` dari ${first + rows.length - 1}`}` : 'Tidak ada baris';
    const head = visible.map(col => {
-      const num = col.kind === 'number' ? raw(' class="r-num"') : html``;
+      const num = isNum(col) ? raw(' class="r-num"') : html``;
       const req = col.edit?.required && col.editType && (ops.insert || ops.update) ? html`<span class="r-req" aria-hidden="true"> *</span>` : html``;
       if (!col.sortable) return html`<th scope="col"${num} data-col-head="${col.name}">${col.label}${req}</th>`;
       const active = st.sort?.col === col.name;
@@ -260,7 +263,7 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
          : html``;
       return html`<tr data-row data-pk="${pk}" data-rv="${rowToken(ctx, page.no, r, pk, vals)}"${isSel ? raw(' class="r-grid__row--selected"') : ''}>${visible.map(col => {
          const vv = byName[col.name];
-         return html`<td data-col="${col.name}" data-value="${editValue(col, vv)}"${col.kind === 'number' ? raw(' class="r-num"') : ''}>${shownValue(col, vv, options)}</td>`;
+         return html`<td data-col="${col.name}" data-value="${editValue(col, vv)}"${isNum(col) ? raw(' class="r-num"') : ''}>${shownValue(col, vv, options)}</td>`;
       })}${detail ? html`<td class="r-grid__detail">${act}</td>` : ''}<td class="r-grid__act"></td></tr>`;
    });
    const masterTitle = master && master.region !== r ? master.region.title ?? master.region.staticId : null;
