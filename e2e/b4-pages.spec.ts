@@ -104,3 +104,33 @@ test('B4-H2 A2: an Interactive Grid page with a detail grid, from the wizard; ax
    await expect(page.getByRole('link', { name: /^Karyawan untuk / }).first()).toHaveAttribute('aria-current', 'true');
    expect(await axe(page)).toEqual([]);
 });
+
+test('B4-H3 checkpoint 4: cards from SQL show the query box; the detail list follows the chosen table', async ({ page }) => {
+   await devLogin(page);
+   const name = `Kartu ${Date.now().toString(36)}`;
+   await page.goto('/builder/apps/new');
+   await page.getByLabel('Nama aplikasi').fill(name);
+   await page.getByRole('button', { name: 'Buat aplikasi' }).click();
+   await page.getByRole('link', { name: 'Tambah halaman' }).click();
+   // BUG-013: "Query SQL" for cards showed the table list instead of the query box
+   await page.getByRole('radio', { name: 'Kartu', exact: true }).check();
+   await page.getByRole('radio', { name: 'Query SQL' }).check();
+   await expect(page.getByRole('textbox', { name: 'Query SQL' })).toBeVisible();
+   await expect(page.getByLabel(/^Tabel di skema/)).toBeHidden();
+   await page.getByRole('textbox', { name: 'Nama halaman' }).fill('Kartu departemen');   // required without a table
+   await page.getByRole('textbox', { name: 'Query SQL' }).fill('select nama, lokasi from departemen order by 1');
+   await page.getByRole('button', { name: 'Tambah halaman' }).click();
+   await expect(page.getByRole('status').filter({ hasText: 'ditambahkan' })).toBeVisible();
+
+   // the detail list offers only tables that refer to the chosen table
+   await page.getByRole('link', { name: 'Tambah halaman' }).click();
+   await page.getByRole('radio', { name: 'Interactive Grid', exact: true }).check();
+   const detail = page.getByLabel('Tabel detail (opsional)');
+   await page.getByLabel(/^Tabel di skema/).selectOption('departemen');
+   await expect(detail.locator('option[value="karyawan"]')).toBeEnabled();
+   await detail.selectOption('karyawan');
+   await page.getByLabel(/^Tabel di skema/).selectOption('karyawan');
+   await expect(detail.locator('option[value="karyawan"]')).toBeDisabled();
+   await expect(detail).toHaveValue('');
+   expect(await axe(page)).toEqual([]);
+});

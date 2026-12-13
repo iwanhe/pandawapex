@@ -1,6 +1,6 @@
 # Bugs
 
-Hanya yang sudah direproduksi. Run: 2026-11-13, Chrome (system) 1440px & 390px, PostgreSQL 16. Run kedua (sebelum pilot, M0–M4 + M3): build `59f38fe`. Run ketiga (uji menyeluruh Fase 2, builder B1–B5): build `e2cce86`, 2026-11-15. Run keempat (checklist checkpoint 3 di laptop Windows, browser bawaan Claude desktop): build `f068525`, 2026-11-30. Run kelima (A1 sesi 1, region list/content row/cards): branch `feat/regions-cards-list`, 2026-12-05. Run keenam (A1 sesi 2, region selector/dynamic content): branch `feat/regions-selector-dynamic`, 2026-12-10, tanpa bug baru. Run ketujuh (A2 sesi 1, interactive grid): branch `feat/interactive-grid`, 2026-12-11, tanpa bug baru.
+Hanya yang sudah direproduksi. Run: 2026-11-13, Chrome (system) 1440px & 390px, PostgreSQL 16. Run kedua (sebelum pilot, M0–M4 + M3): build `59f38fe`. Run ketiga (uji menyeluruh Fase 2, builder B1–B5): build `e2cce86`, 2026-11-15. Run keempat (checklist checkpoint 3 di laptop Windows, browser bawaan Claude desktop): build `f068525`, 2026-11-30. Run kelima (A1 sesi 1, region list/content row/cards): branch `feat/regions-cards-list`, 2026-12-05. Run keenam (A1 sesi 2, region selector/dynamic content): branch `feat/regions-selector-dynamic`, 2026-12-10, tanpa bug baru. Run ketujuh (A2 sesi 1, interactive grid): branch `feat/interactive-grid`, 2026-12-11, tanpa bug baru. Run kedelapan (checklist checkpoint 4 di laptop Windows, browser bawaan Claude desktop): build `c642f1d`, 2026-12-13.
 
 | ID | severity | judul | status |
 | --- | --- | --- | --- |
@@ -16,6 +16,7 @@ Hanya yang sudah direproduksi. Run: 2026-11-13, Chrome (system) 1440px & 390px, 
 | BUG-010 | S3 | Builder: form dikirim setelah sesi developer berakhir, setelah login dibawa ke beranda, bukan ke halaman tadi | fixed in `03e4211` |
 | BUG-011 | S3 | Builder: teks dari kotak isian tersimpan dengan baris CRLF; ekspor YAML jadi string ber-`\r` | fixed in PR #27 |
 | BUG-012 | S3 | Region atau item dengan lebar kolom 1, 2, 5, 7, 10, atau 11 menyusut jadi satu kolom grid | fixed in PR #29 |
+| BUG-013 | S3 | Wizard Tambah halaman: jenis Kartu dengan Query SQL tidak memunculkan kotak query | fixed in PR #35 |
 
 Tidak ada S1/S2 yang terbuka.
 
@@ -220,6 +221,24 @@ Actual: keduanya selebar satu kolom grid (±70 px), teksnya turun huruf per huru
 Evidence: `e2e/regions.spec.ts` R-H1 (gagal sebelum fix: rasio lebar 1, bukan 7:5); `replica/clone-screens/A1-ringkasan-1440.png`.
 Suspected cause: CSS hanya punya kelas `r-col-12/9/8/6/4/3`, padahal spec mengizinkan `col_span` 1–12.
 Status: fixed in PR #29. Semua kelas `r-col-1` sampai `r-col-12` ada. Item form dengan lebar yang sama ikut benar.
+
+### BUG-013: Wizard Tambah halaman: jenis Kartu dengan Query SQL tidak memunculkan kotak query
+
+- Severity: S3 (kartu dari SQL tidak bisa dibuat lewat layar; ada jalan lain: tulis spec YAML lalu impor)
+- Flow / case: F02 / checklist checkpoint 4 bagian D langkah 6
+- Screen: S07 wizard Tambah halaman
+- Build: `c642f1d` (sejak A1 sesi 1, PR #29)
+
+Steps
+1. Beranda aplikasi → **Tambah halaman**.
+2. Pilih jenis **Kartu**, lalu **Ambil dari: Query SQL**.
+
+Expected: kotak **Query SQL** tampil, pilihan tabel tersembunyi (sama seperti jenis Report).
+Actual: pilihan tabel tetap tampil, kotak Query SQL tidak muncul.
+Evidence: tangkapan layar di browser bawaan Claude desktop; `e2e/b4-pages.spec.ts` B4-H3.
+Suspected cause: markup sudah menandai pilihan sumber untuk `report cards`, tetapi `rpx.js` hanya memakai pilihan
+sumber bila jenisnya `report`.
+Status: fixed in PR #35. `rpx.js` kini membaca jenis yang memakai pilihan sumber dari markup (`data-source-choice`).
 
 ## To check (belum direproduksi sebagai bug)
 

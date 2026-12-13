@@ -158,7 +158,7 @@ export function pageWizardView(dev: DevSession, d: ViewData, f: PageForm, e: Rec
   <section class="r-region" aria-labelledby="source-title" data-show-for="report_form report cards form grid">
     <div class="r-region__header"><h2 class="r-region__title" id="source-title">Sumber data</h2></div>
     <div class="r-region__body"><div class="r-form">
-      <fieldset class="r-field r-fieldset r-col-12" data-show-for="report cards">
+      <fieldset class="r-field r-fieldset r-col-12" data-show-for="report cards" data-source-choice>
         <legend class="r-label">Ambil dari</legend>
         <div class="r-choice-group r-choice-group--inline">
           <label class="r-choice"><input type="radio" name="source" value="table"${attrIf('checked', f.source === 'table')}> Tabel</label>
@@ -176,7 +176,7 @@ export function pageWizardView(dev: DevSession, d: ViewData, f: PageForm, e: Rec
       <div class="r-field r-col-12" data-show-for="grid">
         <label class="r-label" for="detail">Tabel detail (opsional)</label>
         <select class="r-input r-mono" id="detail" name="detail"${inv('detail', 'detail-help')}>
-          <option value="">- Tanpa detail -</option>${detailTables.map(t => html`<option value="${t.name}"${attrIf('selected', t.name === f.detail)}>${t.name} (rujuk ${[...new Set(t.fks.map(k => k.refTable))].join(', ')})</option>`)}</select>
+          <option value="">- Tanpa detail -</option>${detailTables.map(t => html`<option value="${t.name}" data-refs="${[...new Set(t.fks.map(k => k.refTable))].join(' ')}"${attrIf('selected', t.name === f.detail)}>${t.name} (rujuk ${[...new Set(t.fks.map(k => k.refTable))].join(', ')})</option>`)}</select>
         <p class="r-help" id="detail-help">Grid kedua di bawahnya menampilkan baris tabel ini untuk baris yang dipilih di grid utama. Tabel detail harus punya satu foreign key ke primary key tabel utama.</p>
         ${err('detail')}
       </div>

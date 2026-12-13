@@ -184,7 +184,8 @@ export function tableGridPage(t: TableInfo, page: number, o: { alias: string; la
    const sid = gridId(`grid_${t.name}`);
    const columns = gridColumns(t, o.lovs);
    const regions: Record<string, unknown>[] = [{
-      static_id: sid, title: o.label, type: 'interactive_grid', page_size: 15, sort: sortOf(t, columns),
+      // with a detail grid, the master is named after its table: the detail says "Departemen: Riset"
+      static_id: sid, title: o.detail ? humanize(t.name) : o.label, type: 'interactive_grid', page_size: 15, sort: sortOf(t, columns),
       empty_text: 'Belum ada data. Tambahkan dengan tombol "Tambah baris".', source: { table: `${t.schema}.${t.name}` }, columns,
    }];
    const d = o.detail;

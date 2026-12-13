@@ -31,7 +31,10 @@ describe('create page wizard: interactive grid', () => {
       const r = await dev.get(`${URL_NEW}?kind=grid`);
       assert.equal(r.statusCode, 200);
       assert.match(r.body, /name="kind" value="grid" aria-labelledby="kind-grid" aria-describedby="kind-grid-text" checked/);
-      assert.match(r.body, /<option value="karyawan">karyawan \(rujuk departemen\)<\/option>/);
+      // each detail option says which tables it refers to, so the page offers it only for those (rpx.js)
+      assert.match(r.body, /<option value="karyawan" data-refs="departemen">karyawan \(rujuk departemen\)<\/option>/);
+      // the table/SQL choice belongs to report and cards (BUG-013: rpx.js only honoured it for report)
+      assert.match(r.body, /data-show-for="report cards" data-source-choice/);
       assert.ok(!/<option value="departemen">departemen \(rujuk/.test(r.body), 'departemen refers to nothing');
       assert.ok(!/<option value="jabatan">jabatan \(rujuk/.test(r.body), 'jabatan is report only');
    });
@@ -44,6 +47,8 @@ describe('create page wizard: interactive grid', () => {
       const p = s.pages.find(x => x.page === 40)!;
       const [m, d] = p.regions!;
       assert.deepEqual([m.static_id, m.type, m.source, m.sort], ['grid_departemen', 'interactive_grid', { table: `${env.schema}.departemen` }, { column: 'NAMA' }]);
+      // with a detail grid the master is named after its table, so the detail reads "Departemen: Gudang ..."
+      assert.equal(m.title, 'Departemen');
       assert.deepEqual(m.columns, [
          { name: 'DEPTNO', label: 'Deptno', is_pk: true },
          { name: 'NAMA', label: 'Nama', edit: 'text', required: true },
@@ -64,6 +69,7 @@ describe('create page wizard: interactive grid', () => {
       const page = await u.open(`${env.base}/40`);
       assert.equal(page.statusCode, 200);
       assert.match(page.body, /data-grid="grid_karyawan"[^>]*data-grid-master="grid_departemen"/);
+      assert.match(page.body, /Departemen: <strong>Gudang Bahan Baku<\/strong>|Departemen:\s*<strong>Gudang Bahan Baku/);
       const meta = JSON.parse(/data-grid="grid_karyawan"[\s\S]*?data-grid-meta>([^<]*)</.exec(page.body)![1]);
       const gudang = (await env.pool.query(`select deptno::text from ${env.schema}.departemen where nama = 'Gudang Bahan Baku'`)).rows[0].deptno;
       assert.equal(meta.master, gudang);
@@ -86,6 +92,13 @@ describe('create page wizard: interactive grid', () => {
       const dept = p.regions![0].columns!.find(c => c.name === 'DEPTNO')!;
       assert.equal(dept.edit, 'select');
       assert.match(String((s.lovs as Record<string, { sql?: string }>)[String(dept.lov)].sql), /from (\w+\.)?departemen order by 1/);
+      // a list cell shows names: left aligned like text, numbers stay right aligned
+      const u = new Browser(env);
+      await u.login('iwan');
+      const g = (await u.open(`${env.base}/41`)).body;
+      assert.match(g, /<th scope="col" data-col-head="DEPTNO">|<th scope="col" aria-sort="[a-z]+" data-col-head="DEPTNO">/);
+      assert.match(g, /<td data-col="DEPTNO" data-value="\d+">/);
+      assert.match(g, /<td data-col="GAJI" data-value="[\d.]+" class="r-num">/);
       // a second grid on the same table reuses that list
       await add({ kind: 'grid', name: 'Karyawan lagi', page: '42', table: 'karyawan', nav: '' });
       const s2 = await spec();
@@ -126,7 +139,9 @@ describe('create page wizard: interactive grid', () => {
       // page 40 (wizard) shows every column of departemen already
       const d40 = await dev.get('/builder/apps/emp/pages/40');
       const none = await dev.post('/builder/apps/emp/pages/40', { __csrf: field(d40.body, '__csrf')!, version: field(d40.body, 'version')!, action: 'add_column', region: '0' });
-      assert.equal(none.statusCode, 400);
-      assert.match(none.body, /Semua kolom tabel sudah ada di grid ini/);
+      // a message in the Page Designer, not an error page
+      assert.equal(none.statusCode, 303, none.body.slice(0, 400));
+      assert.equal(none.headers.location, '/builder/apps/emp/pages/40?node=region:0');
+      assert.match((await dev.get(none.headers.location as string)).body, /Semua kolom tabel departemen sudah ada di grid ini/);
    });
 });

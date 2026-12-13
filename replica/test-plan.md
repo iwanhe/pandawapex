@@ -532,3 +532,23 @@ Tes: `test/grid-master.test.ts` (int, baru, 20), `test/grid-wizard.test.ts` (int
 
 Run: `npm test` lokal lulus semua (lihat build-log). E2e berjalan di CI (unduhan browser diblokir di lingkungan cloud ini).
 Bug baru: tidak ada.
+
+## Checklist checkpoint 4 dan tindak lanjutnya (2026-12-13)
+
+Bagian A–C dijalankan Iwan di laptop; bagian D lewat browser bawaan Claude desktop (aplikasi uji **Uji Grid**).
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| CP4-A | runtime | region baru: kartu, tab, dynamic content, tautan scroll, 390 px | manual | ✅ |
+| CP4-B | runtime | Interactive Grid: edit, keyboard, validasi, dua tab, konfirmasi, staf, tamu | manual | ✅ |
+| CP4-C | runtime | master-detail: pilih departemen, tambah anggota, konfirmasi, 390 px | manual | ✅ |
+| CP4-D1..D3 | builder | wizard Interactive Grid dari satu tabel (kolom wajib, LOV dari foreign key) dan dengan tabel detail | manual | ✅ (judul grid master diperbaiki) |
+| CP4-D4 | builder | tabel detail tanpa foreign key ke tabel utama ditolak 422 dengan alasan | manual | ✅ (pilihan yang tidak berlaku kini tidak ditawarkan) |
+| CP4-D5 | builder | tombol **Kolom** menambah kolom yang hilang; semua kolom ada → pesan | manual + int | ✅ (pesan di Page Designer, bukan halaman error) |
+| CP4-D6 | builder | Kartu dari query SQL | manual | ❌ → ✅ (BUG-013) |
+| B4-H3 | builder | Kartu + Query SQL memunculkan kotak query; daftar tabel detail mengikuti tabel utama; axe bersih | e2e | ✅ |
+| WZ-G1' | wizard | pilihan detail membawa `data-refs`; pilihan sumber bertanda `data-source-choice` | int | ✅ |
+| WZ-G2' | wizard | grid master berjudul nama tabel; detail berbunyi "Departemen: Gudang Bahan Baku" | int | ✅ |
+| WZ-G3' | runtime | sel LOV rata kiri, angka tetap rata kanan | int | ✅ |
+
+Run: `npm test` 333/333, e2e 170/170 (2 skip). Bug baru: BUG-013 (S3), diperbaiki dengan tes.

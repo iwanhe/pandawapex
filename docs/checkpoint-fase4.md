@@ -158,9 +158,15 @@ git push origin fase4-checkpoint
 `git log -1` harus menampilkan commit merge PR #34. Untuk kembali melihat kode pada checkpoint ini nanti:
 `git checkout fase4-checkpoint` (kembali ke versi terbaru dengan `git checkout main`).
 
+## Setelah checkpoint 4
+
+| PR | Isi |
+| --- | --- |
+| #35 | Tindak lanjut checklist bagian D: jenis **Kartu** dengan Query SQL kini memunculkan kotak query (BUG-013); grid master dari wizard berjudul nama tabel; **Tabel detail** hanya menawarkan tabel yang merujuk tabel utama; kolom pilihan LOV rata kiri; tombol **Kolom** saat semua kolom sudah ada memberi pesan di Page Designer. Tidak ada migrasi; cukup `git pull`, `start-lokal.cmd`, lalu Ctrl+F5 |
+
 ## Langkah berikutnya
 
-1. Catatan dari checklist di atas diperbaiki lebih dulu.
+1. ~~Catatan dari checklist di atas diperbaiki lebih dulu.~~ Selesai di #35.
 2. Format angka/tanggal saat input, upload file (±1 sesi).
 3. Developer toolbar dan debug (F10), saved report (±2 sesi).
 4. Sisa Interactive Grid: proses per baris dan link kolom (±1 sesi).

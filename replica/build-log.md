@@ -546,3 +546,19 @@ Region tambahan (A1, PR #29–#30) dan Interactive Grid (A2, PR #31–#33) seles
 komponen 85.2%, `npm test` 333, e2e 168 (+2 sengaja dilewati). Migrasi terakhir `0010`. Dokumen: `docs/checkpoint-fase4.md`
 (memperbarui dari checkpoint 3, alamat dan akun, checklist ±25 menit, yang belum ada, cara membuat tag `fase4-checkpoint`).
 README dan panduan menunjuk ke checkpoint 4.
+
+## Tindak lanjut checklist checkpoint 4 (2026-12-13), done
+
+Checklist bagian A–C dicoba Iwan di laptop, semua sesuai. Bagian D (builder) dijalankan lewat browser bawaan Claude
+desktop pada aplikasi uji **Uji Grid**: satu bug dan empat catatan tampilan, semuanya diperbaiki di PR #35.
+
+| temuan | perbaikan |
+| --- | --- |
+| BUG-013 (S3): jenis Kartu + Query SQL tidak memunculkan kotak query | `rpx.js` membaca jenis yang memakai pilihan sumber dari markup (`data-source-choice`) |
+| Grid master dari wizard berjudul nama halaman, jadi detail berbunyi "Departemen dan karyawan: Keuangan" | grid master diberi judul nama tabel bila ada grid detail ("Departemen: Keuangan") |
+| Pilihan **Tabel detail** menawarkan tabel yang tidak merujuk tabel utama | setiap pilihan membawa `data-refs`; `rpx.js` hanya mengaktifkan tabel yang merujuk tabel utama dan mengosongkan pilihan yang tidak berlaku (server tetap memeriksa) |
+| Kolom pilihan LOV (mis. Departemen) rata kanan walaupun isinya nama | rata kanan hanya untuk angka yang bukan pilihan LOV |
+| Tombol **Kolom** saat semua kolom sudah ada membuka halaman error | pesan info di Page Designer, kembali ke region grid |
+
+Verifikasi: `npm test` 333/333 (tes wizard grid diperluas), e2e 170/170 (+B4-H3 × 2 viewport), typecheck bersih. Screenshot
+A2 dari sesi 2–3 (sebelumnya hanya dibuat di CI) ikut disimpan.
