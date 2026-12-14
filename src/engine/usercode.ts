@@ -13,7 +13,11 @@ export interface Ctx {
    secret: string;
    app: AppDef;
    session: Session;
+   /** files posted with this request (multipart form), by item name; only for the request that carried them */
+   uploads?: Map<string, Upload>;
 }
+/** an uploaded file; truncated = larger than the request allowed (its data is incomplete and must not be stored) */
+export interface Upload { filename: string; mimetype: string; data: Buffer; truncated: boolean }
 
 export function userCtx(ctx: Ctx, items = bindValues(ctx.app, ctx.session)) {
    return {

@@ -239,6 +239,29 @@ pages:
           - { name: EMPNO, is_pk: true }
           - { name: DEPTNO }
           - { name: NAMA }
+  - page: 2
+    name: Dua
+    regions:
+      - static_id: m
+        title: Bagian
+        type: interactive_grid
+        page_size: 2
+        sort: { column: NAMA, dir: asc }
+        source: { table: departemen }
+        columns:
+          - { name: DEPTNO, is_pk: true }
+          - { name: NAMA }
+      - static_id: d
+        title: Orang
+        type: interactive_grid
+        page_size: 5
+        sort: { column: NAMA, dir: asc }
+        source: { table: karyawan }
+        master: { region: m, column: DEPTNO }
+        columns:
+          - { name: EMPNO, is_pk: true }
+          - { name: DEPTNO }
+          - { name: NAMA }
 `;
    before(async () => { env = await setup(SPEC); });
    after(async () => { await env?.close(); });
@@ -257,6 +280,19 @@ pages:
       assert.deepEqual(names(gridHtml(p.body, 'd')), ['Maria Ulfa'], 'page 1 of Keuangan');
       // the detail link column is shown, not edited
       assert.ok(!metaOf(gridHtml(p.body, 'd')).columns.find((c: { name: string }) => c.name === 'DEPTNO').edit);
+   });
+
+   test('the same static ids on another page keep their own selection, search and page (state per page)', async () => {
+      const b = new Browser(env);
+      await b.login();
+      const keu = (await env.pool.query(`select deptno from ${env.schema}.departemen where nama = 'Keuangan'`)).rows[0].deptno;
+      await b.open(`${env.base}/1?m__sel=${keu}`);
+      await b.open(`${env.base}/1?d__q=Rina`);
+      let p = await b.open(`${env.base}/2`);
+      assert.deepEqual(rowsOf(gridHtml(p.body, 'm')).map(r => r.selected), [true, false], 'page 2 starts at its first row');
+      assert.deepEqual(names(gridHtml(p.body, 'd')), ['Agus Prasetyo', 'Sri Wahyuni'], 'not the search of page 1');
+      p = await b.open(`${env.base}/1`);
+      assert.deepEqual(names(gridHtml(p.body, 'd')), ['Rina Kartikasari'], 'page 1 kept its selection and search');
    });
 
    test('a user who may not see the master gets no detail rows and cannot save details', async () => {

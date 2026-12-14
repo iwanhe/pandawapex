@@ -138,7 +138,8 @@ Catatan yang muncul saat mencoba bisa langsung ditulis di chat; perbaikannya dik
 | Gambar/media dan aksi per kartu; pilihan "tampilkan semua" di tab | kartu teks dengan link; tab satu per satu |
 | Event dynamic action lain (*focus*, *lose focus*, *after refresh*, *custom*) | `change` atau tombol `defined_by_da` |
 | *Execute JavaScript* | sengaja tidak didukung (Content Security Policy); pakai aksi bawaan atau `execute_server_code` |
-| Format angka/tanggal saat mengetik, upload file | format saat tampil; isian teks |
+| Versi pada alamat `rpx.js`/CSS (*cache busting*) | **Ctrl+F5** sekali setelah setiap pembaruan |
+| Wizard membuat item file untuk kolom `bytea`; menghapus berkas tersimpan tanpa menggantinya | tambah item `file` di Page Designer; kosongkan kolomnya lewat SQL |
 | Saved report, developer toolbar (F10), drag-drop tata letak | Lebar kolom + Naik/Turun; log server di jendela `start-lokal.cmd` |
 
 ## Tag checkpoint
@@ -162,11 +163,38 @@ git push origin fase4-checkpoint
 
 | PR | Isi |
 | --- | --- |
+| #36 | **Angka/tanggal diketik seperti dibaca** (`7.250.000`, `13-12-2026`) lewat `format` pada item number/date/datetime dan kolom grid; **upload berkas** (item `file`, berkas di kolom `bytea`, tautan unduh); pilihan baris grid master, pencarian, dan halaman grid kini **disimpan per halaman** (halaman lain dengan static ID sama tidak ikut berubah). Contoh emp halaman 2 memakai ketiganya. Tidak ada migrasi, tetapi ada paket baru dan kolom contoh baru: lihat langkah di bawah tabel |
 | #35 | Tindak lanjut checklist bagian D: jenis **Kartu** dengan Query SQL kini memunculkan kotak query (BUG-013); grid master dari wizard berjudul nama tabel; **Tabel detail** hanya menawarkan tabel yang merujuk tabel utama; kolom pilihan LOV rata kiri; tombol **Kolom** saat semua kolom sudah ada memberi pesan di Page Designer. Tidak ada migrasi; cukup `git pull`, `start-lokal.cmd`, lalu Ctrl+F5 |
+
+**Memperbarui laptop untuk #36** (Cmder, folder repo `D:\pandawapex`):
+
+1. Ambil kode dan paket baru (`@fastify/multipart` untuk upload):
+   ```cmd
+   cd /d D:\pandawapex
+   git pull
+   npm install
+   ```
+   Hasil `npm install`: `added 1 package` atau sejenisnya, tanpa `ERR!`.
+2. Nyalakan PostgreSQL bila belum (`D:\Software\PGSQL\start-pg.bat`), lalu cek migrasi:
+   ```cmd
+   set "DATABASE_URL=postgres://postgres@localhost:5432/rpx"
+   npm run rpx -- db migrate
+   ```
+   Hasil: `database is up to date` (PR ini tidak membawa migrasi).
+3. Pasang ulang aplikasi contoh emp supaya kolom `foto`, `foto_nama`, `foto_mime` dan form barunya ikut:
+   ```cmd
+   set "RPX_DEMO_PASSWORD=coba-lokal-123"
+   npm run rpx -- demo setup
+   ```
+   Hasil: `demo ready: ...`. Hanya aplikasi contoh emp yang ditimpa.
+4. Jalankan `start-lokal.cmd`, buka aplikasi emp, lalu **Ctrl+F5**.
+5. Coba: buka satu karyawan, ketik gaji `7250000` lalu Tab (menjadi `7.250.000`), ketik tanggal `03022025` (menjadi
+   `03-02-2025`), pilih foto PNG di bawah 512 KB, **Simpan**. Buka lagi: tampil "Berkas tersimpan: …" dan namanya bisa
+   diunduh. Pilih berkas di atas 512 KB: muncul pesan "Foto terlalu besar: maksimal 512 KB."
 
 ## Langkah berikutnya
 
 1. ~~Catatan dari checklist di atas diperbaiki lebih dulu.~~ Selesai di #35.
-2. Format angka/tanggal saat input, upload file (±1 sesi).
+2. ~~Format angka/tanggal saat input, upload file (±1 sesi).~~ Selesai di #36.
 3. Developer toolbar dan debug (F10), saved report (±2 sesi).
 4. Sisa Interactive Grid: proses per baris dan link kolom (±1 sesi).

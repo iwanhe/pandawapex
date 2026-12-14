@@ -3,12 +3,14 @@ import { join, normalize } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import formbody from '@fastify/formbody';
+import multipart from '@fastify/multipart';
 import cookie from '@fastify/cookie';
 import { hash, verify as verifyPassword } from '@node-rs/argon2';
 import type pg from 'pg';
 import { safeEqual } from './checksum.ts';
 import { loadApp, type AppDef, type PageDef } from './model.ts';
-import { acceptPage, appBase, callDynamicAction, applyUrlArgs, HttpError, renderPage, type Ctx, type RenderState } from './runtime.ts';
+import { acceptPage, appBase, callDynamicAction, applyUrlArgs, HttpError, renderPage, storedFile, type Ctx, type RenderState } from './runtime.ts';
+import type { Upload } from './usercode.ts';
 import { cookieName, cookiePath, createSession, deleteSession, loadSession, saveState, type Session } from './session.ts';
 import { Evaluator } from './guard.ts';
 import { downloadRows } from './ir.ts';
@@ -81,6 +83,29 @@ const MAX_FAILED_LOGINS = 5;
 let dummyHash: Promise<string> | null = null;
 const getDummyHash = () => (dummyHash ??= hash(randomUUID()));
 
+/**
+ * A page form posted as multipart (it has a file item): the fields as formbody would give them, the files by item name.
+ * A file is read up to one byte past the largest limit of the page's file items, so an oversized file is noticed
+ * (truncated) without holding more of it in memory.
+ */
+async function readMultipart(req: FastifyRequest, page: PageDef): Promise<{ body: Record<string, string | string[]>; uploads: Map<string, Upload> }> {
+   const maxKb = Math.max(1, ...page.items.filter(i => i.type === 'file').map(i => i.file!.maxKb));
+   const body: Record<string, string | string[]> = {};
+   const uploads = new Map<string, Upload>();
+   for await (const part of req.parts({ limits: { fileSize: maxKb * 1024 + 1, files: 20, fields: 1000 }, throwFileSizeLimit: false } as never)) {
+      if (part.type === 'file') {
+         const data = await part.toBuffer();
+         // an empty file box is posted as a part with no name: nothing chosen
+         if (part.filename) uploads.set(part.fieldname, { filename: part.filename.split(/[\\/]/).pop()!.slice(0, 255), mimetype: part.mimetype, data, truncated: part.file.truncated });
+      } else {
+         const v = String(part.value);
+         const had = body[part.fieldname];
+         body[part.fieldname] = had === undefined ? v : [...[had].flat(), v];
+      }
+   }
+   return { body, uploads };
+}
+
 export function buildServer(opts: ServerOptions): FastifyInstance {
    if (!opts.secret || opts.secret.length < 32) throw new Error('RPX_SECRET must be at least 32 characters');
    // a hop count is supported at runtime (Fastify docs) but missing from its types
@@ -92,6 +117,8 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       : false;
    const app = Fastify({ logger, trustProxy, bodyLimit: 1024 * 1024 });
    app.register(formbody);
+   // multipart only for page forms with a file item; the parts are read in that route, after the session check
+   app.register(multipart);
    app.register(cookie);
    app.register(rateLimit, { global: false });
    const loginLimit = { max: opts.loginRateLimit ?? 20, timeWindow: '1 minute' };
@@ -401,6 +428,19 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
          : reply.type('text/csv; charset=utf-8').send(toCsv(data.cols, data.rows));
    });
 
+   // the file stored for a file item of the row the form shows; always a download, never shown inline
+   app.get('/r/:ws/:app/:page/file/:item', async (req, reply) => {
+      const appDef = await resolveApp(req);
+      const page = resolvePage(appDef, (req.params as { page: string }).page);
+      const session = await loadSession(opts.pool, appDef, req.cookies[cookieName(appDef)]);
+      if (!session || (page.requiresAuth && !session.appUserId)) throw new HttpError(401, 'Sesi berakhir', 'Sesi Anda sudah berakhir. Muat ulang halaman lalu masuk lagi.');
+      const f = await storedFile({ pool: opts.pool, secret: opts.secret, app: appDef, session }, page, (req.params as { item: string }).item);
+      const ascii = f.filename.replace(/[^\w.\- ]+/g, '_').slice(0, 120) || 'berkas';
+      reply.header('Content-Disposition', `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(f.filename)}`);
+      reply.header('Cache-Control', 'private, no-store');
+      return reply.type(/^[\w.+-]+\/[\w.+-]+$/.test(f.mime) ? f.mime : 'application/octet-stream').send(f.data);
+   });
+
    // popup LOV search (lov) and cascading list refresh (field): HTML fragments for rpx.js
    for (const what of ['lov', 'field'] as const) {
       app.get(`/r/:ws/:app/:page/${what}/:item`, async (req, reply) => {
@@ -472,11 +512,12 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
          const url = page.requiresAuth ? loginUrl(appDef, target, session ? undefined : 'expired') : target;
          return dialog ? html(reply, dialogTopRedirect(url).value) : reply.redirect(url, 303);
       }
-      const body = (req.body ?? {}) as Record<string, string>;
+      const multi = req.isMultipart() ? await readMultipart(req, page) : null;
+      const body = (multi?.body ?? req.body ?? {}) as Record<string, string>;
       if (!safeEqual(session.csrf, body.__csrf)) {
          throw new HttpError(403, 'Formulir kedaluwarsa', 'Formulir ini berasal dari sesi lain atau sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.');
       }
-      const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session };
+      const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session, uploads: multi?.uploads };
       const r = await acceptPage(ctx, page, body, dialog);
       if ('closeDialog' in r) return html(reply, dialogClosed().value);
       if ('redirect' in r) {

@@ -120,11 +120,23 @@
             "switch",
             "hidden",
             "display_only",
-            "password"
+            "password",
+            "file"
           ]
         },
         "label": {
           "type": "string"
+        },
+        "file": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "file item: the upload is stored in source.column (bytea); optionally the file name and MIME type in other columns of the same table",
+          "properties": {
+            "filename_column": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "description": "column (text) for the uploaded file name; also shown as the download link" },
+            "mime_column": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "description": "column (text) for the MIME type the browser sent" },
+            "max_size_kb": { "type": "integer", "minimum": 1, "maximum": 20480, "description": "largest file accepted, in KB (default 2048 = 2 MB; at most 20 MB)" },
+            "accept": { "type": "string", "description": "accepted types, as in the HTML accept attribute: .pdf,.png or image/*" }
+          }
         },
         "help": {
           "type": "string"
@@ -214,7 +226,7 @@
             "date",
             "datetime"
           ],
-          "description": "display_only: how the value is shown"
+          "description": "display_only: how the value is shown; number (number/integer), date (date), datetime (datetime): typed and shown as read in id-ID, e.g. 7.250.000 or 13-12-2026"
         },
         "read_only": {
           "$ref": "#/definitions/condition",

@@ -80,6 +80,7 @@ export async function exportSpec(c: pg.PoolClient | pg.Pool, workspace: string, 
          cascade: r.cascade_parents?.length ? r.cascade_parents : undefined,
          null_display: at.null_display, on_value: at.on_value, off_value: at.off_value, inline: at.inline || undefined,
          format: r.format_mask ?? undefined, read_only: cond(at.read_only),
+         file: at.file ? clean({ ...at.file }) : undefined,
       } as ItemSpec);
    };
 

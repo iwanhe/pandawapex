@@ -103,6 +103,62 @@ test.describe('F04-I items and lists of values', () => {
       expect(row).toEqual({ aktif: false, keahlian: 'SQL:APEX', status_kerja: 'MAGANG' });
       await db.query(`update ${E2E.schema}.karyawan set status_kerja = 'TETAP' where nama = 'Dewi Lestari'`);
    });
+
+   test('F04-I4 number and date typed as read: 7.250.000 and 03-02-2025 (format on the items)', async ({ page, db }) => {
+      const before = (await db.query(`select gaji, tgl_masuk from ${E2E.schema}.karyawan where nama = 'Dewi Lestari'`)).rows[0];
+      await login(page);
+      await page.getByLabel('Cari di Daftar karyawan').fill('Dewi');
+      await page.getByLabel('Cari di Daftar karyawan').press('Enter');
+      await page.getByRole('link', { name: /^\d+$/ }).first().click();
+      const form = page.frameLocator('dialog iframe');
+      const gaji = form.getByLabel('Gaji per bulan (Rp)');
+      const tgl = form.getByLabel('Tanggal masuk');
+      await expect(gaji).toHaveValue(/^\d{1,3}(\.\d{3})+$/);
+      await expect(tgl).toHaveValue(/^\d{2}-\d{2}-\d{4}$/);
+      // number: tidied when leaving the field
+      await gaji.fill('7250000');
+      await gaji.press('Tab');
+      await expect(gaji).toHaveValue('7.250.000');
+      // date: the dashes come while typing
+      await tgl.fill('');
+      await tgl.pressSequentially('03');
+      await expect(tgl).toHaveValue('03-');
+      await tgl.pressSequentially('022025');
+      await expect(tgl).toHaveValue('03-02-2025');
+      await form.getByRole('button', { name: 'Simpan' }).click();
+      await expect(page.locator('dialog[open]')).toHaveCount(0);
+      const row = (await db.query(`select gaji::text, tgl_masuk::text from ${E2E.schema}.karyawan where nama = 'Dewi Lestari'`)).rows[0];
+      expect(row).toEqual({ gaji: '7250000.00', tgl_masuk: '2025-02-03' });
+      await db.query(`update ${E2E.schema}.karyawan set gaji = $1, tgl_masuk = $2 where nama = 'Dewi Lestari'`, [before.gaji, before.tgl_masuk]);
+   });
+
+   test('F04-I5 photo upload: too large is refused with a message, a PNG is stored and offered for download', async ({ page, db }) => {
+      await db.query(`update ${E2E.schema}.karyawan set foto = null, foto_nama = null, foto_mime = null where nama = 'Dewi Lestari'`);
+      await login(page);
+      const open = async () => {
+         await page.getByLabel('Cari di Daftar karyawan').fill('Dewi');
+         await page.getByLabel('Cari di Daftar karyawan').press('Enter');
+         await page.getByRole('link', { name: /^\d+$/ }).first().click();
+         return page.frameLocator('dialog iframe');
+      };
+      let form = await open();
+      const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('e2e')]);
+      await form.getByLabel('Foto').setInputFiles({ name: 'besar.png', mimeType: 'image/png', buffer: Buffer.alloc(600 * 1024, 1) });
+      await form.getByRole('button', { name: 'Simpan' }).click();
+      await expect(form.getByText('Foto terlalu besar: maksimal 512 KB.').first()).toBeVisible();
+      expect(await axe(page)).toEqual([]);
+      await form.getByLabel('Foto').setInputFiles({ name: 'dewi.png', mimeType: 'image/png', buffer: png });
+      await form.getByRole('button', { name: 'Simpan' }).click();
+      await expect(page.locator('dialog[open]')).toHaveCount(0);
+      const row = (await db.query(`select foto, foto_nama, foto_mime from ${E2E.schema}.karyawan where nama = 'Dewi Lestari'`)).rows[0];
+      expect([row.foto_nama, row.foto_mime, Buffer.compare(row.foto, png)]).toEqual(['dewi.png', 'image/png', 0]);
+      form = await open();
+      const link = form.getByRole('link', { name: 'dewi.png' });
+      await expect(link).toBeVisible();
+      const [dl] = await Promise.all([page.waitForEvent('download'), link.click()]);
+      expect(dl.suggestedFilename()).toBe('dewi.png');
+      await db.query(`update ${E2E.schema}.karyawan set foto = null, foto_nama = null, foto_mime = null where nama = 'Dewi Lestari'`);
+   });
 });
 
 test.describe('F04-I bugs from the pre-pilot pass', () => {

@@ -6,7 +6,7 @@ import { formatValue } from './ir.ts';
 import type { ItemDef, PageDef } from './model.ts';
 import { appBase, HttpError, type View } from './runtime.ts';
 import { icon } from './templates.ts';
-import { inSavepoint, pgMessage, runSql, userCtx, type Ctx } from './usercode.ts';
+import { inSavepoint, pgMessage, runSql, userCtx, type Ctx, type Upload } from './usercode.ts';
 
 // Page items (M3): rendering per item type, lists of values (inline, shared, SQL, popup search),
 // cascading lists, and the server-side checks on submitted values.
@@ -118,8 +118,39 @@ export function postedValue(it: ItemDef, sent: unknown): string | null {
    if (it.type === 'checkbox' || it.type === 'switch') return list.length ? list[list.length - 1] : it.offValue;
    const v = list[0];
    if (v === undefined || v.trim() === '') return null;
-   if (it.type === 'datetime') return v.replace('T', ' ');
+   return typedValue(it, v);
+}
+
+/**
+ * What the user typed, as stored: a formatted number ("7.250.000", "1.234,5") becomes "7250000" / "1234.5",
+ * a formatted date ("13-12-2026") "2026-12-13". Anything that does not fit stays as typed, so the type check rejects it.
+ */
+export function typedValue(it: Pick<ItemDef, 'type' | 'format'>, v: string): string {
+   if (it.type === 'number' && (it.format === 'number' || it.format === 'integer')) return numberFromId(v);
+   if (it.type === 'date' && it.format === 'date') return dateFromDmy(v) ?? v;
+   if (it.type === 'datetime') return (it.format === 'datetime' ? dateFromDmy(v) : null) ?? v.replace('T', ' ');
    return v;
+}
+/** id-ID: the point groups thousands only when it does ("7.250" = 7250); the comma is the decimal mark */
+export function numberFromId(v: string): string {
+   const s = v.trim().replace(/\s/g, '');
+   if (/^[+-]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) return s.replaceAll('.', '').replace(',', '.');
+   if (/^[+-]?\d+,\d+$/.test(s)) return s.replace(',', '.');
+   return s;   // "12.5" or "7250000" as typed; anything else fails the number check
+}
+/** "7250000.5" to "7.250.000,5", digit by digit (no float rounding); other text unchanged */
+export function numberToId(v: string): string {
+   const m = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(v.trim());
+   if (!m) return v;
+   const int = m[2].replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
+   return `${m[1] === '-' ? '-' : ''}${int}${m[3] ? `,${m[3]}` : ''}`;
+}
+/** "13-12-2026" (or 13/12/2026, 13.12.2026), optionally with " 08:30", to "2026-12-13[ 08:30]"; null when it is not that shape */
+function dateFromDmy(v: string): string | null {
+   const m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:[ T](\d{1,2}):(\d{2}))?$/.exec(v.trim());
+   if (!m) return null;
+   const d = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+   return m[4] === undefined ? d : `${d} ${m[4].padStart(2, '0')}:${m[5]}`;
 }
 
 const isDate = (v: string) => {
@@ -150,9 +181,17 @@ export async function checkValue(c: pg.PoolClient, ctx: Ctx, it: ItemDef, v: str
    if (it.type === 'checkbox' && it.required && v !== it.onValue) return fail(`${label} wajib dicentang.`);
    if (v === null) return null;
    switch (it.type) {
-      case 'number': return fail(typeChecks.is_numeric(v, label));
-      case 'date': return fail(typeChecks.is_date(v, label));
-      case 'datetime': return fail(typeChecks.is_timestamp(v, label));
+      case 'number':
+         if (it.format === 'number' || it.format === 'integer') {
+            if (!isNumeric(v)) return fail(`${label} harus berupa angka, mis. ${it.format === 'integer' ? '7.250.000' : '7.250.000 atau 1.234,5'}.`);
+            if (it.format === 'integer' && !/^[+-]?\d+(\.0*)?$/.test(v.trim())) return fail(`${label} harus bilangan bulat, tanpa desimal.`);
+            return null;
+         }
+         return fail(typeChecks.is_numeric(v, label));
+      case 'date':
+         return fail(it.format === 'date' && !isDate(v) ? `${label} harus berupa tanggal yang valid (HH-BB-TTTT).` : typeChecks.is_date(v, label));
+      case 'datetime':
+         return fail(it.format === 'datetime' && !isTimestamp(v) ? `${label} harus berupa tanggal dan jam yang valid (HH-BB-TTTT JJ:MM).` : typeChecks.is_timestamp(v, label));
       case 'checkbox': case 'switch':
          return v === it.onValue || v === it.offValue ? null : fail(`${label}: nilai tidak valid.`);
    }
@@ -233,6 +272,14 @@ export async function fieldHtml(v: View, it: ItemDef, bar = false): Promise<Safe
       html`<div class="r-field${col}" data-item="${it.name}"${cascade}>${label(it)}<span class="r-error-text">${icon('circle-x')} Daftar pilihan gagal dimuat: ${pgMessage(e)}</span></div>`;
 
    switch (it.type) {
+      case 'file': {
+         // a file box cannot show the stored file: a link under it does; a stored file also satisfies "required"
+         const f = it.file!;
+         const req = it.required && stored === null;
+         const note = stored === null ? html`<span class="r-help r-file__note">Maksimal ${sizeText(f.maxKb)}.</span>`
+            : html`<span class="r-help r-file__note">Berkas tersimpan: <a href="${fileUrl(ctx, v.page, it)}" download>${stored}</a>. Pilih berkas lain untuk menggantinya (maksimal ${sizeText(f.maxKb)}).</span>`;
+         return field(label(it), html`<input class="r-input r-input--file" type="file" id="${it.name}" name="${it.name}"${attrIf('required', req)}${aria}${f.accept ? html` accept="${f.accept}"` : ''} data-max-kb="${f.maxKb}">${note}`);
+      }
       case 'textarea':
          return field(label(it), html`<textarea class="r-input"${common}${it.placeholder ? html` placeholder="${it.placeholder}"` : ''}${it.maxLength ? html` maxlength="${it.maxLength}"` : ''}>${val}</textarea>`);
       case 'display_only': {
@@ -278,13 +325,51 @@ export async function fieldHtml(v: View, it: ItemDef, bar = false): Promise<Safe
          </div>`);
       }
       case 'datetime':
+         if (it.format === 'datetime') return field(label(it), typedInput(it, common, inputText(it, stored), 'HH-BB-TTTT JJ:MM', 'numeric'));
          return field(label(it), html`<input class="r-input" type="datetime-local"${common} value="${stored === null ? '' : toLocalInput(stored)}">`);
       default: {
+         // with a format the user types what he reads: "7.250.000", "13-12-2026" (rpx.js tidies it on leaving the field)
+         if (it.format && (it.type === 'number' || it.type === 'date')) {
+            return field(label(it), typedInput(it, common, inputText(it, stored), it.type === 'date' ? 'HH-BB-TTTT' : it.placeholder, it.type === 'date' ? 'numeric' : 'decimal'));
+         }
          const type = it.type === 'date' ? 'date' : it.type === 'password' ? 'password' : 'text';
          const numeric = it.type === 'number';
          return field(label(it), html`<input class="r-input${numeric ? ' r-num' : ''}" type="${type}"${numeric ? raw(' inputmode="decimal"') : ''}${common} value="${it.type === 'password' ? '' : val}"${it.placeholder ? html` placeholder="${it.placeholder}"` : ''}${it.maxLength ? html` maxlength="${it.maxLength}"` : ''}>`);
       }
    }
+}
+
+/** "2 MB" / "512 KB" */
+export const sizeText = (kb: number) => kb % 1024 === 0 ? `${kb / 1024} MB` : `${kb} KB`;
+
+/** why an uploaded file cannot be taken for this item (too large, a type it does not accept), or null */
+export function uploadProblem(it: ItemDef, up: Upload): string | null {
+   const f = it.file!;
+   if (up.truncated || up.data.length > f.maxKb * 1024) return `${nameOf(it)} terlalu besar: maksimal ${sizeText(f.maxKb)}.`;
+   if (up.data.length === 0) return `${nameOf(it)}: berkas yang dipilih kosong.`;
+   if (f.accept && !accepts(f.accept, up)) return `${nameOf(it)} harus berupa berkas ${f.accept.split(',').map(s => s.trim()).join(', ')}.`;
+   return null;
+}
+/** HTML accept rules: ".pdf" matches the file name, "image/*" and "image/png" the type the browser sent */
+function accepts(accept: string, up: Upload): boolean {
+   const name = up.filename.toLowerCase(), mime = up.mimetype.toLowerCase();
+   return accept.split(',').map(s => s.trim().toLowerCase()).filter(Boolean).some(a =>
+      a.startsWith('.') ? name.endsWith(a) : a.endsWith('/*') ? mime.startsWith(a.slice(0, -1)) : mime === a);
+}
+/** URL that sends the file stored for a file item (the row the form shows) */
+export const fileUrl = (ctx: Ctx, page: PageDef, it: ItemDef) => `${appBase(ctx.app)}/${page.no}/file/${encodeURIComponent(it.name)}`;
+
+/** a text box for a formatted number or date: data-format tells rpx.js how to tidy it */
+function typedInput(it: ItemDef, common: SafeHtml, value: string, placeholder: string | null, mode: string): SafeHtml {
+   const num = it.type === 'number';
+   return html`<input class="r-input${num ? ' r-num' : ''}" type="text" inputmode="${mode}" autocomplete="off" data-format="${it.format!}"${common} value="${value}"${placeholder ? html` placeholder="${placeholder}"` : ''}>`;
+}
+/** the stored value as the user reads it; a value that is not stored-shaped (a rejected entry) is shown as typed */
+function inputText(it: ItemDef, stored: string | null): string {
+   if (stored === null) return '';
+   // a numeric(12,2) column gives "8500000.00": an integer field shows "8.500.000"
+   if (it.type === 'number') return numberToId(it.format === 'integer' ? stored.replace(/\.0+$/, '') : stored);
+   return formatValue(stored, it.format ?? null);
 }
 
 /** What a read-only item shows: the display value of list items, Ya/Tidak for switches, formatted dates. */

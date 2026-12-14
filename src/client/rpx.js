@@ -353,6 +353,42 @@
     }
   });
 
+  // Formatted entry fields (data-format): numbers are typed and shown as read in id-ID ("7.250.000", "1.234,5"),
+  // dates as "13-12-2026". On leaving the field the value is tidied; the server reads the same shapes.
+  const idNumberParse = (v) => {
+    const s = v.trim().replace(/\s/g, '');
+    if (/^[+-]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) return s.replace(/\./g, '').replace(',', '.');
+    if (/^[+-]?\d+,\d+$/.test(s)) return s.replace(',', '.');
+    return /^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(s) ? s : null;
+  };
+  const idNumberShow = (v) => {
+    const m = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(v);
+    if (!m) return v;
+    const int = m[2].replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
+    return (m[1] === '-' ? '-' : '') + int + (m[3] ? ',' + m[3] : '');
+  };
+  const tidyFormatted = (el) => {
+    const f = el.dataset.format;
+    if (!el.value.trim()) return;
+    if (f === 'number' || f === 'integer') {
+      const n = idNumberParse(el.value);
+      if (n !== null) el.value = idNumberShow(n);
+    } else if (f === 'date' || f === 'datetime') {
+      // "13122026" or "13/12/2026" -> "13-12-2026"
+      const m = /^(\d{1,2})[-/. ]?(\d{1,2})[-/. ]?(\d{4})(?:[ T]?(\d{1,2}):?(\d{2}))?$/.exec(el.value.trim());
+      if (m) el.value = m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') + '-' + m[3] + (m[4] !== undefined && f === 'datetime' ? ' ' + m[4].padStart(2, '0') + ':' + m[5] : '');
+    }
+  };
+  document.addEventListener('focusout', (e) => {
+    if (e.target instanceof HTMLInputElement && e.target.dataset.format) tidyFormatted(e.target);
+  });
+  // typing a date: the dashes come by themselves after day and month (not when deleting)
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (!(el instanceof HTMLInputElement) || !/^date/.test(el.dataset.format || '') || (e.inputType || '').startsWith('delete')) return;
+    if (/^\d{2}$/.test(el.value) || /^\d{2}-\d{2}$/.test(el.value)) el.value += '-';
+  });
+
   // builder import: a chosen (or dropped) YAML file is read into the spec textarea; the form itself stays urlencoded
   const specText = (form) => form && form.querySelector('textarea[name="spec"]');
   const loadSpecFile = (form, file) => {
@@ -852,7 +888,9 @@
     input.className = 'r-input r-grid__editor';
     input.setAttribute('aria-label', col.label + ', baris ' + rowLabel(g, td.parentElement));
     if (col.required) input.setAttribute('aria-required', 'true');
-    input.value = typed !== undefined ? typed : td.dataset.value;
+    // a number column shown as id-ID is edited as id-ID too; the server reads "7.250.000" and "1.234,5"
+    const idNum = col.edit === 'number' && (col.format === 'number' || col.format === 'integer');
+    input.value = typed !== undefined ? typed : idNum ? idNumberShow(td.dataset.value) : td.dataset.value;
     g.editing = { td, input, before: td.dataset.value };
     td.classList.add('r-grid__cell--editing');
     td.textContent = '';
@@ -866,6 +904,9 @@
     g.editing = null;
     let v = keep ? e.input.value : e.before;
     if (keep && e.input.tagName !== 'TEXTAREA') v = v.trim();
+    // id-ID typing goes back to the stored shape, so an untouched cell stays unchanged
+    const col = g.cols.get(e.td.dataset.col);
+    if (keep && v && col && col.edit === 'number' && (col.format === 'number' || col.format === 'integer')) v = idNumberParse(v) ?? v;
     if (v !== e.before) clearCellProblem(e.td);
     e.td.dataset.value = v;
     e.td.classList.remove('r-grid__cell--editing');

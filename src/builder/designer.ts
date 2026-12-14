@@ -61,6 +61,8 @@ const LABELS: Record<string, string> = {
    edit: 'Cara mengedit sel (grid)', entries: 'Entri list', regions: 'Region yang ditampilkan', remember: 'Ingat tab terakhir',
    'source.plpgsql': 'Sumber: kode PL/pgSQL (mengembalikan HTML)', operations: 'Operasi baris (grid)', column: 'Kolom grid',
    'master.region': 'Grid master', 'master.column': 'Kolom penghubung ke master',
+   'file.filename_column': 'Berkas: kolom nama berkas', 'file.mime_column': 'Berkas: kolom tipe (MIME)',
+   'file.max_size_kb': 'Berkas: ukuran maksimal (KB)', 'file.accept': 'Berkas: tipe yang diterima',
 };
 // help in the builder's language; the schema's own descriptions are written for spec authors
 const HELP: Record<string, string> = {
@@ -68,7 +70,12 @@ const HELP: Record<string, string> = {
    cascade: 'Daftar item induk, mis. [P4_DEPTNO]. Bila induk berubah, pilihan item ini dimuat ulang dan nilainya dikosongkan.',
    null_display: 'Teks pilihan kosong pada select atau popup LOV.',
    on_value: 'Checkbox/switch: nilai saat aktif (bawaan Y).', off_value: 'Checkbox/switch: nilai saat nonaktif (bawaan N).',
-   inline: 'Radio/checkbox group: pilihan berjajar ke samping.', format: 'Cara nilai ditampilkan (display only dan kolom report).',
+   inline: 'Radio/checkbox group: pilihan berjajar ke samping.',
+   format: 'Display only dan kolom report: cara nilai ditampilkan. Item number (number/integer), date (date), datetime (datetime): diketik dan ditampilkan seperti dibaca, mis. 7.250.000 atau 13-12-2026.',
+   'file.filename_column': 'Item file: kolom teks di tabel form untuk nama berkas. Nama ini menjadi tautan unduh di form.',
+   'file.mime_column': 'Item file: kolom teks untuk tipe berkas yang dikirim browser (mis. image/png). Dipakai saat berkas diunduh.',
+   'file.max_size_kb': 'Item file: berkas lebih besar dari ini ditolak dengan pesan. Bawaan 2048 (2 MB), paling besar 20480 (20 MB).',
+   'file.accept': 'Item file: tipe yang diterima, seperti atribut accept HTML: .pdf,.docx atau image/*. Kosong = semua tipe.',
    read_only: 'Bila kondisi ini terpenuhi, item tampil sebagai teks dan nilai kirimannya diabaikan. Contoh: item_not_null: P2_ID',
    condition: 'Komponen hanya tampil/jalan bila kondisi terpenuhi. Contoh: item_not_null: P2_ID, atau request_in: [SIMPAN, HAPUS]',
    'sort.column': 'Interactive Report: urutan awal sampai pengguna memilih yang lain.',

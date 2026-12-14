@@ -161,6 +161,14 @@ select.r-input { appearance: none; padding-right: 32px; background-image: var(--
 .r-input:disabled { background: var(--r-color-surface-sunken); color: var(--r-color-text-muted); cursor: not-allowed; }
 .r-input[readonly] { background: var(--r-color-surface-sunken); border-color: var(--r-color-border); }
 .r-input.r-num { text-align: right; }
+/* file box: the browser's own button styled like a secondary button, the chosen name beside it */
+.r-input.r-input--file { height: auto; min-height: var(--r-control-h-md); padding: var(--r-space-2); cursor: pointer; }
+.r-input.r-input--file::file-selector-button {
+  margin-right: var(--r-space-4); height: calc(var(--r-control-h-md) - 2 * var(--r-space-2) - 2px); padding: 0 var(--r-space-4);
+  font: inherit; font-weight: 600; color: var(--r-color-text); background: var(--r-color-surface-sunken);
+  border: 1px solid var(--r-color-border-strong); border-radius: var(--r-radius-sm); cursor: pointer;
+}
+.r-file__note a { font-weight: 600; }
 .r-display { min-height: var(--r-control-h-md); display: flex; align-items: center; color: var(--r-color-text); }
 .r-input-group { display: flex; }
 .r-input-group > .r-input { border-top-right-radius: 0; border-bottom-right-radius: 0; }

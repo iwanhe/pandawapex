@@ -8,7 +8,7 @@ import { formatValue, renderInteractiveReport } from './ir.ts';
 import { renderChart } from './chart.ts';
 import { renderCollection } from './collection.ts';
 import { renderGrid } from './grid.ts';
-import { absentMeansEmpty, checkValue, itemsHtml, postedValue, shownText, typeChecks } from './items.ts';
+import { absentMeansEmpty, checkValue, itemsHtml, postedValue, shownText, typeChecks, uploadProblem } from './items.ts';
 import { attrIf, html, raw, type SafeHtml } from './html.ts';
 import type { ButtonDef, DaActionDef, ItemDef, NavDef, PageDef, ProcessDef, RegionDef, Target, ValidationDef } from './model.ts';
 import {
@@ -266,7 +266,7 @@ export async function renderPage(ctx: Ctx, page: PageDef, rs: RenderState): Prom
    }
 
    const title = substitute(page.title ?? page.name, values(ctx), false);
-   const formBody = html`<form method="post" action="${appBase(ctx.app)}/${page.no}${rs.dialog ? '?dialog=1' : ''}" novalidate>
+   const formBody = html`<form method="post" action="${appBase(ctx.app)}/${page.no}${rs.dialog ? '?dialog=1' : ''}"${page.items.some(i => i.type === 'file') ? raw(' enctype="multipart/form-data"') : ''} novalidate>
          <input type="hidden" name="__csrf" value="${ctx.session.csrf}">
          <input type="hidden" name="__sid" value="${await issueSubmitToken(ctx.pool, ctx.session, page.no)}">
          <input type="hidden" name="__ps" value="${formState(ctx, page, rendered)}">
@@ -309,10 +309,23 @@ function formColumns(region: RegionDef): ItemDef[] {
    return region.items.filter(i => i.column);
 }
 
+/**
+ * What the form reads of a column. A file (bytea) is not read whole: its checksum and file name stand for it, so the
+ * row version still notices a replaced file and the session keeps only the name.
+ */
+function readExpr(i: ItemDef): string {
+   if (i.type !== 'file') return quoteIdent(i.column!);
+   const col = quoteIdent(i.column!);
+   const name = i.file?.nameColumn ? `${quoteIdent(i.file.nameColumn)}::text` : 'null';
+   return `case when ${col} is null then null else md5(${col}) || ':' || coalesce(${name}, '') end`;
+}
+/** the value a file item keeps in the session: the stored file's name ("berkas" when the table keeps no name) */
+const fileLabel = (v: string | null) => v === null ? null : (v.slice(33) || 'berkas');
+
 async function readRow(c: pg.PoolClient, region: RegionDef, pkVals: (string | null)[], lock: boolean): Promise<(string | null)[] | null> {
    const cols = formColumns(region);
    const pks = cols.filter(i => i.pk);
-   const sql = `select ${cols.map(i => quoteIdent(i.column!)).join(', ')} from ${quoteQualified(region.source!)}
+   const sql = `select ${cols.map(readExpr).join(', ')} from ${quoteQualified(region.source!)}
                 where ${pks.map((i, n) => `${quoteIdent(i.column!)} = $${n + 1}`).join(' and ')}${lock ? ' for update' : ''}`;
    const r = await c.query({ text: sql, values: pkVals, rowMode: 'array' });
    return r.rowCount ? (r.rows[0] as unknown[]).map(toText) : null;
@@ -335,6 +348,40 @@ function versionMatches(ctx: Ctx, page: PageDef, region: RegionDef, token: strin
 
 export class LostUpdateError extends Error {}
 
+/**
+ * GET .../:page/file/:item: the file stored for a file item, from the row the form shows (the key items in the session),
+ * for users who may open the page and see the item. Read with the workspace role like every form read.
+ */
+export async function storedFile(ctx: Ctx, page: PageDef, itemName: string): Promise<{ data: Buffer; filename: string; mime: string }> {
+   const it = page.items.find(i => i.name === itemName && i.type === 'file' && i.column);
+   const region = it && page.regions.find(r => r.id === it.regionId && r.type === 'form' && r.source);
+   if (!it || !region) throw new HttpError(404, 'Berkas tidak ditemukan', 'Item ini tidak menyimpan berkas.');
+   const pks = formColumns(region).filter(i => i.pk);
+   const pkVals = pks.map(i => ctx.session.state.get(i.name) ?? null);
+   const c = await ctx.pool.connect();
+   const ev = new Evaluator(c, ctx);
+   try {
+      await c.query('begin');
+      await enterUserCode(c, userCtx(ctx));
+      const denial = await ev.pageDenial(page);
+      if (denial) throw new HttpError(403, 'Akses ditolak', denial.errorMsg);
+      if (!(await ev.allows(region)) || !(await ev.allows(it))) throw new HttpError(403, 'Akses ditolak', 'Anda tidak berhak membuka berkas ini.');
+      if (!pks.length || pkVals.some(x => x === null)) throw new HttpError(404, 'Berkas tidak ditemukan', 'Belum ada data yang dibuka di formulir ini.');
+      const f = it.file!;
+      const r = await c.query(
+         `select ${quoteIdent(it.column!)}, ${f.nameColumn ? `${quoteIdent(f.nameColumn)}::text` : 'null'}, ${f.mimeColumn ? `${quoteIdent(f.mimeColumn)}::text` : 'null'}
+            from ${quoteQualified(region.source!)} where ${pks.map((i, n) => `${quoteIdent(i.column!)} = $${n + 1}`).join(' and ')}`,
+         pkVals);
+      const row = r.rows[0] ? Object.values(r.rows[0]) as [Buffer | null, string | null, string | null] : null;
+      if (!row?.[0]) throw new HttpError(404, 'Berkas tidak ditemukan', 'Data ini belum menyimpan berkas.');
+      return { data: row[0], filename: row[1] || `${it.name.toLowerCase()}`, mime: row[2] || 'application/octet-stream' };
+   } finally {
+      await c.query('rollback').catch(() => {});
+      c.release();
+      await ev.flush();
+   }
+}
+
 async function formInit(c: pg.PoolClient, ctx: Ctx, page: PageDef, p: ProcessDef):
       Promise<{ values: Record<string, string | null>; version: string | null; staticId: string }> {
    const region = page.regions.find(r => r.id === p.regionId)!;
@@ -344,7 +391,7 @@ async function formInit(c: pg.PoolClient, ctx: Ctx, page: PageDef, p: ProcessDef
    if (pkVals.some(x => x === null)) return { values: out, version: null, staticId: region.staticId };   // new record
    const row = await readRow(c, region, pkVals, false);
    if (!row) throw new Error('Data yang diminta tidak ditemukan (mungkin sudah dihapus).');
-   cols.forEach((it, n) => { out[it.name] = row[n]; });
+   cols.forEach((it, n) => { out[it.name] = it.type === 'file' ? fileLabel(row[n]) : row[n]; });
    return { values: out, version: versionToken(ctx, page, region, row), staticId: region.staticId };
 }
 
@@ -669,8 +716,20 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
 
    // 3. posted values -> session state: only items that were rendered; restricted & display-only are ignored
    const posted: Record<string, string | null> = {};
+   const fileErrors: { item: string; message: string }[] = [];
+   const fileBefore: Record<string, string | null> = {};
    for (const it of page.items) {
       if (!rendered.items.has(it.name) || it.type === 'display_only' || it.protection === 'restricted') continue;
+      if (it.type === 'file') {
+         // no file chosen: the stored one stays. A chosen file must fit the item's size and type; its name is the item value
+         const up = ctx.uploads?.get(it.name);
+         if (!up) continue;
+         const problem = uploadProblem(it, up);
+         if (problem) { fileErrors.push({ item: it.name, message: problem }); ctx.uploads!.delete(it.name); continue; }
+         fileBefore[it.name] = ctx.session.state.get(it.name) ?? null;
+         posted[it.name] = up.filename;
+         continue;
+      }
       // unticked boxes and unchosen radio groups are not sent at all: for those, absent means empty / off
       if (!(it.name in body) && !absentMeansEmpty(it)) continue;
       posted[it.name] = postedValue(it, (body as Record<string, unknown>)[it.name]);
@@ -678,7 +737,7 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
    await saveState(ctx.pool, ctx.session, posted);
 
    // 4. authorization re-check, after-submit computations, validations (read-only transaction)
-   const errors: { item: string | null; message: string }[] = [];
+   const errors: { item: string | null; message: string }[] = [...fileErrors];
    {
       const c = await ctx.pool.connect();
       const ev = new Evaluator(c, ctx, request);
@@ -703,6 +762,8 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
       await ev.flush();
    }
    if (errors.length) {
+      // a chosen file is not kept across a failed submit (the browser cannot refill a file box): back to what is stored
+      if (Object.keys(fileBefore).length) await saveState(ctx.pool, ctx.session, fileBefore);
       return { status: 422, html: await renderPage(ctx, page, { runBeforeHeader: false, errors, rowVersions: postedVersions(page, body), dialog }) };
    }
 
@@ -864,10 +925,18 @@ async function runProcess(c: pg.PoolClient, ctx: Ctx, page: PageDef, p: ProcessD
 
    const region = page.regions.find(r => r.id === p.regionId)!;
    const table = quoteQualified(region.source!);
-   const cols = region.items.filter(i => i.column && i.type !== 'display_only');
+   const cols = region.items.filter(i => i.column && i.type !== 'display_only' && i.type !== 'file');
    const pks = cols.filter(i => i.pk);
    const pkVals = pks.map(i => state(i.name));
-   const nonPk = cols.filter(i => !i.pk);
+   // column = value pairs written besides the key: the items, plus each newly uploaded file (data, name, type)
+   const assign: { column: string; value: unknown }[] = cols.filter(i => !i.pk).map(i => ({ column: i.column!, value: state(i.name) }));
+   for (const it of region.items) {
+      const up = it.type === 'file' && it.column ? ctx.uploads?.get(it.name) : undefined;
+      if (!up) continue;
+      assign.push({ column: it.column!, value: up.data });
+      if (it.file?.nameColumn) assign.push({ column: it.file.nameColumn, value: up.filename });
+      if (it.file?.mimeColumn) assign.push({ column: it.file.mimeColumn, value: up.mimetype });
+   }
    const where = pks.map((i, n) => `${quoteIdent(i.column!)} = $${n + 1}`).join(' and ');
 
    if (pkVals.every(x => x !== null)) {
@@ -888,18 +957,19 @@ async function runProcess(c: pg.PoolClient, ctx: Ctx, page: PageDef, p: ProcessD
    }
    if (pkVals.some(x => x === null)) {
       // insert: omit null columns so column defaults / identity apply
-      const withVal = cols.filter(i => state(i.name) !== null);
+      const withVal = [...pks.filter(i => state(i.name) !== null).map(i => ({ column: i.column!, value: state(i.name) as unknown })),
+                       ...assign.filter(a => a.value !== null)];
       const sql = withVal.length
-         ? `insert into ${table} (${withVal.map(i => quoteIdent(i.column!)).join(', ')}) values (${withVal.map((_, n) => `$${n + 1}`).join(', ')})`
+         ? `insert into ${table} (${withVal.map(a => quoteIdent(a.column)).join(', ')}) values (${withVal.map((_, n) => `$${n + 1}`).join(', ')})`
          : `insert into ${table} default values`;
-      const r = await c.query({ text: `${sql} returning ${pks.map(i => quoteIdent(i.column!)).join(', ')}`, values: withVal.map(i => state(i.name)), rowMode: 'array' });
+      const r = await c.query({ text: `${sql} returning ${pks.map(i => quoteIdent(i.column!)).join(', ')}`, values: withVal.map(a => a.value), rowMode: 'array' });
       const out: Record<string, string | null> = {};
       pks.forEach((i, n) => { out[i.name] = toText(r.rows[0][n]); });
       return out;
    }
-   if (!nonPk.length) return {};
-   const sets = nonPk.map((i, n) => `${quoteIdent(i.column!)} = $${pks.length + n + 1}`).join(', ');
-   const r = await c.query(`update ${table} set ${sets} where ${where}`, [...pkVals, ...nonPk.map(i => state(i.name))]);
+   if (!assign.length) return {};
+   const sets = assign.map((a, n) => `${quoteIdent(a.column)} = $${pks.length + n + 1}`).join(', ');
+   const r = await c.query(`update ${table} set ${sets} where ${where}`, [...pkVals, ...assign.map(a => a.value)]);
    if (!r.rowCount) throw new Error('Data sudah tidak ada (mungkin dihapus pengguna lain).');
    return {};
 }

@@ -562,3 +562,21 @@ desktop pada aplikasi uji **Uji Grid**: satu bug dan empat catatan tampilan, sem
 
 Verifikasi: `npm test` 333/333 (tes wizard grid diperluas), e2e 170/170 (+B4-H3 × 2 viewport), typecheck bersih. Screenshot
 A2 dari sesi 2–3 (sebelumnya hanya dibuat di CI) ikut disimpan.
+
+## Format isian, upload berkas, state grid per halaman (2026-12-14), done
+
+| bagian | isi |
+| --- | --- |
+| Format isian | `format` kini juga berlaku untuk item `number` (number/integer), `date` (date), `datetime` (datetime). Server menormalkan `7.250.000`, `1.234,5`, `13-12-2026`, `13/12/2026 08:30` sebelum pemeriksaan dan penyimpanan; kotak isian menampilkan nilai tersimpan dalam bentuk id-ID. `rpx.js` merapikan angka saat pindah field dan menambah tanda pisah tanggal saat mengetik. Kolom grid `format: number|integer` membaca dan mengedit dengan cara yang sama |
+| Upload berkas | item `file` (padanan File Browse + BLOB column): form menjadi multipart (`@fastify/multipart`, dibaca setelah cek sesi), berkas disimpan ke kolom `bytea` bersama nama dan MIME, batas ukuran per item (bawaan 2 MB, maks 20 MB) dan `accept`. Versi baris memakai `md5` berkas, jadi penggantian oleh orang lain terdeteksi. Unduh lewat `GET …/:page/file/:item` untuk baris yang sedang dibuka, selalu sebagai attachment |
+| BUG-014 | kunci state grid/IR di sesi kini memuat nomor halaman |
+| Contoh emp | halaman 2: gaji `format: integer`, tanggal masuk `format: date`, item **Foto** (kolom `foto`, `foto_nama`, `foto_mime` di `seed.sql`) |
+| Builder | properti **Berkas: …** dan bantuan **Format** di Page Designer (dibangkitkan dari skema) |
+
+Lebih sulit dari perkiraan: kolom `numeric(12,2)` mengembalikan `8500000.00`, sehingga simpan ulang form tanpa perubahan
+sempat ditolak sebagai "bukan bilangan bulat". Item integer kini menampilkan tanpa `,00` dan menerima `.00` tersimpan.
+Yang belum: wizard belum membuat item file untuk kolom `bytea`; menghapus berkas tanpa menggantinya; versi pada alamat
+`rpx.js` (ditunda, tetap Ctrl+F5).
+
+Verifikasi: `npm test` 363/363, e2e 174/174 (+F04-I4, F04-I5 × 2 viewport), typecheck bersih. Screenshot
+`A2-format-foto-1440.png` dan `-390.png`.

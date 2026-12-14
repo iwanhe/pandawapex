@@ -16,7 +16,8 @@ export interface IrFilter { col: string; op: string; val: string | null }
 export interface IrState { q: string; sort: { col: string; dir: 'asc' | 'desc' } | null; filters: IrFilter[]; page: number }
 
 const EMPTY: IrState = { q: '', sort: null, filters: [], page: 1 };
-export const stateKey = (r: RegionDef) => `__ir_${r.staticId}`;
+/** a report's search/sort/filters, per page: two pages may use the same static id (e.g. grid_karyawan) */
+export const stateKey = (r: RegionDef) => `__ir_${r.pageNo}_${r.staticId}`;
 /** a fresh report: the region's default sort, nothing else */
 const initial = (r: RegionDef): IrState => ({ ...EMPTY, sort: r.defaultSort, filters: [] });
 export const P = (r: RegionDef, k: string) => `${r.staticId}__${k}`;

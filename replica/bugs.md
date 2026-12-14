@@ -17,6 +17,7 @@ Hanya yang sudah direproduksi. Run: 2026-11-13, Chrome (system) 1440px & 390px, 
 | BUG-011 | S3 | Builder: teks dari kotak isian tersimpan dengan baris CRLF; ekspor YAML jadi string ber-`\r` | fixed in PR #27 |
 | BUG-012 | S3 | Region atau item dengan lebar kolom 1, 2, 5, 7, 10, atau 11 menyusut jadi satu kolom grid | fixed in PR #29 |
 | BUG-013 | S3 | Wizard Tambah halaman: jenis Kartu dengan Query SQL tidak memunculkan kotak query | fixed in PR #35 |
+| BUG-014 | S3 | Pilihan baris grid master (dan pencarian/halaman grid) terbawa ke halaman lain yang memakai static ID sama | fixed in PR #36 |
 
 Tidak ada S1/S2 yang terbuka.
 
@@ -240,6 +241,23 @@ Suspected cause: markup sudah menandai pilihan sumber untuk `report cards`, teta
 sumber bila jenisnya `report`.
 Status: fixed in PR #35. `rpx.js` kini membaca jenis yang memakai pilihan sumber dari markup (`data-source-choice`).
 
+### BUG-014: Pilihan baris grid master terbawa ke halaman lain dengan static ID sama
+
+- Severity: S3 (grid detail di halaman lain menampilkan anggota baris yang dipilih di halaman pertama; jalan lain: pilih ulang)
+- Flow / case: F-IG master-detail / cek browser setelah PR #35
+- Screen: Interactive Grid master-detail (aplikasi uji **Uji Grid**, halaman dari wizard)
+- Build: `14e0d32`
+
+Steps
+1. Di halaman A (grid master `master`, grid detail `detail`), pilih departemen **Keuangan**.
+2. Buka halaman B buatan wizard yang juga memakai static ID `master`/`detail`.
+
+Expected: halaman B mulai dari baris master pertamanya sendiri.
+Actual: halaman B langsung memilih Keuangan; pencarian, urutan, dan halaman grid juga ikut.
+Evidence: browser bawaan Claude desktop; `test/grid-master.test.ts` "the same static ids on another page keep their own selection".
+Suspected cause: kunci state sesi hanya memakai static ID (`__gsel_<sid>`, `__ir_<sid>`), padahal static ID unik per halaman, bukan per aplikasi.
+Status: fixed in PR #36. Kunci kini `__gsel_<halaman>_<sid>`, `__gmaster_<halaman>_<sid>`, `__ir_<halaman>_<sid>`.
+
 ## To check (belum direproduksi sebagai bug)
 
 - ~~**Pesan pemeriksaan spec masih berbahasa Inggris**~~: **ditangani sebagian 2026-11-30.** Pesannya tetap sama dengan `rpx app check` (satu bahasa untuk CLI dan builder, nama kunci YAML tetap terbaca). Di bawah setiap daftar masalah spec di builder (Page Designer, Tambah halaman, Impor) kini ada keterangan berbahasa Indonesia dan daftar arti istilah yang paling sering muncul. Terjemahan penuh ke-82 pesan menunggu keputusan.
@@ -248,9 +266,9 @@ Status: fixed in PR #35. `rpx.js` kini membaca jenis yang memakai pilihan sumber
 - **Query SQL report di wizard Create Page hanya dideskripsikan** (`limit 0`), tidak dijalankan. Query yang lambat (`pg_sleep`) tetap diterima dan baru dihentikan saat runtime oleh `statement_timeout` 30 detik. Disengaja, tapi developer tidak mendapat peringatan saat membuat halaman.
 - ~~**Isian hilang saat session kedaluwarsa**~~ (F04-E7): **ditangani 2026-11-15** dengan cara yang sama (keep-alive berbasis aktivitas, juga di dalam form dialog). Yang tersisa: form yang ditinggal lebih dari batas idle tetap kehilangan isiannya.
 - ~~**Access log memuat argumen URL**~~: **ditangani 2026-11-15.** Log akses hanya mencatat nama argumen, nilainya diganti `*`.
-- **Format angka** di report memakai `to_char` + `replace` di SQL contoh. Format mask per item (M3) harus menggantikan pola ini.
+- ~~**Format angka** di report memakai `to_char` + `replace` di SQL contoh.~~ **ditangani**: kolom report punya `format` (M3); isian item berformat menyusul di PR #36.
 - **Switch pada kolom boolean yang boleh null**: nilai `null` tampil sebagai "off" dan tersimpan sebagai `N` (false) saat form disimpan. Untuk kolom `not null` (contoh: `aktif`) tidak masalah. Untuk kolom nullable, pakai radio Ya/Tidak/(kosong).
 - **Refresh setelah error validasi** mengirim ulang POST lama → halaman 409 "Formulir sudah dikirim". Ketikan tidak hilang di browser (Back), tapi pesannya bisa membingungkan. Perilaku token sekali pakai ini disengaja (BUG-004).
 - **Nilai checkbox group yang mengandung `:`** tidak bisa dibedakan dari pemisah. Belum ada di data contoh; spec check bisa menolak `return` ber-`:` pada LOV yang dipakai checkbox group.
-- **Angka dengan pemisah ribuan** (`7.250.000`) ditolak dengan "pakai titik untuk desimal". Pesan benar tapi bisa membingungkan user yang memang mengetik titik; pertimbangkan format mask input di Fase 2.
+- ~~**Angka dengan pemisah ribuan** (`7.250.000`) ditolak dengan "pakai titik untuk desimal".~~ **ditangani di PR #36**: item `number` dengan `format: number|integer` menerima `7.250.000` dan `1.234,5`; item tanpa format tetap memakai titik desimal.
 

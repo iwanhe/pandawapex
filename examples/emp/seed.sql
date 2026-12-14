@@ -60,3 +60,8 @@ on conflict do nothing;
 alter table karyawan add column if not exists status_kerja text not null default 'TETAP'
    check (status_kerja in ('TETAP', 'KONTRAK', 'MAGANG'));
 alter table karyawan add column if not exists keahlian text;      -- kode dipisah ':' (checkbox group)
+
+-- Setelah checkpoint 4: foto karyawan (item file). Berkasnya di bytea, nama dan tipenya di kolom sendiri.
+alter table karyawan add column if not exists foto      bytea;
+alter table karyawan add column if not exists foto_nama text;
+alter table karyawan add column if not exists foto_mime text;
