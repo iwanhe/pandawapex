@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { quoteIdent, quoteQualified, toText, enterUserCode } from './db.ts';
 import { html, raw, type SafeHtml } from './html.ts';
 import { applyParams, buildQuery, describe, formatValue, P, readState, stateKey, type Col, type IrState } from './ir.ts';
-import { checkValue, lovOptions } from './items.ts';
+import { checkValue, lovOptions, numberFromId } from './items.ts';
 import type { GridOp, ItemDef, PageDef, RegionDef } from './model.ts';
 import { sign, verify } from './checksum.ts';
 import { alert, icon } from './templates.ts';
@@ -50,7 +50,7 @@ function cellItem(r: RegionDef, col: Col, type: string): ItemDef {
       id: '', name: col.name, type: type === 'textarea' ? 'textarea' : type, label: col.label, regionId: r.id, colSpan: 12,
       required: e.required, protection: 'none', column: col.name.toLowerCase(), pk: false, defaultValue: null,
       lov: e.lov, nullDisplay: e.nullDisplay, cascade: [], onValue: 'Y', offValue: 'N', inline: false, format: col.format,
-      readOnly: null, help: null, placeholder: null, maxLength: e.maxLength, authzId: null, condition: null,
+      readOnly: null, help: null, placeholder: null, maxLength: e.maxLength, authzId: null, condition: null, file: null,
    };
 }
 
@@ -110,8 +110,9 @@ interface Loaded { cols: GridCol[]; st: IrState; rows: (string | null)[][]; hasM
 interface Selection { region: RegionDef; pk: string | null; label: string | null }
 type Load = { ok: true; value: Loaded } | { ok: false; error: SafeHtml };
 const loads = new WeakMap<View, Map<string, Promise<Load>>>();
-const selKey = (m: RegionDef) => `__gsel_${m.staticId}`;
-const shownMasterKey = (r: RegionDef) => `__gmaster_${r.staticId}`;
+// per page, like the report state: a master grid with the same static id on another page has its own selection
+const selKey = (m: RegionDef) => `__gsel_${m.pageNo}_${m.staticId}`;
+const shownMasterKey = (r: RegionDef) => `__gmaster_${r.pageNo}_${r.staticId}`;
 const failed = (msg: string): Load => ({ ok: false, error: alert('danger', 'Grid gagal dimuat.', html`<p class="r-mono">${msg}</p>`) });
 
 function loadGrid(v: View, r: RegionDef): Promise<Load> {
@@ -342,7 +343,8 @@ function readChanges(body: Record<string, unknown>, cols: GridCol[]): Change[] |
 function storedValue(col: GridCol, v: string | null): string | null {
    if (v === null) return null;
    if (col.editType === 'datetime') return v.replace('T', ' ');
-   if (col.editType === 'number') return v.trim().replace(',', '.');
+   // a column shown as id-ID (format number/integer) is typed that way too: "7.250.000", "1.234,5"
+   if (col.editType === 'number') return col.format === 'number' || col.format === 'integer' ? numberFromId(v) : v.trim().replace(',', '.');
    return v;
 }
 

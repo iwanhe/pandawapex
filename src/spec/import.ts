@@ -15,6 +15,7 @@ export interface ItemSpec {
    col_span?: number; source?: { column: string; pk?: boolean }; default?: string; lov?: LovSpec | string;
    protection?: string; max_length?: number; authorization?: string; condition?: Condition;
    cascade?: string[]; null_display?: string; on_value?: string; off_value?: string; inline?: boolean;
+   file?: { filename_column?: string; mime_column?: string; max_size_kb?: number; accept?: string };
    format?: 'number' | 'integer' | 'date' | 'datetime'; read_only?: Condition;
 }
 export interface ButtonSpec {
@@ -267,8 +268,19 @@ function checkSemantics(spec: AppSpec): void {
                p.push(`item ${it.name}: on_value / off_value only apply to checkbox and switch`);
             }
             if ((it.on_value ?? 'Y') === (it.off_value ?? 'N')) p.push(`item ${it.name}: on_value and off_value must differ`);
-            if (it.format && it.type !== 'display_only') p.push(`item ${it.name}: format only applies to display_only`);
+            // display_only shows any format; an entry field takes the format of its own type
+            const formatFor: Record<string, string[]> = { number: ['number', 'integer'], date: ['date'], datetime: ['datetime'] };
+            if (it.format && it.type !== 'display_only' && !formatFor[it.type]?.includes(it.format)) {
+               p.push(`item ${it.name}: format ${it.format} does not apply to a ${it.type} item (number: number/integer, date: date, datetime: datetime, display_only: any)`);
+            }
             if (it.source && r.type !== 'form') p.push(`item ${it.name}: source.column only allowed inside a form region`);
+            if (it.file && it.type !== 'file') p.push(`item ${it.name}: file settings only apply to a file item`);
+            if (it.type === 'file') {
+               // the upload goes into a bytea column of the form's table; there is no other place to keep it
+               if (r.type !== 'form' || !it.source) p.push(`item ${it.name}: a file item belongs in a form region with source.column (a bytea column)`);
+               if (it.source?.pk) p.push(`item ${it.name}: a file item cannot be the primary key`);
+               if (it.default !== undefined) p.push(`item ${it.name}: a file item has no default`);
+            }
             if (r.type === 'interactive_report') p.push(`item ${it.name}: interactive reports have their own search; put items in another region`);
          }
          const btn = new Set<string>();
@@ -494,14 +506,14 @@ function checkDynamicActions(page: PageSpec, onPage: Map<string, ItemSpec>, p: s
          for (const n of a.items_to_submit ?? []) {
             const it = onPage.get(n);
             if (!it) item('items_to_submit', n);
-            else if (it.type === 'display_only' || (it.type === 'hidden' && it.protection !== 'unrestricted')) {
+            else if (it.type === 'display_only' || it.type === 'file' || (it.type === 'hidden' && it.protection !== 'unrestricted')) {
                p.push(`${where}: item ${n} (${it.type}) cannot be submitted from the browser`);
             }
          }
          for (const n of a.items_to_return ?? []) {
             const it = onPage.get(n);
             if (!it) item('items_to_return', n);
-            else if (it.type === 'popup_lov' || (it.type === 'hidden' && it.protection !== 'unrestricted')) {
+            else if (it.type === 'popup_lov' || it.type === 'file' || (it.type === 'hidden' && it.protection !== 'unrestricted')) {
                p.push(`${where}: item ${n} (${it.type}) cannot be returned to the browser`);
             }
          }
@@ -677,7 +689,8 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
                 it.protection === 'restricted' ? 'restricted' : it.protection === 'unrestricted' ? 'unrestricted' : 'checksum_session',
                 { help: it.help ?? null, placeholder: it.placeholder ?? null, max_length: it.max_length ?? null,
                   null_display: it.null_display ?? null, on_value: it.on_value ?? null, off_value: it.off_value ?? null,
-                  inline: it.inline ?? false, read_only: it.read_only ?? null },
+                  inline: it.inline ?? false, read_only: it.read_only ?? null,
+                  file: it.file ? { ...it.file, filename_column: it.file.filename_column?.toLowerCase(), mime_column: it.file.mime_column?.toLowerCase() } : null },
                 it.condition ?? null, authz(it.authorization),
                 typeof it.lov === 'string' ? lovIds.get(it.lov)! : null, it.cascade ?? [], it.format ?? null]);
             iseq += 10;

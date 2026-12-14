@@ -105,11 +105,18 @@ pages:
             source: { column: deptno }
             lov: DEPARTEMEN
             null_display: "- Pilih departemen -"
-          - { name: P2_TGL_MASUK, type: date, label: Tanggal masuk, required: true, col_span: 6, source: { column: tgl_masuk } }
-          - { name: P2_GAJI, type: number, label: Gaji per bulan (Rp), required: true, col_span: 6, help: Angka tanpa titik pemisah ribuan., source: { column: gaji } }
+          - { name: P2_TGL_MASUK, type: date, format: date, label: Tanggal masuk, required: true, col_span: 6, help: "Ketik tanggal seperti 13-12-2026; tanda pisah muncul sendiri.", source: { column: tgl_masuk } }
+          - { name: P2_GAJI, type: number, format: integer, label: Gaji per bulan (Rp), required: true, col_span: 6, help: "Boleh pakai titik ribuan, mis. 7.250.000.", source: { column: gaji } }
           - { name: P2_AKTIF, type: switch, label: Aktif, col_span: 6, default: "Y", source: { column: aktif } }
           - { name: P2_STATUS_KERJA, type: radio, label: Status kerja, lov: STATUS_KERJA, inline: true, required: true, default: TETAP, col_span: 6, source: { column: status_kerja } }
           - { name: P2_KEAHLIAN, type: checkbox_group, label: Keahlian, lov: KEAHLIAN, inline: true, col_span: 12, source: { column: keahlian } }
+          - name: P2_FOTO
+            type: file
+            label: Foto
+            col_span: 12
+            source: { column: foto }
+            file: { filename_column: foto_nama, mime_column: foto_mime, max_size_kb: 512, accept: "image/png,image/jpeg" }
+            help: PNG atau JPG.
           - { name: P2_MASA_KERJA, type: display_only, label: Masa kerja, col_span: 6, condition: { item_not_null: P2_EMPNO } }
         buttons:
           - { name: BATAL, label: Batal, action: close_dialog, style: ghost }

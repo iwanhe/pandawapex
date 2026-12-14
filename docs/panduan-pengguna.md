@@ -732,6 +732,89 @@ tampil di region detail.
 
 Yang belum ada (akan datang): proses halaman PL/pgSQL yang berjalan per baris grid.
 
+### Isian angka/tanggal berformat dan upload berkas
+
+Dua hal yang sering diminta pengguna form: mengetik angka seperti yang biasa dibaca (`7.250.000`) dan melampirkan
+berkas. Contohnya ada di aplikasi emp, halaman 2 (*Form karyawan*): **Gaji per bulan**, **Tanggal masuk**, dan **Foto**.
+
+#### Angka dan tanggal yang diketik seperti dibaca
+
+Pasang `format` pada item `number`, `date`, atau `datetime`:
+
+```yaml
+- { name: P2_GAJI, type: number, format: integer, label: Gaji per bulan (Rp), source: { column: gaji } }
+- { name: P2_TGL_MASUK, type: date, format: date, label: Tanggal masuk, source: { column: tgl_masuk } }
+- { name: P4_BERLAKU, type: datetime, format: datetime, label: Berlaku mulai }
+```
+
+| Item | `format` | Pengguna mengetik | Disimpan |
+| --- | --- | --- | --- |
+| `number` | `integer` | `7.250.000` atau `7250000` | `7250000` (desimal ditolak: "harus bilangan bulat") |
+| `number` | `number` | `1.234,5`, `1234,5`, atau `1234.5` | `1234.5` |
+| `date` | `date` | `13-12-2026`, `13/12/2026`, `13122026`, atau `2026-12-13` | `2026-12-13` |
+| `datetime` | `datetime` | `13-12-2026 08:30` | `2026-12-13 08:30` |
+
+Aturan titik: titik dianggap pemisah ribuan hanya bila setiap kelompok berisi tiga angka (`7.250` = 7250). `12.5`
+tetap 12,5. Kotak isian menampilkan nilai tersimpan dengan cara yang sama (`8.900.000`, `08-01-2018`), dan
+`rpx.js` merapikannya saat pengguna pindah field. Tanpa JavaScript pun server menerima bentuk-bentuk di atas.
+
+Tanpa `format`, item tetap seperti sebelumnya: angka memakai titik desimal, tanggal memakai pemilih tanggal browser.
+
+Di Interactive Grid, kolom `edit: number` dengan `format: number` atau `integer` juga menerima `7.250.000,5` saat diedit.
+
+Di Page Designer: pilih item, isi properti **Format**.
+
+#### Upload berkas (item `file`)
+
+Item `file` menyimpan berkas ke kolom `bytea` di tabel form. Nama berkas dan tipenya boleh disimpan di kolom lain
+supaya bisa ditampilkan dan diunduh dengan nama aslinya.
+
+**Langkah 1. Siapkan kolom di tabel.**
+
+```sql
+alter table karyawan add column if not exists foto      bytea;
+alter table karyawan add column if not exists foto_nama text;
+alter table karyawan add column if not exists foto_mime text;
+```
+
+**Langkah 2. Tambah item di region form.**
+
+```yaml
+- name: P2_FOTO
+  type: file
+  label: Foto
+  col_span: 12
+  source: { column: foto }
+  file: { filename_column: foto_nama, mime_column: foto_mime, max_size_kb: 512, accept: "image/png,image/jpeg" }
+  help: PNG atau JPG.
+```
+
+| Properti | Arti |
+| --- | --- |
+| `source.column` | kolom `bytea` tempat isi berkas (wajib; item file hanya di region form) |
+| `file.filename_column` | kolom teks untuk nama berkas; nama ini menjadi tautan unduh |
+| `file.mime_column` | kolom teks untuk tipe berkas (mis. `image/png`) |
+| `file.max_size_kb` | ukuran maksimal dalam KB; bawaan 2048 (2 MB), paling besar 20480 (20 MB) |
+| `file.accept` | tipe yang diterima, seperti atribut `accept` HTML: `.pdf,.docx` atau `image/*`; kosong = semua |
+
+Di Page Designer: ubah **Jenis** item menjadi `file`, isi **Sumber: kolom**, lalu properti **Berkas: …**.
+
+**Langkah 3. Coba di aplikasi.** Buka form, pilih berkas, klik **Simpan**. Buka lagi: di bawah kotak berkas tampil
+"Berkas tersimpan: *nama berkas*". Klik namanya untuk mengunduh.
+
+Yang terjadi di server:
+
+- Berkas lebih besar dari `max_size_kb`, tipe di luar `accept`, atau berkas kosong ditolak dengan pesan di bawah field;
+  tidak ada yang tersimpan.
+- Simpan tanpa memilih berkas baru: berkas lama tidak berubah.
+- Bila orang lain mengganti berkas sejak form dibuka, simpan Anda ditolak (sama seperti perubahan data lain).
+- Tautan unduh hanya bekerja untuk pengguna yang boleh membuka halaman dan item itu, dan hanya untuk baris yang sedang
+  dibuka di form. Berkas selalu diunduh, tidak dibuka di browser.
+- Item file tidak bisa dipakai di `items_to_submit`/`items_to_return` dynamic action.
+
+Padanan APEX: item *File Browse* dengan *Storage Type* "BLOB column specified in Item Source attribute", plus
+*MIME Type Column* dan *Filename Column*.
+
 ### Dynamic actions (aksi di browser)
 
 Dynamic action menjalankan aksi **di browser, tanpa mengirim halaman**. Contohnya: menyembunyikan field saat pilihan
@@ -1168,6 +1251,11 @@ pengguna aplikasi (atau tombol SSO bila aplikasi memakai SSO).
 - Field wajib bertanda `*`. Kesalahan tampil di bawah field dan diringkas di atas form.
 - Bila data diubah orang lain sejak form dibuka, simpan ditolak agar perubahan orang lain tidak tertimpa. Buka ulang lalu ulangi.
 - Daftar pilihan panjang memakai dialog pencarian (popup LOV): ketik untuk menyaring, panah atas/bawah, Enter untuk memilih.
+- Angka berformat boleh diketik dengan titik ribuan dan koma desimal (`7.250.000`, `1.234,5`); saat pindah field, angka
+  dirapikan sendiri. Tanggal berformat diketik `13122026` dan tanda pisah muncul sendiri (`13-12-2026`).
+- Field berkas: klik **Choose File**/**Pilih File**, pilih berkas, lalu **Simpan**. Berkas yang sudah tersimpan tampil
+  sebagai tautan untuk diunduh. Tanpa memilih berkas baru, berkas lama tetap. Bila simpan gagal karena field lain salah,
+  pilih berkasnya lagi (browser tidak bisa mengisi ulang kotak berkas).
 
 **Sesi**: berakhir setelah lama tanpa aktivitas (bawaan 1 jam). Mengetik atau mengeklik di halaman terhitung aktivitas,
 jadi sesi tidak habis di tengah mengisi form panjang. Setelah sesi berakhir, pengguna diminta login lagi lalu kembali ke

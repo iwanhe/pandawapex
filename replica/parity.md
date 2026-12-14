@@ -1,5 +1,10 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Update setelah PR #36 (format isian, upload berkas):** feature parity **76.4** (dari 75.0), must-have **30/30**: fitur
+> File upload item *yes* (item `file` ke kolom `bytea` dengan nama/MIME, batas ukuran dan tipe, tautan unduh). Format angka
+> dan tanggal saat mengetik menambah perilaku item yang sudah dihitung. Di sensus komponen, *file browse* kini didukung
+> (dihitung ulang saat sensus berikutnya).
+
 > **Update setelah A2 sesi 3 (master-detail, builder):** feature parity **75.0** (dari 73.3), must-have **30/30**: wizard
 > Tambah halaman kini membuat halaman Interactive Grid (opsional dengan grid detail). Fitur Master-detail IG *yes*; fitur
 > Interactive Grid tetap *partial* (belum: proses PL/pgSQL khusus per baris). Sensus komponen tetap **85.2%**.

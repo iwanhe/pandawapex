@@ -32,7 +32,10 @@ export interface ItemDef {
    readOnly: Condition | null;
    help: string | null; placeholder: string | null; maxLength: number | null;
    authzId: string | null; condition: Condition | null;
+   /** file item: where the name and type go, size limit (KB) and accepted types */
+   file: FileDef | null;
 }
+export interface FileDef { nameColumn: string | null; mimeColumn: string | null; maxKb: number; accept: string | null }
 export interface LovDef { key: string; static?: { display: string; return: string }[]; sql?: string }
 export interface ButtonDef {
    name: string; label: string; action: string; target: Target | null; hot: boolean; position: string;
@@ -46,6 +49,8 @@ export interface ColumnDef {
 export interface GridEditDef { type: string | null; lov: LovDef | null; nullDisplay: string | null; required: boolean; maxLength: number | null }
 export interface RegionDef {
    id: string; staticId: string; type: string; title: string | null; sourceType: string | null; source: string | null;
+   /** the page it is on: per-page session state (search, sort, selected master row) is keyed with it */
+   pageNo: number;
    template: string; colSpan: number; newRow: boolean; pageSize: number; emptyText: string | null; maxDownloadRows: number;
    columns: ColumnDef[]; items: ItemDef[]; buttons: ButtonDef[]; condition: Condition | null; authzId: string | null;
    /** interactive report sort until the user picks one */
@@ -194,6 +199,9 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
          format: r.format_mask ?? null, readOnly: r.attributes?.read_only ?? null,
          help: r.attributes?.help ?? null, placeholder: r.attributes?.placeholder ?? null,
          maxLength: r.attributes?.max_length ?? null, authzId: r.authz_scheme_id, condition: r.condition,
+         file: r.item_type !== 'file' ? null : {
+            nameColumn: r.attributes?.file?.filename_column ?? null, mimeColumn: r.attributes?.file?.mime_column ?? null,
+            maxKb: r.attributes?.file?.max_size_kb ?? 2048, accept: r.attributes?.file?.accept ?? null },
       };
    };
    const sharedByName = new Map(lovQ.map(l => [l.name, shared.get(l.id)!]));
@@ -228,7 +236,7 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
       const items = itemsQ.filter(i => i.page_id === p.id).map(item);
       const buttons = btnQ.filter(b => b.page_id === p.id).map(button);
       const regions: RegionDef[] = regionsQ.filter(r => r.page_id === p.id).map(r => ({
-         id: r.id, staticId: r.static_id, type: r.region_type, title: r.attributes?.title ?? null,
+         id: r.id, staticId: r.static_id, pageNo: p.page_no, type: r.region_type, title: r.attributes?.title ?? null,
          sourceType: r.source_type, source: r.source, template: r.template,
          colSpan: r.grid?.col_span ?? 12, newRow: r.grid?.new_row ?? true,
          pageSize: r.attributes?.page_size ?? 15, emptyText: r.attributes?.empty_text ?? null,

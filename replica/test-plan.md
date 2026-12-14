@@ -552,3 +552,28 @@ Bagian A–C dijalankan Iwan di laptop; bagian D lewat browser bawaan Claude des
 | WZ-G3' | runtime | sel LOV rata kiri, angka tetap rata kanan | int | ✅ |
 
 Run: `npm test` 333/333, e2e 170/170 (2 skip). Bug baru: BUG-013 (S3), diperbaiki dengan tes.
+
+## Format isian, upload berkas, state grid per halaman (2026-12-14, PR #36)
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| FMT-S1 | spec | `format` sah di number (number/integer), date (date), datetime (datetime), display_only (apa saja); lainnya ditolak | int | ✅ |
+| FMT-U1 | engine | baca angka id-ID: titik hanya pemisah ribuan per tiga angka (`7.250` = 7250, `12.5` = 12,5), koma desimal | int | ✅ |
+| FMT-U2 | engine | tampil angka id-ID digit demi digit, tanpa pembulatan pecahan panjang | int | ✅ |
+| FMT-H1 | runtime | emp hal. 2: gaji tampil `8.900.000`, tanggal `08-01-2018`, kotak teks bertanda `data-format` | int | ✅ |
+| FMT-H2 | runtime | simpan tanpa perubahan = data sama; `7.250.000` / `3/2/2025` tersimpan 7250000 / 2025-02-03; bentuk polos tetap diterima | int | ✅ |
+| FMT-E1 | runtime | `1.234,5` di integer, `7,250,000`, `31-02-2025`, `besok`: pesan sesuai bentuknya, isian salah tetap di kotak | int | ✅ |
+| FMT-G1 | grid | kolom `format: number` menerima `7.250.000,5` dan `12.5` | int | ✅ |
+| F04-I4 | runtime | ketik `7250000` + Tab → `7.250.000`; ketik `03` → `03-`, lalu `03-02-2025`; tersimpan benar | e2e | ✅ |
+| FILE-S1 | spec | item file hanya di region form dengan `source.column`; bukan PK; tanpa default; `file:` hanya untuk item file; maks 20 MB | int | ✅ |
+| FILE-H1 | runtime | form ber-`enctype` multipart; kotak berkas dengan `accept` dan batas; belum ada berkas tersimpan | int | ✅ |
+| FILE-H2 | runtime | upload tersimpan (isi, nama tanpa path, MIME); form menautkan berkas; unduh = attachment, isi sama | int | ✅ |
+| FILE-H3 | runtime | simpan tanpa memilih berkas (multipart dan urlencoded) mempertahankan berkas | int | ✅ |
+| FILE-E1 | runtime | terlalu besar, tipe salah, berkas kosong: 422 dengan pesan, tidak ada yang berubah | int | ✅ |
+| FILE-E2 | runtime | field lain salah: berkas pilihan tidak disimpan dan tidak dianggap tersimpan | int | ✅ |
+| FILE-E3 | runtime | berkas diganti pengguna lain sejak form dibuka: simpan kedua ditolak (lost update) | int | ✅ |
+| FILE-N1 | security | unduh tanpa sesi 401, tanpa baris terbuka 404, item bukan file 404, pengguna tanpa hak halaman 403 | int | ✅ |
+| F04-I5 | runtime | upload 600 KB ditolak dengan pesan; PNG tersimpan; tautan mengunduh `dewi.png`; axe bersih | e2e | ✅ |
+| GM-P1 | grid | static ID sama di halaman lain: pilihan master, pencarian, dan halaman grid terpisah per halaman (BUG-014) | int | ✅ |
+
+Run: `npm test` 363/363, e2e 174/174 (2 skip), typecheck bersih. Bug baru: BUG-014 (S3), diperbaiki dengan tes.

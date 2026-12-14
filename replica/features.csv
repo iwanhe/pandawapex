@@ -37,7 +37,7 @@ IR saved reports (private/public/default),regions,should,yes,no,F05
 IR control break + aggregate + highlight,regions,should,yes,no,
 Faceted search,regions,should,yes,no,
 Cards region,regions,should,yes,partial,"A1: cards dari SQL (judul, subjudul, isi, badge, ikon/inisial, link, 1-4 per baris); belum: gambar/media, aksi per kartu, pencarian"
-File upload item,items,should,yes,no,simpan ke bytea atau object storage
+File upload item,items,should,yes,yes,"#36: item file ke kolom bytea (+ kolom nama dan MIME), batas ukuran dan tipe, tautan unduh; belum: object storage, hapus berkas tanpa mengganti"
 Export / import aplikasi sebagai spec file (YAML),lifecycle,should,yes,yes,"B1: rpx app export + Ekspor/Impor di builder, unduh versi dari riwayat; ekspor-impor bolak-balik tanpa perubahan (test/export.test.ts)"
 Page locking antar developer,builder,should,yes,partial,"B5: deteksi konflik optimistis (token versi = spec hash); simpan kedua ditolak 409 dengan isian tetap. Belum: kunci halaman eksplisit"
 Developer Toolbar + session state viewer,runtime,should,yes,no,S26
