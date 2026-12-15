@@ -7,6 +7,9 @@ import type pg from 'pg';
 export const DEV_COOKIE = 'rpx_dev';
 export const DEV_CSRF_COOKIE = 'rpx_dev_csrf';
 export const DEV_PATH = '/builder';
+/** the same session, sent to the runtime pages of the developer's workspace (/r/<ws>) for the developer toolbar */
+export const DEV_RT_COOKIE = 'rpx_dev_rt';
+export const devRtPath = (workspace: string) => `/r/${encodeURIComponent(workspace)}`;
 const SESSION_HOURS = 8;
 export const DEV_IDLE_MINUTES = 60;
 

@@ -577,3 +577,24 @@ Run: `npm test` 333/333, e2e 170/170 (2 skip). Bug baru: BUG-013 (S3), diperbaik
 | GM-P1 | grid | static ID sama di halaman lain: pilihan master, pencarian, dan halaman grid terpisah per halaman (BUG-014) | int | ✅ |
 
 Run: `npm test` 363/363, e2e 174/174 (2 skip), typecheck bersih. Bug baru: BUG-014 (S3), diperbaiki dengan tes.
+
+## Toolbar developer dan debug (2026-12-15, PR #37)
+
+Tes: `test/dev-toolbar.test.ts` (int, 8) dan `e2e/dev-toolbar.spec.ts` (DT-H1, DT-N1; desktop + mobile).
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| DT-N1 | keamanan | pengguna aplikasi saja: tanpa toolbar; alamat Session dan Debug menjawab 404 | int, e2e | ✅ |
+| DT-C1 | sesi | halaman builder menitipkan sesi developer ke `/r/<workspace>` (HttpOnly, SameSite=Lax) | int | ✅ |
+| DT-H1 | runtime | developer yang masuk builder melihat toolbar: Aplikasi, Ubah halaman N, Session, Debug, Lihat debug; tidak di dalam dialog | int, e2e | ✅ |
+| DT-N2 | keamanan | developer workspace lain: tanpa toolbar, alamat developer 404 | int | ✅ |
+| DT-S1 | session | Session state per halaman, tanpa nilai internal, kembali ke halaman; keyboard dan axe | int, e2e | ✅ |
+| DT-D1 | debug | debug nyala: tampil halaman tercatat (langkah, region dengan durasi, SQL); kirim yang gagal validasi tercatat 422 dengan pesan validasi; simpan grid tercatat dengan SQL insert; nilai yang diketik tidak pernah ada di log; debug mati: tidak ada catatan baru | int | ✅ |
+| DT-B1 | builder | Log debug: daftar, saring per halaman, rincian, 404 untuk log tak dikenal, hapus semua; tombol di beranda aplikasi | int, e2e | ✅ |
+| DT-O1 | sesi | keluar dari builder menghapus cookie toolbar; toolbar hilang | int | ✅ |
+| DT-L1 | tata letak | toolbar tidak menutupi isi terakhir halaman; axe bersih di 1440 dan 390 px | e2e | ✅ |
+
+Run: `npm test` 371/371, e2e 178/178 (2 skip), typecheck bersih. Bug baru: tidak ada. Satu temuan saat membangun: desain
+sistem sudah punya primitif `.r-devbar`; aturan baru sempat menimpanya sehingga tombol keluar layar, lalu diganti memakai
+primitif itu.
+

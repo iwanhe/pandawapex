@@ -40,8 +40,8 @@ Cards region,regions,should,yes,partial,"A1: cards dari SQL (judul, subjudul, is
 File upload item,items,should,yes,yes,"#36: item file ke kolom bytea (+ kolom nama dan MIME), batas ukuran dan tipe, tautan unduh; belum: object storage, hapus berkas tanpa mengganti"
 Export / import aplikasi sebagai spec file (YAML),lifecycle,should,yes,yes,"B1: rpx app export + Ekspor/Impor di builder, unduh versi dari riwayat; ekspor-impor bolak-balik tanpa perubahan (test/export.test.ts)"
 Page locking antar developer,builder,should,yes,partial,"B5: deteksi konflik optimistis (token versi = spec hash); simpan kedua ditolak 409 dengan isian tetap. Belum: kunci halaman eksplisit"
-Developer Toolbar + session state viewer,runtime,should,yes,no,S26
-Debug messages per page view,runtime,should,yes,no,S28
+Developer Toolbar + session state viewer,runtime,should,yes,yes,"#37 S26: toolbar di bawah halaman runtime untuk developer workspace yang masuk ke builder di browser yang sama (aplikasi, ubah halaman di Page Designer, session state per halaman dengan kata sandi disembunyikan, debug nyala/mati, lihat debug); tidak tampil di dialog. Belum: Quick Edit/klik komponen di halaman"
+Debug messages per page view,runtime,should,yes,yes,"#37 S28: debug per sesi dari toolbar; tiap permintaan (tampil, kirim, dynamic action, simpan grid) tercatat dengan langkah halaman, region, validasi, proses, branch, dan semua SQL beserta durasi; tanpa nilai item atau parameter; 500 permintaan terakhir per aplikasi; daftar dan rincian di builder (migrasi 0011)"
 Activity log (page views + timing),runtime,should,yes,no,
 Collections (padanan APEX_COLLECTION) di jsonb,runtime,should,yes,no,
 Error handling function + pesan ramah,runtime,should,yes,partial,M1: halaman error ramah + kode referensi; error handling function per app belum

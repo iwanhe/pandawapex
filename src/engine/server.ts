@@ -21,8 +21,10 @@ import { enterUserCode } from './db.ts';
 import { bindValues } from './session.ts';
 import { finishLogin, identityFrom, OidcSetupError, oidcConfiguration, startLogin } from './oidc.ts';
 import rateLimit from '@fastify/rate-limit';
-import { dialogClosed, dialogTopRedirect, errorPage, loginPage } from './templates.ts';
+import { dialogClosed, dialogTopRedirect, errorPage, loginPage, sessionStatePage } from './templates.ts';
 import { registerBuilder } from '../builder/routes.ts';
+import { DEV_RT_COOKIE, loadDevSession } from '../builder/session.ts';
+import { DebugLog } from './debug.ts';
 
 export interface ServerOptions {
    pool: pg.Pool;
@@ -82,6 +84,33 @@ const MAX_FAILED_LOGINS = 5;
 // verifying unknown users against a real hash keeps "unknown user" as slow as "wrong password"
 let dummyHash: Promise<string> | null = null;
 const getDummyHash = () => (dummyHash ??= hash(randomUUID()));
+
+/** the developer signed in to the builder for this app's workspace, in this browser (developer toolbar), or undefined */
+async function devFor(pool: pg.Pool, req: FastifyRequest, appDef: AppDef): Promise<{ username: string } | undefined> {
+   const id = req.cookies[DEV_RT_COOKIE];
+   if (!id) return undefined;
+   const s = await loadDevSession(pool, id);
+   return s && s.workspaceId === appDef.workspaceId ? { username: s.username } : undefined;
+}
+
+const debugFor = (s: Session): DebugLog | undefined => s.debugLevel > 0 ? new DebugLog() : undefined;
+
+/** run one request of a debugged session and record it (also when it fails), see debug.ts */
+async function debugged<T>(ctx: Ctx, page: PageDef, kind: string, request: string | null, fn: () => Promise<T>, status: (r: T) => number): Promise<T> {
+   if (!ctx.debug) return fn();
+   let code = 500;
+   try {
+      const r = await fn();
+      code = status(r);
+      return r;
+   } catch (e) {
+      code = e instanceof HttpError ? e.status : 500;
+      ctx.debug.log('error', e instanceof HttpError ? `${e.title}: ${e.message}` : String((e as Error).message ?? e));
+      throw e;
+   } finally {
+      await ctx.debug.save(ctx.pool, { sessionId: ctx.session.id, appId: ctx.app.id, pageNo: page.no, kind, request, username: ctx.session.username, status: code });
+   }
+}
 
 /**
  * A page form posted as multipart (it has a file item): the fields as formbody would give them, the files by item name.
@@ -377,7 +406,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
          if (dialog) return html(reply, dialogTopRedirect(loginUrl(appDef, `${appBase(appDef)}/${dialogParent(appDef, page)}`, 'expired')).value);
          return reply.redirect(loginUrl(appDef, req.url), 303);
       }
-      const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session };
+      const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session, dev: dialog ? undefined : await devFor(opts.pool, req, appDef), debug: debugFor(session) };
       const hasArgs = Object.keys(query).some(k => k === 'clear' || /^[A-Z]/.test(k));
       await applyUrlArgs(ctx, page, query);
       // drop the item arguments from the address bar after applying them (bookmark-safe, no stale checksums)
@@ -387,7 +416,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
          return reply.redirect(`${appBase(appDef)}/${page.no}${qs ? `?${qs}` : ''}`, 303);
       }
       const rs: RenderState = { runBeforeHeader: true, query, dialog };
-      const out = await renderPage(ctx, page, rs);
+      const out = await debugged(ctx, page, 'show', null, () => renderPage(ctx, page, rs), () => 200);
       // report commands (add filter, sort, ...) are applied once; the address bar keeps a clean, reloadable URL
       if (rs.irParamsApplied) return reply.redirect(`${appBase(appDef)}/${page.no}${dialog ? '?dialog=1' : ''}`, 303);
       return html(reply, out);
@@ -455,6 +484,48 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       });
    }
 
+   // developer toolbar: session state viewer and debug switch, only for a developer of this workspace (else: not found)
+   app.get('/r/:ws/:app/:page/dev/session', async (req, reply) => {
+      const appDef = await resolveApp(req);
+      const page = resolvePage(appDef, (req.params as { page: string }).page);
+      const dev = await devFor(opts.pool, req, appDef);
+      if (!dev) throw new HttpError(404, 'Halaman tidak ditemukan', 'Alamat ini hanya untuk developer workspace yang sudah masuk ke builder.');
+      const session = await loadSession(opts.pool, appDef, req.cookies[cookieName(appDef)]);
+      if (!session) return reply.redirect(`${appBase(appDef)}/${page.no}`, 303);
+      const rows = (names: string[]) => names.sort().map(n => {
+         const def = appDef.itemsByName.get(n)?.item;
+         return { name: n, value: session.state.get(n) ?? null, masked: def?.type === 'password' };
+      });
+      const keys = [...session.state.keys()];
+      const visible = keys.filter(k => !k.startsWith('__'));
+      const owner = (k: string) => appDef.itemsByName.get(k)?.page;
+      reply.header('Cache-Control', 'no-store');
+      return html(reply, sessionStatePage({
+         appName: appDef.name, pageNo: page.no, backHref: `${appBase(appDef)}/${page.no}`,
+         username: session.username, sessionShort: session.id.slice(0, 8), debugOn: session.debugLevel > 0,
+         groups: [
+            { title: `Item halaman ${page.no}`, rows: rows(visible.filter(k => owner(k) === page.no)) },
+            { title: 'Item halaman lain', rows: rows(visible.filter(k => typeof owner(k) === 'number' && owner(k) !== page.no)) },
+            { title: 'Item aplikasi dan lainnya', rows: rows(visible.filter(k => typeof owner(k) !== 'number')) },
+         ],
+         internal: keys.length - visible.length,
+      }).value);
+   });
+
+   app.post('/r/:ws/:app/:page/dev/debug', async (req, reply) => {
+      const appDef = await resolveApp(req);
+      const page = resolvePage(appDef, (req.params as { page: string }).page);
+      const dev = await devFor(opts.pool, req, appDef);
+      if (!dev) throw new HttpError(404, 'Halaman tidak ditemukan', 'Alamat ini hanya untuk developer workspace yang sudah masuk ke builder.');
+      const session = await loadSession(opts.pool, appDef, req.cookies[cookieName(appDef)]);
+      if (!session) return reply.redirect(`${appBase(appDef)}/${page.no}`, 303);
+      if (!safeEqual(session.csrf, ((req.body ?? {}) as Record<string, string>).__csrf)) {
+         throw new HttpError(403, 'Formulir kedaluwarsa', 'Formulir ini berasal dari sesi lain atau sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.');
+      }
+      await opts.pool.query('update rpx.sessions set debug_level = case when debug_level > 0 then 0 else 4 end where id = $1', [session.id]);
+      return reply.redirect(`${appBase(appDef)}/${page.no}`, 303);
+   });
+
    // dynamic actions: items to submit and execute_server_code (JSON for rpx.js)
    app.post('/r/:ws/:app/:page/da', async (req, reply) => {
       reply.header('Cache-Control', 'no-store');
@@ -469,7 +540,8 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
          return reply.code(403).send({ error: 'Halaman ini sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.' });
       }
       try {
-         const r = await callDynamicAction({ pool: opts.pool, secret: opts.secret, app: appDef, session }, page, body);
+         const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session, debug: debugFor(session) };
+         const r = await debugged(ctx, page, 'da', typeof body.da === 'string' ? body.da : null, () => callDynamicAction(ctx, page, body), x => x.status);
          return reply.code(r.status).send(r.body);
       } catch (e) {
          if (e instanceof HttpError) return reply.code(e.status).send({ error: e.message });
@@ -493,7 +565,8 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
          return reply.code(403).send({ error: 'Halaman ini sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.' });
       }
       try {
-         const r = await saveGrid({ pool: opts.pool, secret: opts.secret, app: appDef, session }, page, region, body);
+         const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session, debug: debugFor(session) };
+         const r = await debugged(ctx, page, 'grid', region.staticId, () => saveGrid(ctx, page, region, body), x => x.status);
          return reply.code(r.status).send(r.body);
       } catch (e) {
          if (e instanceof HttpError) return reply.code(e.status).send({ error: e.message });
@@ -517,8 +590,10 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       if (!safeEqual(session.csrf, body.__csrf)) {
          throw new HttpError(403, 'Formulir kedaluwarsa', 'Formulir ini berasal dari sesi lain atau sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.');
       }
-      const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session, uploads: multi?.uploads };
-      const r = await acceptPage(ctx, page, body, dialog);
+      const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session, uploads: multi?.uploads,
+                         dev: dialog ? undefined : await devFor(opts.pool, req, appDef), debug: debugFor(session) };
+      const r = await debugged(ctx, page, 'accept', typeof body.REQUEST === 'string' ? body.REQUEST : null, () => acceptPage(ctx, page, body, dialog),
+                               x => 'html' in x ? x.status : 303);
       if ('closeDialog' in r) return html(reply, dialogClosed().value);
       if ('redirect' in r) {
          // a branch out of a dialog page (not a close) continues inside the dialog

@@ -6,8 +6,9 @@ import { safeEqual } from '../engine/checksum.ts';
 import { HttpError } from '../engine/runtime.ts';
 import { exportSpec, specToYaml } from '../spec/export.ts';
 import { importSpec, parseSpec, SpecError } from '../spec/import.ts';
+import { registerDebug } from './debug.ts';
 import {
-   createDevSession, deleteDevSession, DEV_COOKIE, DEV_CSRF_COOKIE, DEV_PATH, isUuid, loadDevSession, newCsrfToken, setFlash,
+   createDevSession, deleteDevSession, DEV_COOKIE, DEV_CSRF_COOKIE, DEV_PATH, DEV_RT_COOKIE, devRtPath, isUuid, loadDevSession, newCsrfToken, setFlash,
    StaleVersion, takeFlash, type DevSession,
 } from './session.ts';
 import { registerAccounts } from './accounts.ts';
@@ -97,6 +98,8 @@ export function registerBuilder(app: FastifyInstance, o: BuilderOptions): void {
       if (req.method === 'POST' && !safeEqual(s.csrf, (req.body as Record<string, string> | undefined)?.__csrf)) {
          throw new HttpError(403, 'Formulir kedaluwarsa', 'Formulir ini berasal dari sesi lain atau sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.');
       }
+      // the developer toolbar on runtime pages: renewed by every builder page, so sessions from before it existed get it too
+      if (req.cookies[DEV_RT_COOKIE] !== s.id) reply.setCookie(DEV_RT_COOKIE, s.id, { ...cookieOpts, path: devRtPath(s.workspace) });
       return s;
    }
 
@@ -107,6 +110,7 @@ export function registerBuilder(app: FastifyInstance, o: BuilderOptions): void {
    });
 
    registerAccounts(app, { pool, send, dev, passwordLimit: o.loginLimit });
+   registerDebug(app, { pool, send, dev });
 
    // ---------- data ----------
    async function listApps(s: DevSession, q = ''): Promise<AppRow[]> {
@@ -235,6 +239,7 @@ export function registerBuilder(app: FastifyInstance, o: BuilderOptions): void {
       if (!s) return reply;
       await deleteDevSession(pool, s.id);
       reply.clearCookie(DEV_COOKIE, { path: DEV_PATH });
+      reply.clearCookie(DEV_RT_COOKIE, { path: devRtPath(s.workspace) });
       return reply.redirect(`/builder/login?${new URLSearchParams({ info: 'logout', ws: s.workspace })}`, 303);
    });
 

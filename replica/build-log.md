@@ -580,3 +580,20 @@ Yang belum: wizard belum membuat item file untuk kolom `bytea`; menghapus berkas
 
 Verifikasi: `npm test` 363/363, e2e 174/174 (+F04-I4, F04-I5 × 2 viewport), typecheck bersih. Screenshot
 `A2-format-foto-1440.png` dan `-390.png`.
+
+## Toolbar developer dan debug (2026-12-15), done
+
+| bagian | isi |
+| --- | --- |
+| Toolbar | `.r-devbar` (primitif desain) di bawah halaman runtime, bila cookie `rpx_dev_rt` (sesi developer, path `/r/<workspace>`, diberikan oleh setiap halaman builder) milik developer workspace aplikasi itu. Isi: Aplikasi, Ubah halaman N, Session, Debug nyala/mati, Lihat debug. Tidak tampil di dialog |
+| Session | `GET …/:page/dev/session`: session state per halaman; kata sandi disembunyikan, kunci internal `__*` tidak tampil |
+| Debug | `POST …/:page/dev/debug` mengubah `rpx.sessions.debug_level`. Selama nyala, setiap koneksi permintaan diberi `trace`: semua statement (kecuali begin/commit/savepoint dan statement engine) dicatat dengan jumlah parameter dan durasi; runtime menambah langkah halaman, region, validasi, proses, branch. Disimpan per permintaan di `rpx.debug_views` + `rpx.debug_messages` (migrasi `0011`), 500 terakhir per aplikasi |
+| Builder | `/builder/apps/:alias/debug` (daftar, saring `?page=`), `/debug/:id` (rincian), hapus semua; tombol **Log debug** di beranda aplikasi |
+
+Lebih sulit dari perkiraan: banyak query dijalankan langsung lewat `c.query` (IR, grid, form), sehingga mencatat di
+`runSql` saja tidak cukup. Pencatatan dipindah ke koneksinya (`DebugLog.trace`), dipasang setelah `connect()` dan dilepas
+sebelum `release()`. Desain sistem sudah punya `.r-devbar`; aturan baru sempat menimpanya.
+
+Verifikasi: `npm test` 371/371, e2e 178/178 (+DT-H1, DT-N1 × 2 viewport), typecheck bersih. Screenshot
+`DT-toolbar-1440/390.png` dan `DT-debug-1440/390.png`.
+

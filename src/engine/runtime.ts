@@ -14,7 +14,7 @@ import type { ButtonDef, DaActionDef, ItemDef, NavDef, PageDef, ProcessDef, Regi
 import {
    AFTER_AUTH_KEY, bindValues, clearPages, consumeSubmitToken, FLASH_KEY, issueSubmitToken, NEW_SESSION_KEY, saveState, takeFlash,
 } from './session.ts';
-import { alert, dialogDocument, icon, shell } from './templates.ts';
+import { alert, devToolbar, dialogDocument, icon, shell } from './templates.ts';
 import { inSavepoint, pgMessage, runFunctionBody, runSql, substitute, syncItems, userCtx, values, type Ctx } from './usercode.ts';
 
 export type { Ctx } from './usercode.ts';
@@ -177,6 +177,7 @@ export async function canOpen(v: View, no: number): Promise<boolean> {
 export async function renderPage(ctx: Ctx, page: PageDef, rs: RenderState): Promise<string> {
    const flash = await takeFlash(ctx.pool, ctx.session);
    const c = await ctx.pool.connect();
+   const untrace = ctx.debug?.trace(c);
    const stateChanges: Record<string, string | null> = {};
    const problems: string[] = [];
    let regionsHtml: { region: RegionDef; html: SafeHtml }[] = [];
@@ -187,13 +188,15 @@ export async function renderPage(ctx: Ctx, page: PageDef, rs: RenderState): Prom
    const rendered: Rendered = { items: new Set(), buttons: new Set() };
    const ev = new Evaluator(c, ctx);
    const v: View = { ctx, page, ev, rs, rendered, allowed: new Map(), extraForms: [], changes: stateChanges };
+   const dbg = ctx.debug;
+   dbg?.log('page', `Halaman ${page.no} "${page.name}" ${rs.runBeforeHeader ? 'dibuka' : 'ditampilkan ulang setelah dikirim'}${rs.dialog ? ' (dialog)' : ''}`);
    try {
       await c.query('begin');
       await enterUserCode(c, userCtx(ctx));
 
       // 1. authorization: application scheme, then page scheme
       const denial = await ev.pageDenial(page);
-      if (denial) throw new HttpError(403, 'Akses ditolak', denial.errorMsg);
+      if (denial) { dbg?.log('authorization', `Akses ditolak: ${denial.errorMsg}`); throw new HttpError(403, 'Akses ditolak', denial.errorMsg); }
 
       // 2. once per session: application computations
       const st = ctx.session.state;
@@ -210,7 +213,9 @@ export async function renderPage(ctx: Ctx, page: PageDef, rs: RenderState): Prom
       if (rs.runBeforeHeader) {
          for (const p of page.processes.filter(p => p.point === 'before_header')) {
             if (p.type !== 'form_init' || !(await ev.holds(p.condition))) continue;
+            const t0 = dbg?.elapsed ?? 0;
             const r = await inSavepoint(c, () => formInit(c, ctx, page, p));
+            dbg?.log(`process ${p.name}`, `form_init ${r.ok ? `selesai: ${Object.keys(r.value.values).join(', ') || 'baris baru'}` : `gagal: ${pgMessage(r.error)}`} (${((dbg?.elapsed ?? 0) - t0).toFixed(1)} ms)`);
             if (!r.ok) { problems.push(`Data tidak dapat dimuat: ${pgMessage(r.error)}`); continue; }
             for (const [k, val] of Object.entries(r.value.values)) { stateChanges[k] = val; st.set(k, val); }
             if (r.value.version) (rs.rowVersions ??= {})[r.value.staticId] = r.value.version;
@@ -225,17 +230,23 @@ export async function renderPage(ctx: Ctx, page: PageDef, rs: RenderState): Prom
          ]);
          Object.assign(stateChanges, comps.changes);
          problems.push(...comps.errors);
+         if (dbg && Object.keys(comps.changes).length) dbg.log('computation', `before_header mengubah: ${Object.keys(comps.changes).join(', ')}`);
+         for (const e of comps.errors) dbg?.log('computation', `gagal: ${e}`);
       }
 
       // 4. regions, header buttons, navigation (everything filtered by authorization and conditions)
       regionsHtml = [];
       const shown = new Map<string, RegionDef>();
-      for (const r of page.regions) if (await ev.allows(r)) shown.set(r.staticId, r);
+      for (const r of page.regions) {
+         if (await ev.allows(r)) shown.set(r.staticId, r);
+         else dbg?.log(`region ${r.staticId}`, 'tidak tampil (otorisasi atau kondisi)');
+      }
       // regions shown as tabs live inside their selector, not on the grid
       const inTabs = new Set(page.regions.filter(r => r.selector && r.selector.mode === 'tabs').flatMap(r => r.selector!.regions));
       for (const r of page.regions) {
          if (!shown.has(r.staticId) || inTabs.has(r.staticId)) continue;
-         const h = r.type === 'region_selector' ? await renderSelector(v, r, shown) : await renderRegion(v, r);
+         const draw = () => r.type === 'region_selector' ? renderSelector(v, r, shown) : renderRegion(v, r);
+         const h = dbg ? await dbg.time(`region ${r.staticId}`, `${r.type} ditampilkan`, draw) : await draw();
          if (h) regionsHtml.push({ region: r, html: h });
       }
       for (const b of page.buttons.filter(b => b.position === 'header')) {
@@ -250,10 +261,13 @@ export async function renderPage(ctx: Ctx, page: PageDef, rs: RenderState): Prom
       await c.query('rollback').catch(() => {});
       throw e;
    } finally {
+      untrace?.();
       c.release();
    }
    await ev.flush();
    if (Object.keys(stateChanges).length) await saveState(ctx.pool, ctx.session, stateChanges);
+   for (const p of problems) dbg?.log('page', `masalah: ${p}`);
+   dbg?.log('page', `Selesai: ${regionsHtml.length} region tampil; session state diubah: ${Object.keys(stateChanges).filter(k => !k.startsWith('__')).join(', ') || '-'}`);
 
    const msgs: SafeHtml[] = [];
    if (flash) msgs.push(alert('success', flash));
@@ -281,6 +295,14 @@ export async function renderPage(ctx: Ctx, page: PageDef, rs: RenderState): Prom
       headerActions: headerButtons.length ? html`<div class="r-page-head__actions">${headerButtons}</div>` : html``,
       messages: html`<div class="r-messages">${msgs}</div>`,
       body: formBody,
+      toolbar: ctx.dev ? devToolbar({
+         username: ctx.dev.username, pageNo: page.no, csrf: ctx.session.csrf, debugOn: ctx.session.debugLevel > 0,
+         appHome: `/builder/apps/${encodeURIComponent(ctx.app.alias)}`,
+         designer: `/builder/apps/${encodeURIComponent(ctx.app.alias)}/pages/${page.no}`,
+         session: `${appBase(ctx.app)}/${page.no}/dev/session`,
+         debugAction: `${appBase(ctx.app)}/${page.no}/dev/debug`,
+         debugLog: `/builder/apps/${encodeURIComponent(ctx.app.alias)}/debug?page=${page.no}`,
+      }) : undefined,
    });
    return out.value;
 }
@@ -359,6 +381,7 @@ export async function storedFile(ctx: Ctx, page: PageDef, itemName: string): Pro
    const pks = formColumns(region).filter(i => i.pk);
    const pkVals = pks.map(i => ctx.session.state.get(i.name) ?? null);
    const c = await ctx.pool.connect();
+   const untrace = ctx.debug?.trace(c);
    const ev = new Evaluator(c, ctx);
    try {
       await c.query('begin');
@@ -377,6 +400,7 @@ export async function storedFile(ctx: Ctx, page: PageDef, itemName: string): Pro
       return { data: row[0], filename: row[1] || `${it.name.toLowerCase()}`, mime: row[2] || 'application/octet-stream' };
    } finally {
       await c.query('rollback').catch(() => {});
+      untrace?.();
       c.release();
       await ev.flush();
    }
@@ -633,6 +657,7 @@ export async function callDynamicAction(ctx: Ctx, page: PageDef, body: Record<st
    // the submitted values are in place for the checks (cascading lists) and the code; restored if anything fails
    for (const [k, v] of Object.entries(posted)) ctx.session.state.set(k, v);
    const c = await ctx.pool.connect();
+   const untrace = ctx.debug?.trace(c);
    const ev = new Evaluator(c, ctx, da.button ?? '');
    let result: DaCallResult | null = null;
    let changes: Record<string, string | null> = {};
@@ -679,6 +704,7 @@ export async function callDynamicAction(ctx: Ctx, page: PageDef, body: Record<st
       for (const [k, v] of stateBefore) ctx.session.state.set(k, v);
       throw e;
    } finally {
+      untrace?.();
       c.release();
    }
    await ev.flush();
@@ -701,6 +727,8 @@ export type AcceptResult = { redirect: string } | { html: string; status: number
 
 export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, string>, dialog = false): Promise<AcceptResult> {
    const request = typeof body.REQUEST === 'string' ? body.REQUEST : '';
+   const dbg = ctx.debug;
+   dbg?.log('page', `Halaman ${page.no} "${page.name}" dikirim, REQUEST = ${request || '(kosong)'}`);
 
    // 1. the signed form state: which items/buttons were rendered + protected hidden values unchanged
    const rendered = readFormState(ctx, page, body);
@@ -735,11 +763,14 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
       posted[it.name] = postedValue(it, (body as Record<string, unknown>)[it.name]);
    }
    await saveState(ctx.pool, ctx.session, posted);
+   dbg?.log('submit', `Nilai diterima ke session state: ${Object.keys(posted).join(', ') || '-'}`);
+   for (const [n, u] of ctx.uploads ?? []) dbg?.log('submit', `Berkas ${n}: ${u.filename} (${u.mimetype}, ${u.data.length} byte)`);
 
    // 4. authorization re-check, after-submit computations, validations (read-only transaction)
    const errors: { item: string | null; message: string }[] = [...fileErrors];
    {
       const c = await ctx.pool.connect();
+      const untrace = ctx.debug?.trace(c);
       const ev = new Evaluator(c, ctx, request);
       try {
          await c.query('begin');
@@ -757,10 +788,12 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
          await c.query('rollback').catch(() => {});
          throw e;
       } finally {
+         untrace?.();
          c.release();
       }
       await ev.flush();
    }
+   for (const e of errors) dbg?.log(e.item ? `validation ${e.item}` : 'validation', `gagal: ${e.message}`);
    if (errors.length) {
       // a chosen file is not kept across a failed submit (the browser cannot refill a file box): back to what is stored
       if (Object.keys(fileBefore).length) await saveState(ctx.pool, ctx.session, fileBefore);
@@ -772,6 +805,7 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
    let changes: Record<string, string | null> = {};
    const before = new Map(ctx.session.state);
    const c = await ctx.pool.connect();
+   const untrace = ctx.debug?.trace(c);
    const ev = new Evaluator(c, ctx, request);
    let failed: { title: string; detail: string } | null = null;
    let target: Target = { page: page.no };
@@ -779,11 +813,14 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
    try {
       await c.query('begin');
       await enterUserCode(c, userCtx(ctx));
-      for (const p of page.processes.filter(p => p.point === 'after_submit' && (!p.whenButton || p.whenButton === request))) {
-         if (!(await ev.holds(p.condition))) continue;
-         if (p.type === 'close_dialog') { closeDialog = true; continue; }
+      for (const p of page.processes.filter(p => p.point === 'after_submit')) {
+         if (p.whenButton && p.whenButton !== request) { dbg?.log(`process ${p.name}`, `dilewati: hanya untuk tombol ${p.whenButton}`); continue; }
+         if (!(await ev.holds(p.condition))) { dbg?.log(`process ${p.name}`, 'dilewati: kondisi tidak terpenuhi'); continue; }
+         if (p.type === 'close_dialog') { closeDialog = true; dbg?.log(`process ${p.name}`, 'close_dialog'); continue; }
          try {
-            const ch = await runProcess(c, ctx, page, p, request, body);
+            const run = () => runProcess(c, ctx, page, p, request, body);
+            const ch = dbg ? await dbg.time(`process ${p.name}`, `${p.type} dijalankan`, run) : await run();
+            if (dbg && Object.keys(ch).length) dbg.log(`process ${p.name}`, `mengubah: ${Object.keys(ch).join(', ')}`);
             changes = { ...changes, ...ch };
             for (const [k, val] of Object.entries(ch)) ctx.session.state.set(k, val);
             if (p.successMsg) messages.push(p.successMsg);
@@ -791,6 +828,7 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
             failed = e instanceof LostUpdateError
                ? { title: 'Data diubah pengguna lain', detail: e.message }
                : { title: p.errorMsg ?? `Proses "${p.name}" gagal.`, detail: pgMessage(e) };
+            dbg?.log(`process ${p.name}`, `gagal, semua perubahan dibatalkan: ${failed.detail}`);
             break;
          }
       }
@@ -799,8 +837,10 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
          for (const b of page.branches) {
             if ((b.whenButton && b.whenButton !== request) || !(await ev.holds(b.condition))) continue;
             target = b.target;
+            dbg?.log('branch', `branch ke-${page.branches.indexOf(b) + 1} dipilih`);
             break;
          }
+         dbg?.log('branch', `Tujuan: ${closeDialog && dialog ? 'tutup dialog' : targetUrl(ctx, target)}`);
       }
       if (failed) await c.query('rollback');
       else await c.query('commit');
@@ -808,6 +848,7 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
       await c.query('rollback').catch(() => {});
       throw e;
    } finally {
+      untrace?.();
       c.release();
    }
    await ev.flush();

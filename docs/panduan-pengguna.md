@@ -1191,6 +1191,56 @@ dan tangkapan layarnya.
 Uji otomatisnya ada di `test/da.test.ts`, `test/da-server.test.ts`, `test/b5.test.ts` (editor), dan `e2e/da.spec.ts`
 (aplikasi uji `e2e/da-app.yaml`, termasuk dialog modal, tombol di header, cascade, rantai `set_value`, dan sesi habis).
 
+### Developer toolbar dan debug
+
+Saat menjalankan aplikasi dari builder, di bawah setiap halaman muncul **toolbar developer**: baris gelap berisi
+pintasan ke builder dan alat untuk memeriksa halaman. Padanannya di APEX adalah *Developer Toolbar* dan *View Debug*.
+
+**Siapa yang melihatnya.** Hanya developer workspace aplikasi itu yang sedang masuk ke builder **di browser yang sama**.
+Pengguna aplikasi biasa tidak pernah melihatnya. Developer workspace lain juga tidak. Di dalam dialog (form modal)
+toolbar tidak tampil; tutup dialognya dulu.
+
+**Langkah 1. Masuk ke builder**, buka aplikasinya, lalu klik **Jalankan**. Login sebagai pengguna aplikasi seperti biasa.
+Toolbar muncul di bawah halaman. Bila tidak muncul, buka satu halaman builder lagi (misalnya beranda aplikasi), lalu
+muat ulang halaman aplikasi. Login builder yang dibuat sebelum versi ini perlu membuka satu halaman builder dulu.
+
+**Langkah 2. Pakai tombolnya.**
+
+| Tombol | Fungsi |
+| --- | --- |
+| **Aplikasi** | membuka beranda aplikasi di builder |
+| **Ubah halaman N** | membuka halaman yang sedang dilihat di Page Designer |
+| **Session** | menampilkan isi session state sesi ini: item halaman ini, item halaman lain, item aplikasi. Item kata sandi disembunyikan; nilai internal (token formulir, pilihan grid) tidak ditampilkan |
+| **Debug: mati / nyala** | menyalakan atau mematikan pencatatan debug untuk sesi ini |
+| **Lihat debug** | membuka log debug halaman ini di builder |
+
+**Langkah 3. Mencatat debug.**
+
+1. Klik **Debug: mati**. Tombolnya berubah menjadi **Debug: nyala** dan berwarna kuning.
+2. Pakai aplikasinya seperti biasa: buka halaman, simpan form, jalankan dynamic action, simpan grid.
+3. Klik **Lihat debug**. Daftar berisi setiap permintaan yang tercatat: waktu, halaman, jenis (*Tampil*, *Kirim*,
+   *Dynamic action*, *Simpan grid*), request, pengguna, status, dan durasi.
+4. Klik waktunya untuk melihat pesannya, berurutan dengan milidetik sejak permintaan dimulai:
+   - langkah halaman: halaman dibuka/dikirim, nilai yang diterima, validasi yang gagal, proses yang dijalankan atau
+     dilewati (dan alasannya), branch yang dipilih;
+   - setiap region beserta lama tampilnya;
+   - setiap perintah SQL yang dijalankan, jumlah parameternya, dan lamanya.
+5. Matikan lagi dengan **Debug: nyala** bila sudah selesai, karena setiap permintaan sesi itu terus dicatat.
+
+Contoh membaca log: form karyawan gagal disimpan tanpa pesan yang jelas. Nyalakan debug, simpan lagi, buka lognya.
+Baris `validation P2_NAMA gagal: …` menunjukkan validasi mana yang menolak; baris `process … gagal` beserta pesan
+PostgreSQL menunjukkan proses yang gagal; baris `sql` sebelumnya menunjukkan query yang dijalankan.
+
+Hal yang perlu diketahui:
+
+- **Nilai item tidak pernah dicatat**, hanya namanya, dan SQL dicatat tanpa nilai parameternya. Log aman dibuka bersama
+  tim walaupun aplikasinya berisi data pribadi.
+- Log disimpan paling banyak 500 permintaan terakhir per aplikasi; yang lebih lama terhapus sendiri. Log ikut terhapus saat
+  sesi pengguna berakhir dan dibersihkan. Tombol **Hapus semua log debug aplikasi ini** ada di bawah daftar.
+- Debug berlaku per sesi: menyalakannya di satu browser tidak memengaruhi pengguna lain.
+- Log juga bisa dibuka dari beranda aplikasi di builder: tombol **Log debug**.
+- Keluar dari builder menghilangkan toolbar dari halaman aplikasi.
+
 ## 8. Properti aplikasi
 
 Beranda aplikasi → **Properti aplikasi**. Berisi atribut tingkat aplikasi: nama, versi, skema parsing, halaman beranda,
