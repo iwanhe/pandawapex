@@ -597,3 +597,13 @@ textarea.r-grid__editor { height: auto; padding: var(--r-space-2); min-width: 24
 .r-grid__context strong { color: var(--r-color-text); }
 .r-grid__empty { margin: 0; padding: var(--r-space-5); color: var(--r-color-text-muted); }
 .r-grid[aria-busy="true"] .r-grid__table { opacity: .6; }
+
+/* ---------- developer toolbar on runtime pages (primitive .r-devbar above): wraps on narrow screens ---------- */
+.r-devbar { flex-wrap: wrap; align-items: center; justify-content: center; width: max-content; max-width: calc(100vw - 2 * var(--r-space-4)); }
+body:has(.r-devbar) .r-main { padding-bottom: calc(2 * var(--r-control-h-md) + var(--r-space-8)); }
+.r-devbar__who { display: inline-flex; align-items: center; gap: var(--r-space-1); padding: 0 var(--r-space-2); color: var(--r-color-nav-text-muted); font-size: var(--r-text-sm-size); }
+.r-devbar__form { display: inline-flex; margin: 0; }
+.r-devbar .r-btn[aria-pressed="true"] { color: var(--r-color-text); background: var(--r-color-warning-subtle); }
+.r-devpage { max-width: 72rem; margin: 0 auto; padding: var(--r-space-6) var(--r-space-4); }
+.r-devpage code, .r-debug__msg { word-break: break-word; }
+.r-debug__msg { margin: 0; white-space: pre-wrap; font-family: var(--r-font-mono); font-size: var(--r-text-sm-size); }

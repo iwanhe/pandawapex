@@ -8,6 +8,8 @@ import { bindValues, type Session } from './session.ts';
 // Helpers for running developer code (SQL, PL/pgSQL) inside the current request transaction,
 // always as the workspace role (see enterUserCode in db.ts).
 
+import type { DebugLog } from './debug.ts';
+
 export interface Ctx {
    pool: pg.Pool;
    secret: string;
@@ -15,6 +17,10 @@ export interface Ctx {
    session: Session;
    /** files posted with this request (multipart form), by item name; only for the request that carried them */
    uploads?: Map<string, Upload>;
+   /** set while debug is on for this session: the request's debug messages */
+   debug?: DebugLog;
+   /** a developer of this app's workspace is signed in to the builder in this browser (developer toolbar) */
+   dev?: { username: string };
 }
 /** an uploaded file; truncated = larger than the request allowed (its data is incomplete and must not be stored) */
 export interface Upload { filename: string; mimetype: string; data: Buffer; truncated: boolean }

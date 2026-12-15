@@ -140,7 +140,8 @@ Catatan yang muncul saat mencoba bisa langsung ditulis di chat; perbaikannya dik
 | *Execute JavaScript* | sengaja tidak didukung (Content Security Policy); pakai aksi bawaan atau `execute_server_code` |
 | Versi pada alamat `rpx.js`/CSS (*cache busting*) | **Ctrl+F5** sekali setelah setiap pembaruan |
 | Wizard membuat item file untuk kolom `bytea`; menghapus berkas tersimpan tanpa menggantinya | tambah item `file` di Page Designer; kosongkan kolomnya lewat SQL |
-| Saved report, developer toolbar (F10), drag-drop tata letak | Lebar kolom + Naik/Turun; log server di jendela `start-lokal.cmd` |
+| Saved report, drag-drop tata letak | Lebar kolom + Naik/Turun |
+| Activity log semua pengguna (bukan hanya sesi yang di-debug) | log debug per sesi dari toolbar developer |
 
 ## Tag checkpoint
 
@@ -163,8 +164,32 @@ git push origin fase4-checkpoint
 
 | PR | Isi |
 | --- | --- |
+| #37 | **Toolbar developer** di bawah setiap halaman aplikasi (hanya untuk developer workspace yang masuk ke builder di browser yang sama): pintasan ke builder dan Page Designer halaman itu, **Session** (isi session state), **Debug** nyala/mati; **log debug** di builder (langkah halaman, region, SQL, durasi; tanpa nilai item). **Ada migrasi `0011`**: lihat langkah di bawah tabel |
 | #36 | **Angka/tanggal diketik seperti dibaca** (`7.250.000`, `13-12-2026`) lewat `format` pada item number/date/datetime dan kolom grid; **upload berkas** (item `file`, berkas di kolom `bytea`, tautan unduh); pilihan baris grid master, pencarian, dan halaman grid kini **disimpan per halaman** (halaman lain dengan static ID sama tidak ikut berubah). Contoh emp halaman 2 memakai ketiganya. Tidak ada migrasi, tetapi ada paket baru dan kolom contoh baru: lihat langkah di bawah tabel |
 | #35 | Tindak lanjut checklist bagian D: jenis **Kartu** dengan Query SQL kini memunculkan kotak query (BUG-013); grid master dari wizard berjudul nama tabel; **Tabel detail** hanya menawarkan tabel yang merujuk tabel utama; kolom pilihan LOV rata kiri; tombol **Kolom** saat semua kolom sudah ada memberi pesan di Page Designer. Tidak ada migrasi; cukup `git pull`, `start-lokal.cmd`, lalu Ctrl+F5 |
+
+**Memperbarui laptop untuk #37** (Cmder, folder repo `D:\pandawapex`). Migrasi **wajib**: tanpa `0011`, halaman
+aplikasi gagal dimuat saat debug dinyalakan.
+
+1. Ambil kode terbaru:
+   ```cmd
+   cd /d D:\pandawapex
+   git checkout main
+   git pull
+   npm install
+   ```
+2. Nyalakan PostgreSQL bila belum (`D:\Software\PGSQL\start-pg.bat`), lalu pasang migrasi:
+   ```cmd
+   set "DATABASE_URL=postgres://postgres@localhost:5432/rpx"
+   npm run rpx -- db migrate
+   ```
+   Hasil: `applied 0011_debug_views.sql`.
+3. Jalankan `start-lokal.cmd`. Masuk ke builder (http://localhost:8080/builder), buka aplikasi emp, klik **Jalankan**,
+   login sebagai pengguna aplikasi, lalu **Ctrl+F5**.
+4. Coba: toolbar gelap muncul di bawah halaman. Klik **Session**: tampil isi session state. Kembali, klik
+   **Debug: mati** (menjadi **Debug: nyala**), buka halaman **Ringkasan**, lalu **Lihat debug**: permintaan tadi ada di
+   daftar; klik waktunya untuk melihat region dan SQL-nya. Matikan lagi debug-nya.
+5. Buka aplikasi di jendela *incognito* tanpa masuk ke builder: toolbar tidak ada.
 
 **Memperbarui laptop untuk #36** (Cmder, folder repo `D:\pandawapex`):
 
@@ -196,5 +221,5 @@ git push origin fase4-checkpoint
 
 1. ~~Catatan dari checklist di atas diperbaiki lebih dulu.~~ Selesai di #35.
 2. ~~Format angka/tanggal saat input, upload file (±1 sesi).~~ Selesai di #36.
-3. Developer toolbar dan debug (F10), saved report (±2 sesi).
+3. ~~Developer toolbar dan debug.~~ Selesai di #37. Saved report (±1 sesi).
 4. Sisa Interactive Grid: proses per baris dan link kolom (±1 sesi).

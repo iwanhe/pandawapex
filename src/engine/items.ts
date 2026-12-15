@@ -428,6 +428,7 @@ export async function itemEndpoint(ctx: Ctx, page: PageDef, itemName: string, wh
    applyParents(ctx, page, it, query);
    if (what === 'field') ctx.session.state.set(it.name, null);   // a new list: the old choice no longer applies
    const c = await ctx.pool.connect();
+   const untrace = ctx.debug?.trace(c);
    const ev = new Evaluator(c, ctx);
    let out: SafeHtml;
    try {
@@ -449,6 +450,7 @@ export async function itemEndpoint(ctx: Ctx, page: PageDef, itemName: string, wh
       }
    } finally {
       await c.query('rollback').catch(() => {});
+      untrace?.();
       c.release();
    }
    await ev.flush();

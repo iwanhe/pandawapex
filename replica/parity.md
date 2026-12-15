@@ -1,5 +1,9 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Update setelah PR #37 (toolbar developer, debug):** feature parity **79.1** (dari 76.4), must-have **30/30**: fitur
+> Developer Toolbar + session state viewer *yes* dan Debug messages per page view *yes*. Sisa *should* runtime: activity
+> log semua pengguna, collections, translations.
+
 > **Update setelah PR #36 (format isian, upload berkas):** feature parity **76.4** (dari 75.0), must-have **30/30**: fitur
 > File upload item *yes* (item `file` ke kolom `bytea` dengan nama/MIME, batas ukuran dan tipe, tautan unduh). Format angka
 > dan tanggal saat mengetik menambah perilaku item yang sudah dihitung. Di sensus komponen, *file browse* kini didukung

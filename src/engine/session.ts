@@ -13,6 +13,8 @@ export interface Session {
    groups: string[];
    /** results of once_per_session authorization schemes, by scheme id */
    authzCache: Record<string, boolean>;
+   /** 0 = off; above 0 the requests of this session are recorded (developer toolbar → Debug) */
+   debugLevel: number;
 }
 
 export const FLASH_KEY = '__rpx_success';
@@ -40,7 +42,7 @@ export async function loadSession(pool: pg.Pool, app: AppDef, id: string | undef
       `update rpx.sessions s set last_seen_at = now()
        where s.id = $1 and s.app_id = $2 and s.expires_at > now()
          and s.last_seen_at > now() - make_interval(secs => $3)
-       returning s.id, s.app_user_id, s.username, s.csrf_token, s.checksum_salt, s.authz_cache
+       returning s.id, s.app_user_id, s.username, s.csrf_token, s.checksum_salt, s.authz_cache, s.debug_level
                , (select u.groups from rpx.app_users u where u.id = s.app_user_id) as groups
                , (select u.locked from rpx.app_users u where u.id = s.app_user_id) as locked`, [id, app.id, app.idleTimeoutSec]);
    if (!r.rowCount) return null;
@@ -54,6 +56,7 @@ export async function loadSession(pool: pg.Pool, app: AppDef, id: string | undef
    return {
       id: row.id, appUserId: row.app_user_id, username: row.username, csrf: row.csrf_token, salt: row.checksum_salt,
       state: new Map(st.rows.map(x => [x.item_name, x.value])), groups: row.groups ?? [], authzCache: row.authz_cache ?? {},
+      debugLevel: row.debug_level ?? 0,
    };
 }
 
@@ -66,7 +69,7 @@ export async function createSession(pool: pg.Pool | pg.PoolClient, app: AppDef, 
    const row = r.rows[0];
    const s: Session = {
       id: row.id, appUserId: row.app_user_id, username: row.username, csrf: row.csrf_token, salt: row.checksum_salt,
-      state: new Map(), groups: user?.groups ?? [], authzCache: {},
+      state: new Map(), groups: user?.groups ?? [], authzCache: {}, debugLevel: 0,
    };
    // application computations "after_authentication" run on the first page view of a signed-in session
    if (user) await saveState(pool, s, { [AFTER_AUTH_KEY]: 'pending' });

@@ -36,6 +36,8 @@ export interface ShellArgs {
    headerActions: SafeHtml;
    body: SafeHtml;
    messages: SafeHtml;
+   /** developer toolbar (only for a developer of this workspace signed in to the builder in the same browser) */
+   toolbar?: SafeHtml;
 }
 
 export function document(title: string, body: SafeHtml, bodyClass = ''): SafeHtml {
@@ -93,8 +95,48 @@ export function shell(a: ShellArgs): SafeHtml {
     ${a.messages}
     ${a.body}
   </main>
-</div>`;
+</div>${a.toolbar ?? ''}`;
    return document(`${a.title} · ${a.app.name}`, body);
+}
+
+/** Developer toolbar → Session: the session state of this app session, for a developer of the workspace */
+export function sessionStatePage(a: {
+   appName: string; pageNo: number; backHref: string; username: string; sessionShort: string; debugOn: boolean;
+   groups: { title: string; rows: { name: string; value: string | null; masked: boolean }[] }[]; internal: number;
+}): SafeHtml {
+   const shown = (r: { value: string | null; masked: boolean }) =>
+      r.masked ? html`<span class="r-muted">(disembunyikan)</span>`
+      : r.value === null ? html`<span class="r-muted">(kosong)</span>`
+      : html`<code>${r.value.length > 500 ? `${r.value.slice(0, 500)} …` : r.value}</code>`;
+   const body = html`<main class="r-devpage" id="main">
+  <p><a href="${a.backHref}">${icon('chevron-left')} Kembali ke halaman ${a.pageNo}</a></p>
+  <h1>Session state</h1>
+  <p class="r-muted">${a.appName} · pengguna <strong>${a.username}</strong> · session ${a.sessionShort}… · debug ${a.debugOn ? 'nyala' : 'mati'}</p>
+  ${a.groups.map(g => html`<section class="r-region">
+    <div class="r-region__header"><h2 class="r-region__title">${g.title}</h2></div>
+    <div class="r-region__body">${g.rows.length ? html`<div class="r-table-wrap"><table class="r-table">
+      <thead><tr><th scope="col">Item</th><th scope="col">Nilai</th></tr></thead>
+      <tbody>${g.rows.map(r => html`<tr><th scope="row"><code>${r.name}</code></th><td>${shown(r)}</td></tr>`)}</tbody>
+    </table></div>` : html`<p class="r-muted">Tidak ada nilai.</p>`}</div>
+  </section>`)}
+  <p class="r-muted">${a.internal} nilai internal (token formulir, pilihan grid, dan sejenisnya) tidak ditampilkan. Kata sandi selalu disembunyikan.</p>
+</main>`;
+   return document(`Session state · ${a.appName}`, body);
+}
+
+/** the developer toolbar under every page (padanan APEX Developer Toolbar) */
+export function devToolbar(t: { username: string; pageNo: number; appHome: string; designer: string; session: string; debugAction: string; debugLog: string; debugOn: boolean; csrf: string }): SafeHtml {
+   return html`<aside class="r-devbar" aria-label="Toolbar developer">
+  <span class="r-devbar__who">${icon('settings')} ${t.username}</span>
+  <a class="r-btn r-btn--sm" href="${t.appHome}">${icon('layout-grid')} Aplikasi</a>
+  <a class="r-btn r-btn--sm" href="${t.designer}">${icon('pencil')} Ubah halaman ${t.pageNo}</a>
+  <a class="r-btn r-btn--sm" href="${t.session}">${icon('table')} Session</a>
+  <form method="post" action="${t.debugAction}" class="r-devbar__form">
+    <input type="hidden" name="__csrf" value="${t.csrf}">
+    <button type="submit" class="r-btn r-btn--sm" aria-pressed="${t.debugOn ? 'true' : 'false'}">${icon('search')} Debug: ${t.debugOn ? 'nyala' : 'mati'}</button>
+  </form>
+  <a class="r-btn r-btn--sm" href="${t.debugLog}">${icon('file-text')} Lihat debug</a>
+</aside>`;
 }
 
 export function alert(kind: 'success' | 'danger' | 'warning' | 'info', title: string | SafeHtml, detail?: SafeHtml | string, attrs?: SafeHtml): SafeHtml {

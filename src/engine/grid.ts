@@ -407,6 +407,7 @@ async function validateRows(c: pg.PoolClient, ctx: Ctx, page: PageDef, r: Region
 
 export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Record<string, unknown>): Promise<GridSaveResult> {
    const c = await ctx.pool.connect();
+   const untrace = ctx.debug?.trace(c);
    const ev = new Evaluator(c, ctx, '');
    try {
       await c.query('begin');
@@ -549,6 +550,7 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
       await c.query('rollback').catch(() => {});
       throw e;
    } finally {
+      untrace?.();
       c.release();
       await ev.flush();
    }
