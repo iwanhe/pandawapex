@@ -124,7 +124,7 @@ SSO (Microsoft Entra ID / Google Workspace / IdP OIDC lain): lihat [replica/back
 - **Kondisi**: `condition: { item_equals: { item: P1_MODE, value: edit } }`, `request_equals`, `sql_exists`, `sql_expression`, `item_null`, `item_not_null`, `never`.
 - **Substitusi** `&ITEM.` selalu di-escape. Gunakan `&ITEM!RAW.` hanya untuk HTML yang memang Anda percaya.
 - **Modal**: `mode: modal` pada page membuat link ke page itu terbuka sebagai dialog. Tambahkan proses `{ type: close_dialog }` agar setelah simpan dialog tertutup dan daftar di belakangnya ter-refresh; tombol `action: close_dialog` = Batal.
-- **Interactive Report**: `type: interactive_report` + `source.sql`. Kolom bisa diberi `searchable`, `sortable`, `format: number|integer|date`; unduhan CSV/Excel dibatasi `max_download_rows` (default 10.000).
+- **Interactive Report**: `type: interactive_report` + `source.sql`. Kolom bisa diberi `searchable`, `sortable`, `format: number|integer|date`; unduhan CSV/Excel dibatasi `max_download_rows` (default 10.000). Pengguna bisa memilih kolom dan menyimpan laporan (pribadi, publik bila `saved_reports.public` mengizinkan, laporan utama oleh developer); butuh migrasi `0012`.
 - **Contoh porting dari APEX**: `examples/demo-permintaan/` (17 halaman, approval 2 level, package → skema PL/pgSQL). Pola terjemahan dan celah yang tersisa ada di `PORTING.md`; pasang dengan `npm run rpx -- pilot setup`.
 - **Chart**: `type: chart`, `chart: { type: bar | pie }`, `source.sql` mengembalikan `label, value`.
 - **Item read-only**: `read_only: <kondisi>` menampilkan item sebagai teks dan mengabaikan nilai kirimannya. Kondisi `request_in: [SAVE, CREATE]` untuk tombol yang ditekan.

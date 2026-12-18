@@ -12,7 +12,7 @@ Yang dites adalah **clone kita sendiri** (`npm run e2e`, `npm test`), bukan Orac
 | **F02 tambah page Report+Form (builder)** | B4 wizard Create Page | ✅ e2e (3 aksi) + integrasi |
 | **F03 Page Designer** | B5 Page Designer + properti aplikasi | ✅ e2e + integrasi |
 | **F04 end user edit data (core loop)** | M1 + M3 (item & LOV) + M4 (dialog) | ✅ e2e + integrasi |
-| F05 personalisasi IR | M4 (dasar, tanpa saved reports) | ✅ e2e + integrasi |
+| F05 personalisasi IR | M4 (dasar) + saved report dan pilihan kolom (2026-12-18) | ✅ e2e + integrasi |
 | F06 Interactive Grid | Fase 2 | — |
 | **F07 mengamankan app** | autentikasi (akun + SSO) + authorization scheme (M2) | ✅ |
 | **F08 promosi DEV→PROD** | sebagian: import spec | ✅ import ulang saat user aktif |
@@ -105,6 +105,10 @@ Setiap tes e2e otomatis gagal bila ada console error atau respons 5xx, dan layar
 | F05-N1 | F05 | negatif: injeksi | `%`, `' or 1=1 --`, kolom sort/filter palsu tidak berpengaruh | int | ✅ |
 | F05-N2 | F05 | negatif: formula di CSV | sel `=…`/`-…` diawali `'` | int | ✅ |
 | F05-N3 | F05 | negatif: unduh tanpa session / region salah | 303 ke login / 404 | int | ✅ |
+| F05-H3 | F05 | happy: saved report | pilih kolom, simpan laporan pribadi, buka laporan utama, buka lagi, hapus (konfirmasi); keyboard + axe | e2e, int | ✅ |
+| F05-H4 | F05 | happy: laporan default dan utama | laporan pribadi "Buka saat saya masuk" dibuka di sesi baru; laporan utama oleh developer jadi titik awal pengguna lain | int | ✅ |
+| F05-E3 | F05 | edge: nama dan kolom | nama ganda (tanpa beda huruf), nama kosong, tanpa kolom dipilih, kolom yang dihapus dari spec setelah laporan disimpan | int | ✅ |
+| F05-N4 | F05 | negatif: hak laporan | laporan pribadi orang lain tidak bisa dibuka/dihapus lewat id; publik hanya untuk grup yang diizinkan; laporan utama hanya developer; token CSRF salah 403 | e2e, int | ✅ |
 
 Run terakhir: e2e 58/58 lulus, 2 di-skip (60 kasus), integrasi 66/66.
 

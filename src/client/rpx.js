@@ -167,11 +167,13 @@
     const region = document.getElementById(f.getAttribute('data-ir-form'));
     if (!region) return;
     e.preventDefault();
-    const url = new URL(f.action, window.location.href);
+    const url = new URL(f.getAttribute('action') || window.location.href, window.location.href);
     url.hash = '';
-    for (const [k, val] of new FormData(f)) url.searchParams.set(k, String(val));
+    const data = new FormData(f);
+    for (const k of new Set(data.keys())) url.searchParams.delete(k);
+    for (const [k, val] of data) url.searchParams.append(k, String(val));  // checkboxes repeat a name (Kolom)
     const details = region.querySelector('details.r-ir-filter');
-    irLoad(url.href, region, f.id.endsWith('-f') ? 'chips' : 'search');
+    irLoad(url.href, region, f.getAttribute('data-ir-focus') || ((f.getAttribute('id') || '').endsWith('-f') ? 'chips' : 'search'));
     if (details) details.open = false;
   });
   document.addEventListener('click', (e) => {
@@ -1179,7 +1181,8 @@
   });
   // search / sort / paging reload the page: unsaved changes are confirmed first
   document.addEventListener('submit', (e) => {
-    const id = e.target.id && e.target.id.match(/^grid-(.+)-q$/);
+    const fid = e.target.getAttribute && e.target.getAttribute('id');
+    const id = fid && fid.match(/^grid-(.+)-q$/);
     const root = id && document.querySelector('[data-grid="' + CSS.escape(id[1]) + '"]');
     const g = root && grids.get(root);
     if (g && [...grids.values()].some((x) => document.contains(x.root) && gridDirty(x)) && !window.confirm('Perubahan di grid belum disimpan dan akan hilang. Lanjutkan?')) e.preventDefault();

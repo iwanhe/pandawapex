@@ -13,7 +13,8 @@ import { acceptPage, appBase, callDynamicAction, applyUrlArgs, HttpError, render
 import type { Upload } from './usercode.ts';
 import { cookieName, cookiePath, createSession, deleteSession, loadSession, saveState, type Session } from './session.ts';
 import { Evaluator } from './guard.ts';
-import { downloadRows } from './ir.ts';
+import { downloadRows, initial, irState, okMessageKey, stateKey } from './ir.ts';
+import { listReports, reportAction, reportRights } from './saved-report.ts';
 import { saveGrid } from './grid.ts';
 import { itemEndpoint } from './items.ts';
 import { toCsv, toXlsx } from './export.ts';
@@ -455,6 +456,55 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       return format === 'xlsx'
          ? reply.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').send(toXlsx(data.cols, data.rows, region.title ?? region.staticId))
          : reply.type('text/csv; charset=utf-8').send(toCsv(data.cols, data.rows));
+   });
+
+   // saved reports of an interactive report: save the current settings as a report, change, rename or delete one
+   app.post('/r/:ws/:app/:page/region/:sid/report', async (req, reply) => {
+      const appDef = await resolveApp(req);
+      const page = resolvePage(appDef, (req.params as { page: string }).page);
+      const sid = (req.params as { sid: string }).sid;
+      const region = page.regions.find(r => r.staticId === sid && r.type === 'interactive_report');
+      if (!region) throw new HttpError(404, 'Laporan tidak ditemukan', 'Laporan tersimpan hanya tersedia untuk interactive report.');
+      const back = `${appBase(appDef)}/${page.no}#${sid}`;
+      const session = await loadSession(opts.pool, appDef, req.cookies[cookieName(appDef)]);
+      if (!session || (page.requiresAuth && !session.appUserId)) return reply.redirect(loginUrl(appDef, `${appBase(appDef)}/${page.no}`, 'expired'), 303);
+      const body = (req.body ?? {}) as Record<string, string>;
+      if (!safeEqual(session.csrf, typeof body.__csrf === 'string' ? body.__csrf : undefined)) {
+         throw new HttpError(403, 'Formulir kedaluwarsa', 'Formulir ini berasal dari sesi lain atau sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.');
+      }
+      const str = (k: string) => (typeof body[k] === 'string' ? body[k] : '');
+      const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session, dev: await devFor(opts.pool, req, appDef) };
+      const c = await opts.pool.connect();
+      const ev = new Evaluator(c, ctx);
+      let rights: Awaited<ReturnType<typeof reportRights>>;
+      try {
+         // the same access as the report itself: the page and the region must be open to this user
+         await c.query('begin');
+         await enterUserCode(c, { dbRole: appDef.dbRole, parsingSchema: appDef.parsingSchema, items: bindValues(appDef, session),
+            appUser: session.username, appAlias: appDef.alias, sessionId: session.id, timezone: appDef.timezone });
+         const denial = await ev.pageDenial(page);
+         if (denial) throw new HttpError(403, 'Akses ditolak', denial.errorMsg);
+         if (!(await ev.allows(region))) throw new HttpError(403, 'Akses ditolak', 'Anda tidak berhak memakai laporan ini.');
+         rights = await reportRights(ev, ctx, region);
+      } finally {
+         await c.query('rollback').catch(() => {});
+         c.release();
+      }
+      await ev.flush();
+      const reports = await listReports(ctx, region);
+      const st = await irState(ctx, region, reports);
+      const id = str('report');
+      const primaryAfter = () => {
+         const p = reports.find(x => x.kind === 'primary' && x.id !== id);
+         return p ? { ...initial(region), ...p.settings, page: 1, report: null } : initial(region);
+      };
+      const out = await reportAction(ctx, region, rights, st, reports,
+         { action: str('action'), report: id, name: str('name'), kind: str('kind'), default: str('default') }, primaryAfter);
+      const changes: Record<string, string | null> = { [stateKey(region)]: JSON.stringify(out.state) };
+      if (out.ok) changes[okMessageKey(region)] = out.ok;
+      if (out.problem) changes[`__irmsg_${region.staticId}`] = out.problem;
+      await saveState(opts.pool, session, changes);
+      return reply.redirect(back, 303);
    });
 
    // the file stored for a file item of the row the form shows; always a download, never shown inline

@@ -140,7 +140,7 @@ Catatan yang muncul saat mencoba bisa langsung ditulis di chat; perbaikannya dik
 | *Execute JavaScript* | sengaja tidak didukung (Content Security Policy); pakai aksi bawaan atau `execute_server_code` |
 | Versi pada alamat `rpx.js`/CSS (*cache busting*) | **Ctrl+F5** sekali setelah setiap pembaruan |
 | Wizard membuat item file untuk kolom `bytea`; menghapus berkas tersimpan tanpa menggantinya | tambah item `file` di Page Designer; kosongkan kolomnya lewat SQL |
-| Saved report, drag-drop tata letak | Lebar kolom + Naik/Turun |
+| Drag-drop tata letak; saved report di Interactive Grid; lebar dan urutan kolom laporan | Lebar kolom + Naik/Turun; saved report di Interactive Report (#38) |
 | Activity log semua pengguna (bukan hanya sesi yang di-debug) | log debug per sesi dari toolbar developer |
 
 ## Tag checkpoint
@@ -164,9 +164,38 @@ git push origin fase4-checkpoint
 
 | PR | Isi |
 | --- | --- |
+| #38 | **Laporan tersimpan** di Interactive Report (padanan Saved Reports): tombol **Kolom** (pilih kolom yang tampil) dan **Laporan** (buka, simpan perubahan, ganti nama, hapus, simpan baru). Laporan **pribadi** (bisa dibuka otomatis saat masuk), **publik** (bila diizinkan `saved_reports.public`), dan **laporan utama** oleh developer. **Ada migrasi `0012`**: lihat langkah di bawah tabel |
 | #37 | **Toolbar developer** di bawah setiap halaman aplikasi (hanya untuk developer workspace yang masuk ke builder di browser yang sama): pintasan ke builder dan Page Designer halaman itu, **Session** (isi session state), **Debug** nyala/mati; **log debug** di builder (langkah halaman, region, SQL, durasi; tanpa nilai item). **Ada migrasi `0011`**: lihat langkah di bawah tabel |
 | #36 | **Angka/tanggal diketik seperti dibaca** (`7.250.000`, `13-12-2026`) lewat `format` pada item number/date/datetime dan kolom grid; **upload berkas** (item `file`, berkas di kolom `bytea`, tautan unduh); pilihan baris grid master, pencarian, dan halaman grid kini **disimpan per halaman** (halaman lain dengan static ID sama tidak ikut berubah). Contoh emp halaman 2 memakai ketiganya. Tidak ada migrasi, tetapi ada paket baru dan kolom contoh baru: lihat langkah di bawah tabel |
 | #35 | Tindak lanjut checklist bagian D: jenis **Kartu** dengan Query SQL kini memunculkan kotak query (BUG-013); grid master dari wizard berjudul nama tabel; **Tabel detail** hanya menawarkan tabel yang merujuk tabel utama; kolom pilihan LOV rata kiri; tombol **Kolom** saat semua kolom sudah ada memberi pesan di Page Designer. Tidak ada migrasi; cukup `git pull`, `start-lokal.cmd`, lalu Ctrl+F5 |
+
+**Memperbarui laptop untuk #38** (Cmder, folder repo `D:\pandawapex`). Migrasi **wajib**: tanpa `0012`, halaman
+yang memuat interactive report gagal dimuat.
+
+1. Ambil kode terbaru:
+   ```cmd
+   cd /d D:\pandawapex
+   git checkout main
+   git pull
+   ```
+2. Nyalakan PostgreSQL bila belum (`D:\Software\PGSQL\start-pg.bat`), lalu pasang migrasi:
+   ```cmd
+   set "DATABASE_URL=postgres://postgres@localhost:5432/rpx"
+   npm run rpx -- db migrate
+   ```
+   Hasil: `applied 0012_saved_reports.sql`.
+3. Pasang ulang aplikasi contoh emp supaya laporan publik diizinkan di halaman Karyawan:
+   ```cmd
+   set "RPX_DEMO_PASSWORD=coba-lokal-123"
+   npm run rpx -- demo setup
+   ```
+   Hasil: `demo ready: ...`.
+4. Jalankan `start-lokal.cmd`, buka aplikasi emp sebagai `staf`, lalu **Ctrl+F5**.
+5. Coba di halaman **Karyawan**: **Kolom**, hilangkan centang *Tanggal masuk* dan *Status*, **Terapkan**. Tambah filter
+   Gaji ≥ 10000000. Buka **Laporan**, isi nama "Gaji tinggi", pilih **Publik**, **Simpan**: chip "Laporan: Gaji tinggi"
+   tampil. Masuk sebagai `tamu` di jendela *incognito*: "Gaji tinggi" ada di **Laporan > Buka laporan**, tetapi `tamu`
+   hanya bisa menyimpan laporan pribadi. Laporan utama: masuk ke builder dulu di browser yang sama (toolbar developer
+   tampil), atur laporan, lalu **Laporan > Simpan sebagai laporan baru > Laporan utama**.
 
 **Memperbarui laptop untuk #37** (Cmder, folder repo `D:\pandawapex`). Migrasi **wajib**: tanpa `0011`, halaman
 aplikasi gagal dimuat saat debug dinyalakan.
@@ -221,5 +250,5 @@ aplikasi gagal dimuat saat debug dinyalakan.
 
 1. ~~Catatan dari checklist di atas diperbaiki lebih dulu.~~ Selesai di #35.
 2. ~~Format angka/tanggal saat input, upload file (±1 sesi).~~ Selesai di #36.
-3. ~~Developer toolbar dan debug.~~ Selesai di #37. Saved report (±1 sesi).
+3. ~~Developer toolbar dan debug.~~ Selesai di #37. ~~Saved report (±1 sesi).~~ Selesai di #38 (Interactive Report).
 4. Sisa Interactive Grid: proses per baris dan link kolom (±1 sesi).
