@@ -493,13 +493,13 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       await ev.flush();
       const reports = await listReports(ctx, region);
       const st = await irState(ctx, region, reports);
-      const id = str('id');
+      const id = str('report');
       const primaryAfter = () => {
          const p = reports.find(x => x.kind === 'primary' && x.id !== id);
          return p ? { ...initial(region), ...p.settings, page: 1, report: null } : initial(region);
       };
       const out = await reportAction(ctx, region, rights, st, reports,
-         { action: str('action'), id, name: str('name'), kind: str('kind'), default: str('default') }, primaryAfter);
+         { action: str('action'), report: id, name: str('name'), kind: str('kind'), default: str('default') }, primaryAfter);
       const changes: Record<string, string | null> = { [stateKey(region)]: JSON.stringify(out.state) };
       if (out.ok) changes[okMessageKey(region)] = out.ok;
       if (out.problem) changes[`__irmsg_${region.staticId}`] = out.problem;

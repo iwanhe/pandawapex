@@ -69,7 +69,7 @@ describe('saved reports', () => {
       const foreign = await staf.open(url(`?daftar__rpt=${await idOf('Gaji tinggi')}`));
       assert.match(foreign.body, /Laporan itu tidak ditemukan atau bukan untuk Anda\./);
       assert.equal(rowsOf(foreign.body), 5);
-      const del = await act(staf, { action: 'delete', id: await idOf('Gaji tinggi') });
+      const del = await act(staf, { action: 'delete', report: await idOf('Gaji tinggi') });
       assert.match(del.body, /bukan milik Anda/);
       assert.ok(await idOf('Gaji tinggi'), 'still there');
    });
@@ -84,28 +84,29 @@ describe('saved reports', () => {
       let p = await b.open(url(`?daftar__rpt=${id}`));
       assert.equal(rowsOf(p.body), 1);
       assert.match(p.body, /<option value="[^"]+" selected>Cari Sri/);
+      assert.doesNotMatch(p.body, /<input[^>]* name="id"/, "a field named id hides form.id from the page script");
       await b.open(url('?daftar__rf=-1'));                     // remove the search: 5 rows, still on the report
       p = await b.open(url('?daftar__reset=1'));
       assert.equal(rowsOf(p.body), 1, 'reset = the report as saved');
 
       // change it: search for yusuf instead, save the change
       await b.open(url('?daftar__q=yusuf'));
-      p = await act(b, { action: 'update', id });
+      p = await act(b, { action: 'update', report: id });
       assert.match(p.body, /Perubahan laporan “Cari Sri” disimpan\./);
       assert.equal((await env.pool.query('select settings from rpx.saved_reports where id = $1', [id])).rows[0].settings.q, 'yusuf');
 
       await act(b, { action: 'save', name: 'Lain', kind: 'private' });
       p = await act(b, { action: 'save', name: 'cari sri', kind: 'private' });
       assert.match(p.body, /Sudah ada laporan pribadi bernama “cari sri”/);
-      p = await act(b, { action: 'rename', id, name: 'lain' });
+      p = await act(b, { action: 'rename', report: id, name: 'lain' });
       assert.match(p.body, /Sudah ada laporan pribadi bernama “lain”/);
-      p = await act(b, { action: 'rename', id, name: 'Cari Yusuf' });
+      p = await act(b, { action: 'rename', report: id, name: 'Cari Yusuf' });
       assert.match(p.body, /Laporan “Cari Sri” sekarang bernama “Cari Yusuf”\./);
       p = await act(b, { action: 'save', name: '   ', kind: 'private' });
       assert.match(p.body, /Isi nama laporan/);
 
       await b.open(url(`?daftar__rpt=${id}`));
-      p = await act(b, { action: 'delete', id });
+      p = await act(b, { action: 'delete', report: id });
       assert.match(p.body, /Laporan “Cari Yusuf” dihapus\./);
       assert.equal(rowsOf(p.body), 5, 'the deleted report was open: back to the primary report');
       assert.doesNotMatch(p.body, /Laporan: /);
@@ -124,16 +125,16 @@ describe('saved reports', () => {
       assert.doesNotMatch(p.body, /name="kind" value="public"/, 'tamu is not offered a public report');
       p = await act(tamu, { action: 'save', name: 'Punya tamu', kind: 'public' });
       assert.match(p.body, /Anda tidak berhak menyimpan laporan publik di sini\./);
-      p = await act(tamu, { action: 'update', id });
+      p = await act(tamu, { action: 'update', report: id });
       assert.match(p.body, /bukan milik Anda/);
       p = await tamu.open(url(`?daftar__rpt=${id}`));
       assert.match(p.body, /Laporan: Karyawan aktif/);
 
       const iwan = await user();
       assert.match((await iwan.open(url())).body, /Karyawan aktif/);
-      p = await act(iwan, { action: 'rename', id, name: 'Diambil alih' });
+      p = await act(iwan, { action: 'rename', report: id, name: 'Diambil alih' });
       assert.match(p.body, /bukan milik Anda/);
-      p = await act(staf, { action: 'delete', id });
+      p = await act(staf, { action: 'delete', report: id });
       assert.match(p.body, /dihapus\./);
    });
 
@@ -168,7 +169,7 @@ describe('saved reports', () => {
 
       // deleting the primary report: back to the spec's settings
       const primary = (await env.pool.query("select id from rpx.saved_reports where kind = 'primary'")).rows[0].id;
-      p = await act(dev, { action: 'delete', id: primary });
+      p = await act(dev, { action: 'delete', report: primary });
       assert.match(p.body, /Laporan utama dihapus\./);
       const fresh = new Browser(env);
       await fresh.login('staf');

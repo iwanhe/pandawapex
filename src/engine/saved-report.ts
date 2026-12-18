@@ -117,7 +117,7 @@ export async function reportAction(ctx: Ctx, r: RegionDef, rights: ReportRights,
             out = { ok: `Laporan ${KIND_LABEL[kind]} “${name}” disimpan.`, problem: null, state: { ...st, report: ins.rows[0].id } };
          }
       } else if (action === 'update' || action === 'rename' || action === 'delete') {
-         const rep = reports.find(x => x.id === body.id);
+         const rep = reports.find(x => x.id === body.report);
          if (!rep || !canEdit(rep, rights)) return fail('Laporan itu tidak ada lagi atau bukan milik Anda.');
          if (action === 'update') {
             const isDefault = rep.kind === 'private' && body.default === 'Y';
@@ -198,7 +198,7 @@ export function reportPanel(ctx: Ctx, r: RegionDef, st: IrState, reports: SavedR
       : html`<p class="r-ir-panel__note">Belum ada laporan tersimpan selain laporan utama.</p>`;
 
    const editPart = editable ? html`<div class="r-ir-panel__part">
-         ${['u', 'd', 'n'].map(f => html`<input type="hidden" name="id" value="${editable.id}" form="${id}-${f}">`)}
+         ${['u', 'd', 'n'].map(f => html`<input type="hidden" name="report" value="${editable.id}" form="${id}-${f}">`)}
          <h3 class="r-ir-panel__title">${editable.kind === 'primary' ? 'Laporan utama' : html`Laporan “${editable.name}”`}</h3>
          ${editable.kind === 'private' ? html`<label class="r-choice"><input type="checkbox" name="default" value="Y" form="${id}-u"${editable.isDefault ? html` checked` : ''}> <span>Buka saat saya masuk</span></label>` : ''}
          <div class="r-ir-panel__row">
