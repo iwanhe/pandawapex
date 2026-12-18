@@ -56,6 +56,8 @@ export interface RegionSpec {
    max_download_rows?: number;
    /** interactive_grid: which row operations users may do; each defaults to true */
    operations?: { insert?: GridOperation; update?: GridOperation; delete?: GridOperation };
+   /** interactive_report: who may save reports; private defaults to true (signed-in users), public to false */
+   saved_reports?: { private?: GridOperation; public?: GridOperation };
    /** interactive_grid: show only the rows of the row selected in this master grid */
    master?: { region: string; column: string };
    col_span?: number; new_row?: boolean; source?: { sql?: string; table?: string; html?: string; plpgsql?: string };
@@ -229,6 +231,7 @@ function checkSemantics(spec: AppSpec): void {
             p.push(`${where}: edit, lov, required and max_length only apply to interactive_grid columns`);
          }
          if (r.operations && r.type !== 'interactive_grid') p.push(`${where}: operations only apply to interactive_grid`);
+         if (r.saved_reports && r.type !== 'interactive_report') p.push(`${where}: saved_reports only apply to interactive_report`);
          if (r.master) {
             const mw = `${where} master`;
             const m = page.regions?.find(x => x.static_id === r.master!.region);
@@ -415,6 +418,10 @@ function checkSemantics(spec: AppSpec): void {
          for (const op of GRID_OPERATIONS) {
             const o = r.operations?.[op];
             if (typeof o === 'object') authzRef(`page ${page.page} region ${r.static_id} operations.${op}`, o.authorization);
+         }
+         for (const k of ['private', 'public'] as const) {
+            const o = r.saved_reports?.[k];
+            if (typeof o === 'object') authzRef(`page ${page.page} region ${r.static_id} saved_reports.${k}`, o.authorization);
          }
       }
       for (const c of page.computations ?? []) {
@@ -654,6 +661,7 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
                sort: r.sort ? { column: r.sort.column.toUpperCase(), dir: r.sort.dir ?? 'asc' } : null, chart: r.chart ?? null,
                display: r.display ?? null, entries: r.entries ?? null,
                operations: r.type === 'interactive_grid' && r.operations ? r.operations : null,
+               saved_reports: r.type === 'interactive_report' && r.saved_reports ? r.saved_reports : null,
                master: r.type === 'interactive_grid' && r.master ? { region: r.master.region, column: r.master.column.toUpperCase() } : null,
                selector: r.type === 'region_selector'
                   ? { regions: r.regions ?? [], mode: r.mode ?? 'tabs', remember: r.mode === 'scroll' ? false : r.remember ?? true } : null },
@@ -756,6 +764,13 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
       }
    }
 
+   // saved reports outlive an import (they are keyed by page and static id), except those of reports that are gone
+   await c.query(
+      `delete from rpx.saved_reports s
+        where s.app_id = $1
+          and not exists (select 1 from rpx.pages p join rpx.regions r on r.page_id = p.id
+                           where p.app_id = s.app_id and p.page_no = s.page_no and r.static_id = s.region_sid
+                             and r.region_type = 'interactive_report')`, [appId]);
    await c.query(
       `insert into rpx.app_versions (app_id, spec, spec_hash, engine_version, imported_by) values ($1, $2, $3, $4, $5)`,
       [appId, specText, hash, ENGINE_VERSION, importedBy]);

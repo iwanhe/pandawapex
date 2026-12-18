@@ -96,7 +96,7 @@ Tables: **29** di schema `rpx` (21 metadata, 8 runtime) + 7 fungsi helper di `rp
 | workspace & user | `workspaces`, `workspace_schemas`, `dev_users`, `app_users` |
 | aplikasi & shared | `applications`, `auth_schemes`, `authz_schemes`, `lovs`, `lov_entries`, `nav_lists`, `nav_entries`, `app_versions` |
 | page & komponen | `pages`, `regions`, `region_columns`, `items`, `buttons`, `computations`, `validations`, `processes`, `branches`, `dynamic_actions`, `da_actions` |
-| runtime | `sessions`, `session_state`, `collections`, `ir_saved_reports`, `debug_messages`, `activity_log` |
+| runtime | `sessions`, `session_state`, `collections`, `saved_reports`, `debug_messages`, `activity_log` |
 
 Keputusan schema:
 - Semua id `uuid default gen_random_uuid()`, waktu `timestamptz`. `on delete` ditentukan eksplisit: komponen `cascade` ke

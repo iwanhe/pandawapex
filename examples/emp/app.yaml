@@ -64,6 +64,7 @@ pages:
         type: interactive_report
         page_size: 5
         empty_text: Belum ada karyawan. Tambahkan dengan tombol "Tambah karyawan".
+        saved_reports: { public: { authorization: pengelola_sdm } }   # laporan pribadi: setiap pengguna yang masuk
         source:
           sql: |
             select k.empno, k.nama, k.jabatan, d.nama as departemen, k.tgl_masuk, k.gaji

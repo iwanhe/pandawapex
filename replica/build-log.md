@@ -597,3 +597,26 @@ sebelum `release()`. Desain sistem sudah punya `.r-devbar`; aturan baru sempat m
 Verifikasi: `npm test` 371/371, e2e 178/178 (+DT-H1, DT-N1 × 2 viewport), typecheck bersih. Screenshot
 `DT-toolbar-1440/390.png` dan `DT-debug-1440/390.png`.
 
+## Saved report di Interactive Report (2026-12-18), done
+
+| bagian | isi |
+| --- | --- |
+| Tabel | `rpx.saved_reports` (migrasi `0012`, menggantikan `ir_saved_reports` yang belum terpakai): per aplikasi, nomor halaman, dan static ID region, sehingga laporan tetap ada setelah impor ulang (region dibuat ulang setiap impor). Jenis `primary`, `public`, `private`; nama unik per jenis tanpa membedakan huruf; satu default per pengguna |
+| State laporan | `IrState` kini membawa `cols` (kolom yang tampil, urutan spec) dan `report` (laporan yang dibuka). Yang disimpan: pencarian, filter, urutan, kolom. Saat dibuka, isinya diperiksa lagi seperti state lain: filter/kolom yang sudah tidak ada dilewati |
+| Titik awal | state sesi, lalu laporan pribadi default, lalu laporan utama, lalu `sort` dari spec. **Atur ulang** kembali ke laporan yang sedang dibuka |
+| Kolom | panel **Kolom** (centang, GET seperti filter): kolom yang disembunyikan tidak tampil, tidak dicari, tidak diunduh. `rpx.js` kini mengirim nama yang berulang (kotak centang) |
+| Laporan | panel **Laporan**: buka (pilihan Publik/Pribadi), simpan perubahan, Buka saat saya masuk, ganti nama, hapus (konfirmasi), simpan sebagai laporan baru. Perubahan lewat `POST …/:page/region/:sid/report` (CSRF, cek akses halaman/region dengan peran workspace), pengaturan yang disimpan selalu dari sesi, tidak dari form |
+| Hak | spec `saved_reports: { private, public }` (bawaan pribadi ya, publik tidak; boleh `{ authorization }`). Laporan utama hanya developer workspace (cookie toolbar developer). Publik diubah/dihapus pembuatnya atau developer |
+| Contoh emp | halaman 1 `daftar`: laporan publik untuk `pengelola_sdm` |
+| Builder | properti **Laporan tersimpan (IR)** di Page Designer, label dan bantuan |
+
+Lebih sulit dari perkiraan: tombol simpan/hapus berada di luar region (form tidak boleh bersarang) dan tidak ikut
+diganti saat laporan dimuat ulang lewat `fetch`, sehingga id laporan sempat tertinggal milik laporan sebelumnya. Id kini
+berupa input tersembunyi di dalam region (atribut `form=`), formnya hanya cangkang. Region dibuat ulang setiap impor,
+jadi kunci laporan bukan id region melainkan nomor halaman + static ID, dan impor membersihkan laporan region yang hilang.
+Yang belum: saved report di Interactive Grid, lebar dan urutan kolom, ekspor laporan publik ke spec, pengguna memilih
+laporan publik sebagai default-nya.
+
+Verifikasi: `npm test` 378/378 (+7 di `test/saved-report.test.ts`), typecheck bersih, `rpx app check` contoh emp ok.
+E2E baru `e2e/saved-report.spec.ts` (SR-H1, SR-N1 × 2 viewport) dijalankan di CI (lingkungan sesi tidak bisa mengunduh
+browser); screenshot `IR-saved-1440/390.png` dan `IR-saved-panel-1440/390.png` dari artefak CI.

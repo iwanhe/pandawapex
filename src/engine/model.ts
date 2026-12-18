@@ -66,6 +66,8 @@ export interface RegionDef {
    gridOps: Record<GridOp, GridOpRule>;
    /** interactive_grid detail: master grid static id and this grid's column holding the master row's key */
    master: { region: string; column: string } | null;
+   /** interactive_report: who may save private and public reports (same rules as grid operations) */
+   reportSaving: { private: GridOpRule; public: GridOpRule };
 }
 export type GridOp = 'insert' | 'update' | 'delete';
 /** allowed = offered at all; authzId = and only for users this scheme allows */
@@ -214,12 +216,12 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
    };
    // a scheme name that is not defined (import refuses it) must never grant access: it becomes an id no scheme has
    const authzByName = (name: string) => authzQ.find(a => a.name === name)?.id ?? `missing:${name}`;
-   const gridOps = (o: any): Record<GridOp, GridOpRule> => {
-      const rule = (x: unknown): GridOpRule => x === false ? { allowed: false, authzId: null }
-         : x && typeof x === 'object' ? { allowed: true, authzId: authzByName(String((x as { authorization: string }).authorization)) }
-         : { allowed: true, authzId: null };
-      return { insert: rule(o?.insert), update: rule(o?.update), delete: rule(o?.delete) };
-   };
+   const rule = (x: unknown): GridOpRule => x === false ? { allowed: false, authzId: null }
+      : x && typeof x === 'object' ? { allowed: true, authzId: authzByName(String((x as { authorization: string }).authorization)) }
+      : { allowed: true, authzId: null };
+   const gridOps = (o: any): Record<GridOp, GridOpRule> => ({ insert: rule(o?.insert), update: rule(o?.update), delete: rule(o?.delete) });
+   // interactive report: private reports are offered to signed-in users unless switched off, public ones only when allowed
+   const reportSaving = (o: any): RegionDef['reportSaving'] => ({ private: rule(o?.private ?? true), public: rule(o?.public ?? false) });
    const button = (r: any): ButtonDef => ({
       name: r.name, label: r.label, action: r.action, target: r.target, hot: r.is_hot, position: r.position,
       confirm: r.confirm_msg, style: r.attributes?.style ?? 'normal', regionId: r.region_id, condition: r.condition,
@@ -250,6 +252,7 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
          })),
          selector: r.attributes?.selector ?? null,
          gridOps: gridOps(r.attributes?.operations),
+         reportSaving: reportSaving(r.attributes?.saved_reports),
          master: r.attributes?.master ?? null,
          columns: colsQ.filter(c => c.region_id === r.id).map(c => ({
             name: c.name, label: c.label, dataType: c.data_type, isPk: c.is_pk, hidden: c.hidden, link: c.link,

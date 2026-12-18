@@ -1,5 +1,9 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Update setelah PR #38 (saved report):** feature parity **80.5** (dari 79.1), must-have **30/30**: fitur IR saved
+> reports *yes* (laporan pribadi, publik, laporan utama oleh developer, default per pengguna, pilihan kolom). Sisa *should*
+> runtime: activity log semua pengguna, collections, translations.
+
 > **Update setelah PR #37 (toolbar developer, debug):** feature parity **79.1** (dari 76.4), must-have **30/30**: fitur
 > Developer Toolbar + session state viewer *yes* dan Debug messages per page view *yes*. Sisa *should* runtime: activity
 > log semua pengguna, collections, translations.

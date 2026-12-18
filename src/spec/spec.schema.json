@@ -580,6 +580,19 @@
               "$ref": "#/definitions/gridOperation"
             }
           }
+        },
+        "saved_reports": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "interactive_report: who may save report settings (search, filters, sort, columns). private defaults to true (any signed-in user), public to false",
+          "properties": {
+            "private": {
+              "$ref": "#/definitions/gridOperation"
+            },
+            "public": {
+              "$ref": "#/definitions/gridOperation"
+            }
+          }
         }
       }
     },
@@ -847,7 +860,7 @@
       "pattern": "^[a-z][a-z0-9_]{0,59}$"
     },
     "gridOperation": {
-      "description": "interactive_grid: true = allowed (default), false = not offered, or { authorization: scheme } = only for users the scheme allows",
+      "description": "grid operations and saved reports: true = allowed, false = not offered, or { authorization: scheme } = only for users the scheme allows",
       "oneOf": [
         {
           "type": "boolean"

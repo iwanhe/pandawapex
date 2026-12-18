@@ -7,19 +7,26 @@ import { alert, icon } from './templates.ts';
 import { inSavepoint, pgMessage, type Ctx } from './usercode.ts';
 import { bindValues } from './session.ts';
 import { canOpen, dialogAttrs, pageUrl, targetUrl, type View } from './runtime.ts';
+import { columnPanel, listReports, reportPanel, reportRights, startState, type SavedReport } from './saved-report.ts';
 
 // Interactive report: search over all searchable columns, sort by a column, column filters, paging,
 // CSV/XLSX download. The developer's SQL is wrapped, never edited: user input only ever becomes
 // a bind parameter, and column names come from the query's own result (whitelist).
 
 export interface IrFilter { col: string; op: string; val: string | null }
-export interface IrState { q: string; sort: { col: string; dir: 'asc' | 'desc' } | null; filters: IrFilter[]; page: number }
+export interface IrState {
+   q: string; sort: { col: string; dir: 'asc' | 'desc' } | null; filters: IrFilter[]; page: number;
+   /** columns chosen to show (in the spec's order); null = every column that is not hidden */
+   cols: string[] | null;
+   /** the saved report open (rpx.saved_reports id); null = the primary report */
+   report: string | null;
+}
 
-const EMPTY: IrState = { q: '', sort: null, filters: [], page: 1 };
+const EMPTY: IrState = { q: '', sort: null, filters: [], page: 1, cols: null, report: null };
 /** a report's search/sort/filters, per page: two pages may use the same static id (e.g. grid_karyawan) */
 export const stateKey = (r: RegionDef) => `__ir_${r.pageNo}_${r.staticId}`;
 /** a fresh report: the region's default sort, nothing else */
-const initial = (r: RegionDef): IrState => ({ ...EMPTY, sort: r.defaultSort, filters: [] });
+export const initial = (r: RegionDef): IrState => ({ ...EMPTY, sort: r.defaultSort, filters: [] });
 export const P = (r: RegionDef, k: string) => `${r.staticId}__${k}`;
 
 export type Kind = 'number' | 'date' | 'timestamp' | 'boolean' | 'text';
@@ -47,12 +54,30 @@ const OPS: Record<string, { label: string; kinds: Kind[]; sql: string; needsValu
 export interface Col extends ColumnDef { field: string; kind: Kind }
 
 export function readState(ctx: Ctx, r: RegionDef): IrState {
+   return storedState(ctx, r) ?? initial(r);
+}
+function storedState(ctx: Ctx, r: RegionDef): IrState | null {
    try {
       const raw_ = ctx.session.state.get(stateKey(r));
-      return raw_ ? { ...EMPTY, ...JSON.parse(raw_) } : initial(r);
+      return raw_ ? { ...EMPTY, ...JSON.parse(raw_) } : null;
    } catch {
-      return initial(r);
+      return null;
    }
+}
+/**
+ * The state of an interactive report: the one in the session, else where the user starts (their default private
+ * report, else the primary saved report, else the spec's settings).
+ */
+export async function irState(ctx: Ctx, r: RegionDef, reports: SavedReport[]): Promise<IrState> {
+   return storedState(ctx, r) ?? startState(reports, initial(r));
+}
+/** The columns shown: the chosen ones still in the report, else every column that is not hidden. */
+export function shownCols<C extends ColumnDef>(cols: C[], st: IrState): C[] {
+   const visible = cols.filter(c => !c.hidden);
+   if (!st.cols) return visible;
+   const chosen = new Set(st.cols);
+   const shown = visible.filter(c => chosen.has(c.name));
+   return shown.length ? shown : visible;
 }
 
 /** Columns of the report: the declared ones (or every field), bound to the real field names and types. */
@@ -87,7 +112,7 @@ export function buildQuery(ctx: Ctx, r: RegionDef, cols: Col[], st: IrState, lim
    const params: unknown[] = t.names.map(n => vals[n] ?? null);
    const bind = (v: unknown) => { params.push(v); return `$${params.length}`; };
    const where: string[] = [];
-   const visible = cols.filter(c => !c.hidden);
+   const visible = shownCols(cols, st);
    if (st.q.trim()) {
       const searchable = visible.filter(c => c.searchable);
       if (searchable.length) {
@@ -116,13 +141,43 @@ export function buildQuery(ctx: Ctx, r: RegionDef, cols: Col[], st: IrState, lim
    return { sql, params };
 }
 
-/** Apply the report's URL parameters (search, sort, filter add/remove, page, reset) to its saved state. */
-export function applyParams(r: RegionDef, cols: Col[], st: IrState, q: Record<string, string>): { state: IrState; changed: boolean; problem: string | null } {
+/**
+ * Apply the report's URL parameters (search, sort, filter add/remove, columns, page, open a saved report, reset) to its
+ * state. `reports` are the saved reports this user can open (interactive reports only; a grid has none).
+ */
+export function applyParams(r: RegionDef, cols: Col[], st: IrState, q: Record<string, string | string[]>, reports?: SavedReport[]):
+      { state: IrState; changed: boolean; problem: string | null } {
    let changed = false;
    let problem: string | null = null;
    const s: IrState = { ...st, filters: [...st.filters] };
-   const get = (k: string) => q[P(r, k)];
-   if (get('reset') !== undefined) return { state: initial(r), changed: true, problem };
+   const all = (k: string): string[] => { const x = q[P(r, k)]; return x === undefined ? [] : Array.isArray(x) ? x : [x]; };
+   const get = (k: string): string => all(k).at(-1) as string;  // undefined when absent (checked before use)
+   // a report's saved settings, as a fresh state (first page); the primary report when none is given
+   const fromReport = (rep: SavedReport | null): IrState => {
+      if (!reports) return initial(r);
+      const base = rep ?? reports.find(x => x.kind === 'primary') ?? null;
+      return base ? { ...initial(r), ...base.settings, page: 1, report: rep ? rep.id : null } : initial(r);
+   };
+   if (get('rpt') !== undefined && reports) {
+      const id = get('rpt');
+      const rep = id ? reports.find(x => x.id === id && x.kind !== 'primary') : null;
+      if (id && !rep) return { state: st, changed: false, problem: 'Laporan itu tidak ditemukan atau bukan untuk Anda.' };
+      return { state: fromReport(rep ?? null), changed: true, problem };
+   }
+   if (get('reset') !== undefined) {
+      const rep = reports && st.report ? reports.find(x => x.id === st.report) ?? null : null;
+      return { state: fromReport(rep), changed: true, problem };
+   }
+   if (get('cols') !== undefined) {
+      const visible = cols.filter(c => !c.hidden);
+      if (get('cols') === 'all') { s.cols = null; changed = true; }
+      else {
+         const chosen = new Set(all('col'));
+         const shown = visible.filter(c => chosen.has(c.name)).map(c => c.name);
+         if (!shown.length) problem = 'Pilih minimal satu kolom untuk ditampilkan.';
+         else { s.cols = shown.length === visible.length ? null : shown; changed = true; }
+      }
+   }
    if (get('q') !== undefined) { s.q = get('q').slice(0, 200); s.page = 1; changed = true; }
    if (get('sort') !== undefined) {
       const col = cols.find(c => c.name === get('sort') && c.sortable && !c.hidden);
@@ -159,15 +214,17 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
    const desc = await inSavepoint(c, () => describe(c, ctx, r));
    if (!desc.ok) return alert('danger', 'Laporan gagal dimuat.', html`<p class="r-mono">${pgMessage(desc.error)}</p>`);
    const cols = desc.value;
-   const visible = cols.filter(col => !col.hidden);
+   const reports = await listReports(ctx, r);
+   const rights = await reportRights(ev, ctx, r);
 
-   const applied = applyParams(r, cols, readState(ctx, r), v.rs.query ?? {});
+   const applied = applyParams(r, cols, await irState(ctx, r, reports), v.rs.query ?? {}, reports);
    if (Object.keys(v.rs.query ?? {}).some(k => k.startsWith(`${r.staticId}__`))) v.rs.irParamsApplied = true;
    let st = applied.state;
    if (applied.changed) {
       ctx.session.state.set(stateKey(r), JSON.stringify(st));
       v.changes[stateKey(r)] = JSON.stringify(st);
    }
+   const visible = shownCols(cols, st);
 
    const size = r.pageSize;
    const run = async (s: IrState) => {
@@ -185,6 +242,10 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
       ctx.session.state.delete(msgKey);
       v.changes[msgKey] = null;
    }
+   // what a change to the saved reports did (saved, renamed, ...), shown once after its redirect
+   const okKey = okMessageKey(r);
+   const done = ctx.session.state.get(okKey) ?? null;
+   if (done) { ctx.session.state.delete(okKey); v.changes[okKey] = null; }
    let res = await run(st);
    if (!res.ok && st.filters.length) {
       // a saved filter that no longer fits the data (e.g. a column changed type): drop the filters, keep the report usable
@@ -213,7 +274,20 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
       <form id="${filterFormId}" method="get" action="${base}#${r.staticId}" data-ir-form="${r.staticId}"></form>`);
 
    const colLabel = (name: string) => cols.find(x => x.name === name)?.label ?? name;
+   const Pr = (k: string) => P(r, k);
+   const allVisible = cols.filter(col => !col.hidden);
+   const shownSet = new Set(visible.map(col => col.name));
+   const colChooser = columnPanel(r, allVisible, shownSet, base, Pr);
+   const showReports = rights.savePrivate || rights.savePublic || rights.dev || reports.some(x => x.kind !== 'primary');
+   const reportUi = showReports ? reportPanel(ctx, r, st, reports, rights, base, Pr) : null;
+   v.extraForms.push(colChooser.forms);
+   if (reportUi) v.extraForms.push(reportUi.forms);
+   const current = st.report ? reports.find(x => x.id === st.report) ?? null : null;
    const chips: SafeHtml[] = [];
+   if (current) chips.push(html`<span class="r-chip r-chip--report">${icon('save')} Laporan: ${current.name}</span>`);
+   if (st.cols && visible.length < allVisible.length) {
+      chips.push(html`<span class="r-chip">Kolom: ${visible.length} dari ${allVisible.length} <a href="${url({ cols: 'all' })}" data-ir-link data-ir-key="chips" aria-label="Tampilkan semua kolom">${icon('x')}</a></span>`);
+   }
    if (st.q.trim()) chips.push(html`<span class="r-chip">Cari: “${st.q}” <a href="${url({ rf: '-1' })}" data-ir-link data-ir-key="chips" aria-label="Hapus pencarian ${st.q}">${icon('x')}</a></span>`);
    st.filters.forEach((f, i) => {
       const text = `${colLabel(f.col)} ${OPS[f.op]?.label ?? f.op}${f.val !== null ? ` ${f.val}` : ''}`;
@@ -237,13 +311,16 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
           <button type="submit" class="r-btn r-btn--primary" form="${filterFormId}">Terapkan</button>
         </div>
       </details>
+      ${colChooser.panel}
+      ${reportUi ? reportUi.panel : ''}
       <div class="r-ir-toolbar__end">
-        ${chips.length || st.sort ? html`<a class="r-btn r-btn--ghost" href="${url({ reset: '1' })}" data-ir-link>Atur ulang</a>` : ''}
+        ${chips.length || st.sort ? html`<a class="r-btn r-btn--ghost" href="${url({ reset: '1' })}" data-ir-link title="${current ? `Kembali ke pengaturan laporan ${current.name}` : 'Kembali ke pengaturan laporan utama'}">Atur ulang</a>` : ''}
         <a class="r-btn r-btn--ghost" href="${downloadUrl(ctx, page.no, r, 'csv')}" download>${icon('download')} CSV</a>
         <a class="r-btn r-btn--ghost" href="${downloadUrl(ctx, page.no, r, 'xlsx')}" download>${icon('download')} Excel</a>
       </div>
    </div>
    ${problem ? html`<div class="r-ir-problem">${alert('warning', problem)}</div>` : ''}
+   ${done ? html`<div class="r-ir-problem">${alert('success', done)}</div>` : ''}
    ${chips.length ? html`<div class="r-chips" aria-label="Filter aktif">${chips}</div>` : ''}`;
 
    const first = (st.page - 1) * size + 1;
@@ -299,6 +376,8 @@ export function formatValue(v: string | null, format: string | null): string {
    return v;
 }
 
+export const okMessageKey = (r: RegionDef) => `__irok_${r.pageNo}_${r.staticId}`;
+
 function downloadUrl(ctx: Ctx, pageNo: number, r: RegionDef, format: 'csv' | 'xlsx'): string {
    return `${pageUrl(ctx, pageNo)}/region/${encodeURIComponent(r.staticId)}/download?format=${format}`;
 }
@@ -307,10 +386,10 @@ function downloadUrl(ctx: Ctx, pageNo: number, r: RegionDef, format: 'csv' | 'xl
 export async function downloadRows(c: pg.PoolClient, ctx: Ctx, r: RegionDef):
       Promise<{ cols: { name: string; label: string; numeric: boolean }[]; rows: (string | null)[][]; truncated: boolean }> {
    const cols = await describe(c, ctx, r);
-   const st = readState(ctx, r);
+   const st = await irState(ctx, r, await listReports(ctx, r));
    const { sql, params } = buildQuery(ctx, r, cols, st, r.maxDownloadRows + 1, 0);
    const res = await c.query({ text: sql, values: params, rowMode: 'array' });
-   const visible = cols.filter(col => !col.hidden);
+   const visible = shownCols(cols, st);
    const idx = new Map(res.fields.map((f, i) => [f.name, i]));
    const rows = res.rows.slice(0, r.maxDownloadRows).map(arr => visible.map(col => toText(arr[idx.get(col.field)!])));
    return { cols: visible.map(col => ({ name: col.name, label: col.label, numeric: col.kind === 'number' })), rows, truncated: res.rows.length > r.maxDownloadRows };

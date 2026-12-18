@@ -546,6 +546,52 @@ Hal yang perlu diketahui:
 - Muat ulang isinya tanpa memuat ulang halaman dengan dynamic action `refresh` (boleh dengan `items_to_submit`).
 - Di Page Designer kode diisi di **Sumber: kode PL/pgSQL (mengembalikan HTML)**.
 
+### Laporan tersimpan dan pilihan kolom (Interactive Report)
+
+Pengguna interactive report bisa menyimpan pencarian, filter, urutan, dan kolom yang tampil sebagai **laporan
+tersimpan**, lalu membukanya lagi kapan saja (padanan *Saved Reports* di APEX). Contohnya di aplikasi **emp**, halaman
+**Karyawan**.
+
+Di toolbar laporan ada dua tombol baru di sebelah **Filter**:
+
+- **Kolom**: centang kolom yang ingin ditampilkan, lalu **Terapkan**. Kolom yang tidak dicentang tidak tampil, tidak
+  ikut dicari, dan tidak ikut diunduh (CSV/Excel). Chip **Kolom: 5 dari 7** muncul; klik silangnya untuk menampilkan
+  semua kolom lagi. Minimal satu kolom harus dipilih.
+- **Laporan**: buka laporan yang sudah disimpan, simpan perubahan laporan yang sedang dibuka, ganti namanya, hapus, atau
+  simpan pengaturan sekarang sebagai laporan baru.
+
+Ada tiga jenis laporan:
+
+| Jenis | Siapa yang melihat | Siapa yang boleh menyimpan |
+| --- | --- | --- |
+| **Pribadi** | hanya pemiliknya | setiap pengguna yang masuk (bawaan); satu laporan pribadi bisa ditandai **Buka saat saya masuk** |
+| **Publik** | semua pengguna laporan itu | hanya bila diizinkan di spec (`saved_reports.public`); diubah atau dihapus oleh pembuatnya |
+| **Laporan utama** | titik awal semua pengguna yang belum memilih laporan lain | developer workspace yang masuk ke builder di browser yang sama (toolbar developer tampil) |
+
+Urutan saat pengguna membuka halaman di sesi baru: laporan pribadi yang ditandai **Buka saat saya masuk**, lalu
+laporan utama, lalu pengaturan dari spec (`sort`). **Atur ulang** mengembalikan laporan ke isi yang tersimpan, bukan ke
+pengaturan kosong. Menghapus laporan utama mengembalikan semua pengguna ke pengaturan dari spec.
+
+Hak menyimpan diatur dengan `saved_reports` di region interactive report, seperti `operations` di grid:
+
+```yaml
+    - static_id: daftar
+      type: interactive_report
+      saved_reports:
+        private: true                                # bawaan; false = pengguna tidak bisa menyimpan laporan pribadi
+        public: { authorization: pengelola_sdm }     # bawaan false; di sini hanya grup SDM
+```
+
+Catatan:
+
+- Laporan tersimpan ada di tabel `rpx.saved_reports` (migrasi `0012`), terpisah dari spec. Impor ulang spec tidak
+  menghapusnya; kolom yang sudah tidak ada di region dilewati saat laporan dibuka. Bila region interactive report
+  dihapus atau static ID-nya diganti, laporannya ikut terhapus saat impor.
+- Nama laporan unik per jenis (tanpa membedakan huruf besar-kecil): dua laporan publik tidak boleh bernama sama, dan
+  laporan pribadi cukup unik untuk pemiliknya.
+- Laporan tidak ikut diekspor ke spec dan belum bisa dipakai di Interactive Grid.
+- Di Page Designer pengaturannya ada di properti **Laporan tersimpan (IR)**.
+
 ### Interactive Grid (edit langsung di tabel)
 
 Interactive Grid menampilkan isi **satu tabel** yang bisa diubah langsung di selnya, tanpa membuka form per baris.

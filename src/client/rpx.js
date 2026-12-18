@@ -169,9 +169,11 @@
     e.preventDefault();
     const url = new URL(f.action, window.location.href);
     url.hash = '';
-    for (const [k, val] of new FormData(f)) url.searchParams.set(k, String(val));
+    const data = new FormData(f);
+    for (const k of new Set(data.keys())) url.searchParams.delete(k);
+    for (const [k, val] of data) url.searchParams.append(k, String(val));  // checkboxes repeat a name (Kolom)
     const details = region.querySelector('details.r-ir-filter');
-    irLoad(url.href, region, f.id.endsWith('-f') ? 'chips' : 'search');
+    irLoad(url.href, region, f.getAttribute('data-ir-focus') || (f.id.endsWith('-f') ? 'chips' : 'search'));
     if (details) details.open = false;
   });
   document.addEventListener('click', (e) => {
