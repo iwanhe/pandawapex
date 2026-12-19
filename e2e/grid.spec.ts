@@ -208,6 +208,8 @@ test.describe('A2 interactive grid', () => {
       await expect(page.getByRole('heading', { name: 'Riwayat perubahan' })).toBeVisible();
       expect(await axe(page)).toEqual([]);
       await shot(page, 'A2-riwayat');
+      // the popup list of employees on page 4 (F04-I2) is ordered by name: keep it as the seed left it
+      await db.query(`delete from ${E2E.schema}.karyawan where nama = $1`, [nama]);
    });
 
    test('G-L1 link column: No. opens the form in a dialog from the keyboard; unsaved changes are confirmed first', async ({ page, db }) => {
@@ -238,6 +240,7 @@ test.describe('A2 interactive grid', () => {
       await link.click();
       await expect(page.locator('dialog[open]')).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Simpan' })).toBeEnabled();
+      await db.query(`delete from ${E2E.schema}.karyawan where nama = $1`, [nama]);
    });
 
    // two departments of this test's own (other tests change the seed rows), each with one member
