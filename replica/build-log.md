@@ -620,3 +620,26 @@ laporan publik sebagai default-nya.
 Verifikasi: `npm test` 378/378 (+7 di `test/saved-report.test.ts`), typecheck bersih, `rpx app check` contoh emp ok.
 E2E baru `e2e/saved-report.spec.ts` (SR-H1, SR-N1 × 2 viewport) dijalankan di CI (lingkungan sesi tidak bisa mengunduh
 browser); screenshot `IR-saved-1440/390.png` dan `IR-saved-panel-1440/390.png` dari artefak CI.
+
+## Sisa Interactive Grid: proses per baris, kolom link; hapus berkas, item file dari wizard (2026-12-19), done
+
+| bagian | isi |
+| --- | --- |
+| Proses per baris | proses `plpgsql` yang `region`-nya grid (padanan *Editable Region*) tidak ikut submit halaman; berjalan di `saveGrid` sesudah semua sel dan validasi lolos, sekali per baris C/U/D, dalam savepoint baris itu. Bind: kolom baris (C: nilai sesudah insert lewat `returning`, jadi key identity ada; U: tersimpan + perubahan; D: sebelum dihapus) dan `:APEX$ROW_STATUS`. `condition` dinilai per baris. Error = pesan di baris (`error_msg (detail)` bila ada), semua dibatalkan; `success_msg` ikut di pesan simpan (`message` di jawaban JSON) |
+| `ig_dml` | jenis proses di skema spec (sudah ada di constraint DB sejak `0001`, jadi tanpa migrasi). Tanpa kode: insert/update/delete bawaan pada posisinya di urutan proses; dengan kode: kode yang menyimpan baris. Bila spec tidak menyebutnya, DML bawaan berjalan pertama (grid lama tidak berubah). Satu per grid |
+| Kolom link | `link` pada kolom grid (dulu ditolak): sel tampil sebagai `.r-cell-link` dengan `#KOLOM#` dari baris, kolom tidak diedit dan ditolak bila dikirim. Tujuan modal: `data-dialog` + `data-grid-dialog` (listener capture meminta konfirmasi bila grid kotor, karena dialog yang disimpan me-refresh halaman); tujuan biasa: `data-grid-nav`. Halaman yang tidak boleh dibuka: teks biasa. Tab stop sel ikut pola roving tabindex |
+| Hapus berkas | item file tidak wajib dengan berkas tersimpan mendapat kotak `__hapus_<ITEM>`; `acceptPage` mencatatnya di `ctx.fileRemovals`, `form_dml` mengosongkan kolom isi, nama, dan MIME. Berkas baru yang dipilih bersamaan menang; submit gagal mengembalikan nilai sesi |
+| Wizard | introspeksi memberi `bytea` jenis `binary`: form mendapat item `file` (wajib bila NOT NULL tanpa default), kolom `<kolom>_nama/_name/_filename/_nama_file` dan `<kolom>_mime/_mimetype/_mime_type/_content_type/_tipe/_type` menjadi `filename_column`/`mime_column` dan bukan isian sendiri; report dan grid tetap tanpa kolom bytea. Tabel dengan bytea wajib kini dapat form (dulu report saja) |
+| Contoh emp | halaman 6: `EMPNO` link ke form (dialog), proses `catat_riwayat` ke tabel baru `riwayat_karyawan` (`seed.sql`), region classic report **Riwayat perubahan** |
+| Builder | bantuan properti `region`, `code`, `link` di Page Designer menjelaskan proses per baris dan kolom link |
+
+Lebih sulit dari perkiraan: DML bawaan dulu satu blok per baris tanpa `returning`, sehingga proses sesudahnya tidak
+melihat key baru; kini insert/update mengembalikan baris tersimpan. Klik link dialog dan pembuka dialog sama-sama
+listener `document`, sehingga konfirmasi grid kotor harus di fase capture dan menghentikan propagasi.
+Yang belum: saved report di grid, kolom link tanpa kolom tabel, proses per baris yang menulis balik nilai ke sel.
+
+Verifikasi: `npm test` 395/395 (+`test/grid-process.test.ts`, hapus berkas di `file-upload.test.ts`, item file di
+`b3.test.ts`), typecheck bersih, `rpx app check` contoh emp ok. E2E baru G-P1, G-L1 (`grid.spec.ts`) dan F04-I5
+diperluas (hapus foto) × 2 viewport, dijalankan di CI (lingkungan sesi tidak bisa mengunduh browser); screenshot
+`A2-riwayat-1440/390.png` dan `A2-link-1440/390.png` dari artefak CI. Parity 81.2 (dari 80.5): Interactive Grid
+editable *partial* → *yes*.

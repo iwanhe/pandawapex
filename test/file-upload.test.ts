@@ -171,6 +171,34 @@ describe('file items: emp page 2 (Foto)', () => {
       assert.match(res.body, /Data diubah pengguna lain/);
    });
 
+   test('the stored file can be removed without choosing another; a chosen file wins over the box; a failed submit keeps it', async () => {
+      const b = new Browser(env);
+      await b.login();
+      let r = await openRow(b, 'Bambang Sutrisno');
+      assert.match(r.body, /<label class="r-choice r-file__remove"><input type="checkbox" name="__hapus_P2_FOTO" value="Y"> <span>Hapus berkas tersimpan<\/span><\/label>/);
+      // another field failing: nothing is removed
+      let res = await send(b, { ...r.fields, P2_NAMA: '', __hapus_P2_FOTO: 'Y', REQUEST: 'SIMPAN' });
+      assert.equal(res.statusCode, 422);
+      assert.match(res.body, /Berkas tersimpan: <a [^>]*>bambang\.png<\/a>/);
+      assert.equal((await foto('Bambang Sutrisno')).foto_nama, 'bambang.png');
+      // box ticked and a file chosen: the new file is stored
+      r = await openRow(b, 'Bambang Sutrisno');
+      res = await send(b, { ...r.fields, __hapus_P2_FOTO: 'Y', REQUEST: 'SIMPAN' }, { filename: 'ganti.png', type: 'image/png', data: PNG });
+      assert.equal(res.statusCode, 303, res.body);
+      assert.equal((await foto('Bambang Sutrisno')).foto_nama, 'ganti.png');
+      // box ticked alone: data, name and type are emptied; the form offers an empty box again
+      r = await openRow(b, 'Bambang Sutrisno');
+      res = await send(b, { ...r.fields, P2_JABATAN: 'Tanpa foto', __hapus_P2_FOTO: 'Y', REQUEST: 'SIMPAN' });
+      assert.equal(res.statusCode, 303, res.body);
+      assert.deepEqual(await foto('Bambang Sutrisno'), { foto: null, foto_nama: null, foto_mime: null, jabatan: 'Tanpa foto' });
+      const after_ = await openRow(b, 'Bambang Sutrisno');
+      assert.doesNotMatch(after_.body, /Berkas tersimpan|__hapus_P2_FOTO/);
+      // a plain (not multipart) post with the box and nothing stored changes nothing else
+      res = await b.post(`${env.base}/2`, { ...after_.fields, __hapus_P2_FOTO: 'Y', REQUEST: 'SIMPAN' });
+      assert.equal(res.statusCode, 303);
+      assert.equal((await foto('Bambang Sutrisno')).jabatan, 'Tanpa foto');
+   });
+
    test('the download needs the session and the page: none without login, none for a row nobody opened', async () => {
       const b = new Browser(env);
       await b.login();

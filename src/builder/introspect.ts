@@ -4,7 +4,8 @@ import type pg from 'pg';
 // what the wizard can build on each: report + form, report only, or nothing (with the reason, shown to the developer).
 // Privileges are checked for the workspace role, because generated pages run as that role.
 
-export type ColumnKind = 'text' | 'longtext' | 'integer' | 'number' | 'date' | 'timestamp' | 'boolean' | 'uuid' | 'enum' | 'unsupported';
+/** binary = bytea: only a form uses it (a file item); reports and grids leave it out */
+export type ColumnKind = 'text' | 'longtext' | 'integer' | 'number' | 'date' | 'timestamp' | 'boolean' | 'uuid' | 'enum' | 'binary' | 'unsupported';
 
 export interface ColumnInfo {
    name: string;
@@ -48,6 +49,7 @@ function kindOf(typname: string, category: string, isEnum: boolean): ColumnKind 
       case 'timestamp': case 'timestamptz': return 'timestamp';
       case 'bool': return 'boolean';
       case 'uuid': return 'uuid';
+      case 'bytea': return 'binary';
       case 'text': case 'varchar': case 'bpchar': case 'citext': case 'name': return 'text';
    }
    return category === 'S' ? 'text' : 'unsupported';
@@ -137,14 +139,14 @@ export async function listTables(pool: pg.Pool, schema: string, role: string): P
 
 /** report + form, report only, or nothing; with the reason */
 function decide(t: TableInfo, role: string): void {
-   const usable = t.columns.filter(c => c.kind !== 'unsupported' && SIMPLE.test(c.name));
+   const usable = t.columns.filter(c => c.kind !== 'unsupported' && c.kind !== 'binary' && SIMPLE.test(c.name));
    if (!SIMPLE.test(t.name)) { t.reason = 'Nama tabel memakai huruf besar atau karakter khusus; belum didukung wizard.'; return; }
    if (!t.canSelect) { t.reason = `Role ${role} tidak punya hak SELECT pada tabel ini.`; return; }
    if (!usable.length) { t.reason = 'Tidak ada kolom dengan tipe yang didukung.'; return; }
    t.build = 'report';
    if (t.kind === 'view') { t.reason = 'View: hanya report.'; return; }
    if (!t.pk.length) { t.reason = 'Tidak punya primary key: hanya report.'; return; }
-   if (t.pk.some(p => !SIMPLE.test(p) || t.columns.find(c => c.name === p)!.kind === 'unsupported')) { t.reason = 'Nama atau tipe kolom primary key belum didukung: hanya report.'; return; }
+   if (t.pk.some(p => !SIMPLE.test(p) || ['unsupported', 'binary'].includes(t.columns.find(c => c.name === p)!.kind))) { t.reason = 'Nama atau tipe kolom primary key belum didukung: hanya report.'; return; }
    const noDefault = t.pk.filter(p => !t.columns.find(c => c.name === p)!.hasDefault);
    if (noDefault.length) {
       t.reason = `Primary key ${noDefault.join(', ')} tidak punya nilai default (identity/serial): form belum bisa menambah baris, jadi hanya report.`;

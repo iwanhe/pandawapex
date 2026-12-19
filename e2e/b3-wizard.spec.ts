@@ -66,12 +66,12 @@ test('B3-E1 wizard keeps choices after an error and explains tables it cannot bu
    await page.getByRole('button', { name: 'Masuk', exact: true }).click();
    await page.goto('/builder/apps/new');
    await expect(page.getByText('Report saja').first()).toBeVisible();   // jabatan: composite key without a default
-   await page.getByRole('checkbox', { name: 'karyawan' }).check();
+   await page.getByRole('checkbox', { name: 'karyawan', exact: true }).check();
    await page.getByLabel('Alias').fill('emp');                          // taken by the example app
    await page.getByLabel('Nama aplikasi').fill('Bentrok');
    await page.getByRole('button', { name: 'Buat aplikasi' }).click();
    await expect(page.getByRole('alert')).toContainText('sudah dipakai');
    await expect(page.getByRole('alert')).toBeFocused();
-   await expect(page.getByRole('checkbox', { name: 'karyawan' })).toBeChecked();
+   await expect(page.getByRole('checkbox', { name: 'karyawan', exact: true })).toBeChecked();
    expect(await axe(page)).toEqual([]);
 });

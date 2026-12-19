@@ -169,6 +169,7 @@ select.r-input { appearance: none; padding-right: 32px; background-image: var(--
   border: 1px solid var(--r-color-border-strong); border-radius: var(--r-radius-sm); cursor: pointer;
 }
 .r-file__note a { font-weight: 600; }
+.r-file__remove { margin-top: var(--r-space-2); }
 .r-display { min-height: var(--r-control-h-md); display: flex; align-items: center; color: var(--r-color-text); }
 .r-input-group { display: flex; }
 .r-input-group > .r-input { border-top-right-radius: 0; border-bottom-right-radius: 0; }

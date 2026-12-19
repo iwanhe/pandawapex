@@ -133,13 +133,10 @@ Catatan yang muncul saat mencoba bisa langsung ditulis di chat; perbaikannya dik
 
 | Belum | Sementara |
 | --- | --- |
-| Proses halaman PL/pgSQL yang berjalan per baris grid (*custom row process*) | DML grid bawaan, ditambah validasi per baris |
-| Link kolom di grid (klik sel untuk membuka form) | halaman report + form dari wizard |
 | Gambar/media dan aksi per kartu; pilihan "tampilkan semua" di tab | kartu teks dengan link; tab satu per satu |
 | Event dynamic action lain (*focus*, *lose focus*, *after refresh*, *custom*) | `change` atau tombol `defined_by_da` |
 | *Execute JavaScript* | sengaja tidak didukung (Content Security Policy); pakai aksi bawaan atau `execute_server_code` |
 | Versi pada alamat `rpx.js`/CSS (*cache busting*) | **Ctrl+F5** sekali setelah setiap pembaruan |
-| Wizard membuat item file untuk kolom `bytea`; menghapus berkas tersimpan tanpa menggantinya | tambah item `file` di Page Designer; kosongkan kolomnya lewat SQL |
 | Drag-drop tata letak; saved report di Interactive Grid; lebar dan urutan kolom laporan | Lebar kolom + Naik/Turun; saved report di Interactive Report (#38) |
 | Activity log semua pengguna (bukan hanya sesi yang di-debug) | log debug per sesi dari toolbar developer |
 
@@ -164,10 +161,38 @@ git push origin fase4-checkpoint
 
 | PR | Isi |
 | --- | --- |
+| #39 | **Sisa Interactive Grid**: **proses per baris** (proses `plpgsql` dengan `region` grid berjalan saat grid disimpan, sekali per baris baru/ubah/hapus, kolom baris sebagai bind dan `:APEX$ROW_STATUS`; `ig_dml` mengatur urutan atau mengganti penyimpanan baris dengan kode sendiri) dan **kolom link** (sel membuka halaman lain atau dialog untuk barisnya). Item file: kotak **Hapus berkas tersimpan**; wizard membuat item file untuk kolom `bytea`. Contoh emp halaman 6: nomor karyawan membuka form, setiap simpan grid tercatat di **Riwayat perubahan** (tabel baru `riwayat_karyawan` di `seed.sql`). Tidak ada migrasi: lihat langkah di bawah tabel |
 | #38 | **Laporan tersimpan** di Interactive Report (padanan Saved Reports): tombol **Kolom** (pilih kolom yang tampil) dan **Laporan** (buka, simpan perubahan, ganti nama, hapus, simpan baru). Laporan **pribadi** (bisa dibuka otomatis saat masuk), **publik** (bila diizinkan `saved_reports.public`), dan **laporan utama** oleh developer. **Ada migrasi `0012`**: lihat langkah di bawah tabel |
 | #37 | **Toolbar developer** di bawah setiap halaman aplikasi (hanya untuk developer workspace yang masuk ke builder di browser yang sama): pintasan ke builder dan Page Designer halaman itu, **Session** (isi session state), **Debug** nyala/mati; **log debug** di builder (langkah halaman, region, SQL, durasi; tanpa nilai item). **Ada migrasi `0011`**: lihat langkah di bawah tabel |
 | #36 | **Angka/tanggal diketik seperti dibaca** (`7.250.000`, `13-12-2026`) lewat `format` pada item number/date/datetime dan kolom grid; **upload berkas** (item `file`, berkas di kolom `bytea`, tautan unduh); pilihan baris grid master, pencarian, dan halaman grid kini **disimpan per halaman** (halaman lain dengan static ID sama tidak ikut berubah). Contoh emp halaman 2 memakai ketiganya. Tidak ada migrasi, tetapi ada paket baru dan kolom contoh baru: lihat langkah di bawah tabel |
 | #35 | Tindak lanjut checklist bagian D: jenis **Kartu** dengan Query SQL kini memunculkan kotak query (BUG-013); grid master dari wizard berjudul nama tabel; **Tabel detail** hanya menawarkan tabel yang merujuk tabel utama; kolom pilihan LOV rata kiri; tombol **Kolom** saat semua kolom sudah ada memberi pesan di Page Designer. Tidak ada migrasi; cukup `git pull`, `start-lokal.cmd`, lalu Ctrl+F5 |
+
+**Memperbarui laptop untuk #39** (Cmder, folder repo `D:\pandawapex`). Tidak ada migrasi dan tidak ada paket baru.
+
+1. Ambil kode terbaru:
+   ```cmd
+   cd /d D:\pandawapex
+   git checkout main
+   git pull
+   ```
+2. Nyalakan PostgreSQL bila belum (`D:\Software\PGSQL\start-pg.bat`). Pasang ulang aplikasi contoh emp supaya tabel
+   `riwayat_karyawan`, proses per baris, dan kolom link halaman 6 ikut:
+   ```cmd
+   set "DATABASE_URL=postgres://postgres@localhost:5432/rpx"
+   set "RPX_DEMO_PASSWORD=coba-lokal-123"
+   npm run rpx -- demo setup
+   ```
+   Hasil: `demo ready: ...`. Hanya aplikasi contoh emp yang ditimpa.
+3. Jalankan `start-lokal.cmd`, buka aplikasi emp sebagai `admin`, lalu **Ctrl+F5**.
+4. Coba di **Edit cepat** (halaman 6): ubah gaji satu karyawan, **Simpan**, lalu muat ulang halaman. Region **Riwayat
+   perubahan** di bawah grid menampilkan baris "Diubah" dengan nama dan gaji barunya. Tambah satu baris dan hapus satu
+   baris lain, simpan: riwayatnya "Ditambah" (dengan nomor karyawan barunya) dan "Dihapus".
+5. Masih di halaman 6: klik nomor di kolom **No.**: form karyawan itu terbuka sebagai dialog. Tutup dengan **Batal**.
+   Ubah satu sel tanpa menyimpan, lalu klik nomor lagi: browser meminta konfirmasi dulu.
+6. Buka satu karyawan yang punya foto di halaman **Karyawan**: di bawah tautan berkas ada kotak **Hapus berkas
+   tersimpan**. Centang, **Simpan**, buka lagi: foto sudah tidak ada.
+7. Builder: **Tambah halaman → Report + form** pada tabel yang punya kolom `bytea` (mis. `karyawan`): form-nya berisi
+   item **Foto** jenis file, tanpa isian terpisah untuk `foto_nama` dan `foto_mime`.
 
 **Memperbarui laptop untuk #38** (Cmder, folder repo `D:\pandawapex`). Migrasi **wajib**: tanpa `0012`, halaman
 yang memuat interactive report gagal dimuat.
@@ -251,4 +276,5 @@ aplikasi gagal dimuat saat debug dinyalakan.
 1. ~~Catatan dari checklist di atas diperbaiki lebih dulu.~~ Selesai di #35.
 2. ~~Format angka/tanggal saat input, upload file (±1 sesi).~~ Selesai di #36.
 3. ~~Developer toolbar dan debug.~~ Selesai di #37. ~~Saved report (±1 sesi).~~ Selesai di #38 (Interactive Report).
-4. Sisa Interactive Grid: proses per baris dan link kolom (±1 sesi).
+4. ~~Sisa Interactive Grid: proses per baris dan link kolom (±1 sesi).~~ Selesai di #39, bersama hapus berkas dan
+   item file dari wizard.

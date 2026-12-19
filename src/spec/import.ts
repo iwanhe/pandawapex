@@ -225,7 +225,9 @@ function checkSemantics(spec: AppSpec): void {
                if (typeof c.lov === 'string' && !spec.lovs?.[c.lov]) p.push(`${cw}: shared lov "${c.lov}" is not defined in lovs`);
                if (c.max_length !== undefined && c.edit && !['text', 'textarea'].includes(c.edit)) p.push(`${cw}: max_length only applies to text cells`);
                if (c.required && (c.is_pk || c.edit === 'display_only')) p.push(`${cw}: required only applies to edited cells`);
-               if (c.link) p.push(`${cw}: links are not available in a grid yet`);
+               // a link column opens another page for its row (padanan Link column): shown, never edited
+               if (c.link && c.edit && c.edit !== 'display_only') p.push(`${cw}: a link column is not edited (leave out edit, or use display_only)`);
+               if (c.link && (c.required || c.max_length !== undefined || c.lov)) p.push(`${cw}: a link column is not edited, so required, max_length and lov do not apply`);
             }
          } else if (gridCols.some(c => c.edit || c.lov || c.required !== undefined || c.max_length !== undefined)) {
             p.push(`${where}: edit, lov, required and max_length only apply to interactive_grid columns`);
@@ -295,12 +297,25 @@ function checkSemantics(spec: AppSpec): void {
             if (b.action === 'defined_by_da' && (b.target || b.confirm)) p.push(`button ${b.name}: a defined_by_da button has no target or confirm (use the dynamic action's confirm)`);
          }
       }
+      const igDml = new Set<string>();
       for (const pr of page.processes ?? []) {
+         const pw = `page ${page.page} process ${pr.name}`;
+         const reg = pr.region === undefined ? undefined : (page.regions ?? []).find(r => r.static_id === pr.region);
          if (['form_init', 'form_dml'].includes(pr.type)) {
-            const reg = (page.regions ?? []).find(r => r.static_id === pr.region);
-            if (!reg || reg.type !== 'form') p.push(`page ${page.page} process ${pr.name}: region must name a form region`);
+            if (!reg || reg.type !== 'form') p.push(`${pw}: region must name a form region`);
          }
-         if (pr.type === 'plpgsql' && !pr.code) p.push(`page ${page.page} process ${pr.name}: plpgsql needs code`);
+         if (pr.type === 'plpgsql' && !pr.code) p.push(`${pw}: plpgsql needs code`);
+         // a grid's row process: runs once per changed row when the grid is saved (padanan Editable Region)
+         if (pr.type === 'ig_dml' && (!reg || reg.type !== 'interactive_grid')) p.push(`${pw}: ig_dml needs region, an interactive_grid on this page`);
+         if (reg?.type === 'interactive_grid') {
+            if (pr.type !== 'plpgsql' && pr.type !== 'ig_dml') p.push(`${pw}: a process on a grid is plpgsql (per row) or ig_dml (the grid's row saving)`);
+            if (pr.point && pr.point !== 'after_submit') p.push(`${pw}: a grid row process runs when the grid is saved (point after_submit)`);
+            if (pr.when_button) p.push(`${pw}: when_button does not apply to a grid row process (it runs when the grid is saved)`);
+            if (pr.type === 'ig_dml') {
+               if (igDml.has(reg.static_id)) p.push(`${pw}: grid ${reg.static_id} already has an ig_dml process`);
+               igDml.add(reg.static_id);
+            }
+         }
       }
       for (const v of page.validations ?? []) {
          const vw = `page ${page.page} validation ${v.name}`;

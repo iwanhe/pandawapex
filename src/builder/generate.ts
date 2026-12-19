@@ -29,7 +29,19 @@ const slug = (s: string) => {
    return /^[a-z]/.test(x) ? x : `t-${x}`.slice(0, 50);
 };
 
-const usable = (c: ColumnInfo) => c.kind !== 'unsupported' && SIMPLE.test(c.name) && ITEM.test(c.name.toUpperCase().slice(0, 55));
+const named = (c: ColumnInfo) => SIMPLE.test(c.name) && ITEM.test(c.name.toUpperCase().slice(0, 55));
+/** a column a report or grid can show (a bytea column only goes into a form, as a file item) */
+const usable = (c: ColumnInfo) => c.kind !== 'unsupported' && c.kind !== 'binary' && named(c);
+
+// a bytea column's file name and type, when the table keeps them beside it: foto -> foto_nama, foto_mime
+const FILE_NAME = ['nama', 'name', 'filename', 'file_name', 'nama_file'];
+const FILE_MIME = ['mime', 'mimetype', 'mime_type', 'content_type', 'tipe', 'type'];
+function fileColumns(t: TableInfo, bin: ColumnInfo): { filename_column?: string; mime_column?: string } {
+   const text = t.columns.filter(c => (c.kind === 'text' || c.kind === 'longtext') && named(c) && !t.pk.includes(c.name) && !c.generated);
+   const find = (suffixes: string[]) => text.find(c => suffixes.some(s => c.name === `${bin.name}_${s}`))?.name;
+   const name = find(FILE_NAME), mime = find(FILE_MIME);
+   return { ...(name ? { filename_column: name } : {}), ...(mime ? { mime_column: mime } : {}) };
+}
 
 function dataType(c: ColumnInfo): { data_type?: string; format?: string } {
    switch (c.kind) {
@@ -207,14 +219,25 @@ export function tableGridPage(t: TableInfo, page: number, o: { alias: string; la
 export function tableFormPage(t: TableInfo, page: number, o: { alias: string; label: string; returnPage: number; modal: boolean; lovs: Record<string, unknown> }): Record<string, unknown> {
    const { lovs } = o;
    const fkBy = new Map(t.fks.map(f => [f.column, f]));
-   const cols = t.columns.filter(usable);
+   const cols = t.columns.filter(c => usable(c) || (c.kind === 'binary' && named(c) && !t.pk.includes(c.name)));
    const item = (c: ColumnInfo) => `P${page}_${c.name.toUpperCase()}`;
    const items: Record<string, unknown>[] = [];
    for (const c of cols.filter(x => t.pk.includes(x.name))) items.push({ name: item(c), type: 'hidden', source: { column: c.name, pk: true } });
-   const editable = cols.filter(c => !t.pk.includes(c.name) && !c.generated);
+   // a bytea column becomes a file item; the columns holding its file name and type are filled by the upload
+   const files = new Map(cols.filter(c => c.kind === 'binary' && !c.generated).map(c => [c.name, fileColumns(t, c)]));
+   const companions = new Set([...files.values()].flatMap(f => [f.filename_column, f.mime_column]).filter(Boolean));
+   const editable = cols.filter(c => !t.pk.includes(c.name) && !c.generated && !companions.has(c.name));
    for (const c of editable) {
       const fk = fkBy.get(c.name);
       const it: Record<string, unknown> = { name: item(c), label: fk ? humanize(fk.refTable) : humanize(c.name) };
+      if (files.has(c.name)) {
+         const f = files.get(c.name)!;
+         Object.assign(it, { type: 'file', col_span: 12 }, Object.keys(f).length ? { file: f } : {});
+         if (c.notNull && !c.hasDefault) it.required = true;
+         it.source = { column: c.name };
+         items.push(it);
+         continue;
+      }
       if (fk) {
          Object.assign(it, { type: 'select', lov: fkLov(fk, lovs), null_display: `- Pilih ${humanize(fk.refTable).toLowerCase()} -` });
       } else if (c.kind === 'enum') {
