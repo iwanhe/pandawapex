@@ -132,7 +132,7 @@ test.describe('F04-I items and lists of values', () => {
       await db.query(`update ${E2E.schema}.karyawan set gaji = $1, tgl_masuk = $2 where nama = 'Dewi Lestari'`, [before.gaji, before.tgl_masuk]);
    });
 
-   test('F04-I5 photo upload: too large is refused with a message, a PNG is stored and offered for download', async ({ page, db }) => {
+   test('F04-I5 photo upload: too large is refused with a message, a PNG is stored and offered for download, then removed', async ({ page, db }) => {
       await db.query(`update ${E2E.schema}.karyawan set foto = null, foto_nama = null, foto_mime = null where nama = 'Dewi Lestari'`);
       await login(page);
       const open = async () => {
@@ -157,6 +157,16 @@ test.describe('F04-I items and lists of values', () => {
       await expect(link).toBeVisible();
       const [dl] = await Promise.all([page.waitForEvent('download'), link.click()]);
       expect(dl.suggestedFilename()).toBe('dewi.png');
+      // the stored photo can be removed without choosing another one
+      await form.getByRole('checkbox', { name: 'Hapus berkas tersimpan' }).check();
+      expect(await axe(page)).toEqual([]);
+      await form.getByRole('button', { name: 'Simpan' }).click();
+      await expect(page.locator('dialog[open]')).toHaveCount(0);
+      const gone = (await db.query(`select foto, foto_nama, foto_mime from ${E2E.schema}.karyawan where nama = 'Dewi Lestari'`)).rows[0];
+      expect(gone).toEqual({ foto: null, foto_nama: null, foto_mime: null });
+      form = await open();
+      await expect(form.getByText('Maksimal 512 KB.')).toBeVisible();
+      await expect(form.getByRole('checkbox', { name: 'Hapus berkas tersimpan' })).toHaveCount(0);
       await db.query(`update ${E2E.schema}.karyawan set foto = null, foto_nama = null, foto_mime = null where nama = 'Dewi Lestari'`);
    });
 });

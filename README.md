@@ -7,8 +7,10 @@ Clean-room: dibangun dari dokumentasi publik dan pengamatan perilaku, tanpa kode
 > Actions) dan checkpoint 2 (builder B1–B5). Yang sudah bisa: menjalankan aplikasi (report, form, dialog, daftar pilihan,
 > otorisasi, SSO, dynamic action) dan membuatnya dari builder visual (wizard dari tabel, Page Designer, akun, ekspor/impor).
 > Baru: **region list, kartu, tab, dynamic content** dan **Interactive Grid** (edit langsung di tabel, validasi per baris,
-> hak per operasi, master-detail). Semua 30 must-have terpenuhi.
-> Belum ada: proses per baris grid, drag-drop tata letak, developer toolbar ([daftar lengkap](docs/checkpoint-fase4.md#yang-belum-ada)).
+> hak per operasi, master-detail, proses per baris, kolom link). Semua 30 must-have terpenuhi. Sesudah checkpoint 4:
+> format isian id-ID, upload berkas, toolbar developer dan debug, saved report (lihat
+> [Setelah checkpoint 4](docs/checkpoint-fase4.md#setelah-checkpoint-4)).
+> Belum ada: drag-drop tata letak, saved report di grid, activity log semua pengguna ([daftar lengkap](docs/checkpoint-fase4.md#yang-belum-ada)).
 
 ## Mulai dari sini
 

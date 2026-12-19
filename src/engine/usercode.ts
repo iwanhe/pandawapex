@@ -17,6 +17,8 @@ export interface Ctx {
    session: Session;
    /** files posted with this request (multipart form), by item name; only for the request that carried them */
    uploads?: Map<string, Upload>;
+   /** file items whose stored file is removed by this submit (their remove box was ticked and no file was chosen) */
+   fileRemovals?: Set<string>;
    /** set while debug is on for this session: the request's debug messages */
    debug?: DebugLog;
    /** a developer of this app's workspace is signed in to the builder in this browser (developer toolbar) */

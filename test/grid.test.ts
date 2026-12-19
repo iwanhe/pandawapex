@@ -51,7 +51,7 @@ describe('interactive grid: spec checks', () => {
       ['duplicate column', `      - { static_id: g, type: interactive_grid, source: { table: karyawan }, columns: [{ name: EMPNO, is_pk: true }, { name: NAMA }, { name: nama }] }`, /duplicate column/],
       ['items in a grid', `      - { static_id: g, type: interactive_grid, source: { table: karyawan }, columns: [{ name: EMPNO, is_pk: true }], items: [{ name: P1_X, type: text }] }`, /has columns, not items/],
       ['edit on a report column', `      - { static_id: r, type: classic_report, source: { sql: "select 1 as a" }, columns: [{ name: A, edit: text }] }`, /only apply to interactive_grid columns/],
-      ['link in a grid', `      - { static_id: g, type: interactive_grid, source: { table: karyawan }, columns: [{ name: EMPNO, is_pk: true, link: { page: 1 } }] }`, /links are not available in a grid yet/],
+      ['an edited link column', `      - { static_id: g, type: interactive_grid, source: { table: karyawan }, columns: [{ name: EMPNO, is_pk: true }, { name: NAMA, edit: text, link: { page: 1 } }] }`, /a link column is not edited/],
    ];
    for (const [name, region, re] of cases) test(`rejected: ${name}`, () => assert.match(problems(page(region)), re));
 });

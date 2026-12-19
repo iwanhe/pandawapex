@@ -7,8 +7,8 @@ import { Evaluator, runComputations } from './guard.ts';
 import { formatValue, renderInteractiveReport } from './ir.ts';
 import { renderChart } from './chart.ts';
 import { renderCollection } from './collection.ts';
-import { renderGrid } from './grid.ts';
-import { absentMeansEmpty, checkValue, itemsHtml, postedValue, shownText, typeChecks, uploadProblem } from './items.ts';
+import { isGridRowProcess, renderGrid } from './grid.ts';
+import { absentMeansEmpty, checkValue, itemsHtml, postedValue, REMOVE_FILE, shownText, typeChecks, uploadProblem } from './items.ts';
 import { attrIf, html, raw, type SafeHtml } from './html.ts';
 import type { ButtonDef, DaActionDef, ItemDef, NavDef, PageDef, ProcessDef, RegionDef, Target, ValidationDef } from './model.ts';
 import {
@@ -751,7 +751,16 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
       if (it.type === 'file') {
          // no file chosen: the stored one stays. A chosen file must fit the item's size and type; its name is the item value
          const up = ctx.uploads?.get(it.name);
-         if (!up) continue;
+         if (!up) {
+            // the remove box: the stored file goes (columns emptied by form_dml); not for a required item
+            if (body[`${REMOVE_FILE}${it.name}`] === 'Y' && !it.required && ctx.session.state.get(it.name) != null) {
+               fileBefore[it.name] = ctx.session.state.get(it.name) ?? null;
+               posted[it.name] = null;
+               (ctx.fileRemovals ??= new Set()).add(it.name);
+               dbg?.log('submit', `Berkas ${it.name} dihapus`);
+            }
+            continue;
+         }
          const problem = uploadProblem(it, up);
          if (problem) { fileErrors.push({ item: it.name, message: problem }); ctx.uploads!.delete(it.name); continue; }
          fileBefore[it.name] = ctx.session.state.get(it.name) ?? null;
@@ -813,7 +822,7 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
    try {
       await c.query('begin');
       await enterUserCode(c, userCtx(ctx));
-      for (const p of page.processes.filter(p => p.point === 'after_submit')) {
+      for (const p of page.processes.filter(p => p.point === 'after_submit' && !isGridRowProcess(page, p))) {
          if (p.whenButton && p.whenButton !== request) { dbg?.log(`process ${p.name}`, `dilewati: hanya untuk tombol ${p.whenButton}`); continue; }
          if (!(await ev.holds(p.condition))) { dbg?.log(`process ${p.name}`, 'dilewati: kondisi tidak terpenuhi'); continue; }
          if (p.type === 'close_dialog') { closeDialog = true; dbg?.log(`process ${p.name}`, 'close_dialog'); continue; }
@@ -972,6 +981,12 @@ async function runProcess(c: pg.PoolClient, ctx: Ctx, page: PageDef, p: ProcessD
    // column = value pairs written besides the key: the items, plus each newly uploaded file (data, name, type)
    const assign: { column: string; value: unknown }[] = cols.filter(i => !i.pk).map(i => ({ column: i.column!, value: state(i.name) }));
    for (const it of region.items) {
+      if (it.type === 'file' && it.column && ctx.fileRemovals?.has(it.name) && !ctx.uploads?.get(it.name)) {
+         assign.push({ column: it.column, value: null });
+         if (it.file?.nameColumn) assign.push({ column: it.file.nameColumn, value: null });
+         if (it.file?.mimeColumn) assign.push({ column: it.file.mimeColumn, value: null });
+         continue;
+      }
       const up = it.type === 'file' && it.column ? ctx.uploads?.get(it.name) : undefined;
       if (!up) continue;
       assign.push({ column: it.column!, value: up.data });

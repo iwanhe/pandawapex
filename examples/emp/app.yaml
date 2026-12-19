@@ -409,7 +409,8 @@ pages:
         sort: { column: NAMA, dir: asc }
         source: { table: karyawan }
         columns:
-          - { name: EMPNO, label: No., is_pk: true }
+          # kolom link: klik nomor untuk membuka form lengkap karyawan itu (dialog); kolom link tidak diedit
+          - { name: EMPNO, label: No., is_pk: true, link: { page: 2, items: { P2_EMPNO: "#EMPNO#" }, clear_cache: "2" } }
           - { name: NAMA, label: Nama, required: true, max_length: 120 }
           - { name: JABATAN, label: Jabatan, max_length: 80 }
           - { name: DEPTNO, label: Departemen, edit: select, lov: DEPARTEMEN }
@@ -421,6 +422,25 @@ pages:
           insert: true
           update: true
           delete: { authorization: admin_sdm }
+      - static_id: riwayat
+        title: Riwayat perubahan
+        type: classic_report
+        page_size: 5
+        empty_text: Belum ada perubahan dari grid ini.
+        source:
+          sql: |
+            select r.id, r.waktu
+                 , case r.aksi when 'C' then 'Ditambah' when 'U' then 'Diubah' else 'Dihapus' end as aksi
+                 , r.nama, r.gaji, r.oleh
+            from riwayat_karyawan r
+            order by r.id desc
+        columns:
+          - { name: ID, label: No., hidden: true }
+          - { name: WAKTU, label: Waktu, format: datetime }
+          - { name: AKSI, label: Perubahan }
+          - { name: NAMA, label: Nama }
+          - { name: GAJI, label: Gaji pokok (Rp), data_type: number, format: integer }
+          - { name: OLEH, label: Oleh }
     # validasi grid: dijalankan untuk setiap baris baru atau berubah saat Simpan; kolom baris menjadi bind (:NAMA, :EMPNO)
     validations:
       - name: nama_unik
@@ -435,6 +455,15 @@ pages:
         type: sql_expression
         expression: ":JABATAN not ilike 'manajer%' or :DEPTNO is not null"
         error_msg: Manajer harus punya departemen.
+    # proses per baris grid: berjalan saat Simpan, sekali untuk setiap baris yang ditambah, diubah, atau dihapus,
+    # sesudah baris itu disimpan (nomor karyawan baru sudah ada di :EMPNO). :APEX$ROW_STATUS = C, U, atau D.
+    processes:
+      - name: catat_riwayat
+        type: plpgsql
+        region: grid_karyawan
+        code: |
+          insert into riwayat_karyawan (empno, aksi, nama, gaji, oleh)
+          values (:EMPNO::int, :APEX$ROW_STATUS, :NAMA, :GAJI::numeric, :APP_USER);
 
   - page: 7
     name: Departemen dan tim

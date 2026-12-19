@@ -820,7 +820,7 @@
     const act = tr.cells[tr.cells.length - 1];
     act.textContent = '';
     // a master row's link to its details is a cell of its own: one tab stop, like a cell
-    for (const a of tr.querySelectorAll('.r-grid__detail a')) a.tabIndex = -1;
+    for (const a of tr.querySelectorAll('.r-grid__detail a, .r-cell-link')) a.tabIndex = -1;
     // existing rows get Hapus only when the user may delete; a new row can always be thrown away
     if (!tr.dataset.new && !g.ops.delete) return;
     const b = document.createElement('button');
@@ -1079,8 +1079,9 @@
       return;
     }
     const n = (data.inserted || 0) + (data.updated || 0) + (data.deleted || 0);
+    // the grid's row processes may add their success message
     const msg = n + ' baris disimpan' + ' (' + [data.inserted ? data.inserted + ' baru' : '', data.updated ? data.updated + ' diubah' : '',
-      data.deleted ? data.deleted + ' dihapus' : ''].filter(Boolean).join(', ') + ').';
+      data.deleted ? data.deleted + ' dihapus' : ''].filter(Boolean).join(', ') + ').' + (data.message ? ' ' + data.message : '');
     const section = g.root.closest('section[id]');
     grids.delete(g.root);
     g.root.removeAttribute('data-grid-ready');
@@ -1110,6 +1111,16 @@
   };
   document.addEventListener('rpx:region-replaced', initGrids);
   document.addEventListener('rpx:refreshed', initGrids);
+  // a link column to a modal page: the dialog refreshes the page when it is saved, so unsaved grid changes are confirmed
+  // before it opens (capture phase: ahead of the dialog opener)
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a[data-grid-dialog]');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+    if ([...grids.values()].some((x) => document.contains(x.root) && gridDirty(x)) && !window.confirm('Perubahan di grid belum disimpan dan akan hilang. Lanjutkan?')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
   document.addEventListener('click', (e) => {
     const g = gridOf(e.target);
     if (!g) return;

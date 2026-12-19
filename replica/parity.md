@@ -1,5 +1,10 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Update setelah PR #39 (sisa Interactive Grid):** feature parity **81.2** (dari 80.5), must-have **30/30**: fitur
+> Interactive Grid editable *yes* (proses per baris, `ig_dml` bawaan atau kode, kolom link). Item file kini bisa dihapus
+> tanpa diganti dan dibuat wizard untuk kolom bytea. Sisa *should* runtime: activity log semua pengguna, collections,
+> translations.
+
 > **Update setelah PR #38 (saved report):** feature parity **80.5** (dari 79.1), must-have **30/30**: fitur IR saved
 > reports *yes* (laporan pribadi, publik, laporan utama oleh developer, default per pengguna, pilihan kolom). Sisa *should*
 > runtime: activity log semua pengguna, collections, translations.

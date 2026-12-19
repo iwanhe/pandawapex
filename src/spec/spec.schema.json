@@ -669,16 +669,19 @@
           "enum": [
             "form_init",
             "form_dml",
+            "ig_dml",
             "plpgsql",
             "clear_cache",
             "close_dialog"
           ]
         },
         "region": {
-          "type": "string"
+          "type": "string",
+          "description": "form_init / form_dml: the form region. plpgsql / ig_dml with an interactive_grid: a row process that runs once per new, changed or deleted row when the grid is saved (columns as :COLUMN binds, :APEX$ROW_STATUS = C, U or D); ig_dml is the grid's own row saving (without code: built-in insert/update/delete; with code: the code replaces it)"
         },
         "code": {
-          "type": "string"
+          "type": "string",
+          "description": "plpgsql: PL/pgSQL block; ig_dml: optional, PL/pgSQL that saves one grid row instead of the built-in insert/update/delete"
         },
         "when_button": {
           "type": "string"

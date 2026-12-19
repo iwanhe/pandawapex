@@ -278,7 +278,11 @@ export async function fieldHtml(v: View, it: ItemDef, bar = false): Promise<Safe
          const req = it.required && stored === null;
          const note = stored === null ? html`<span class="r-help r-file__note">Maksimal ${sizeText(f.maxKb)}.</span>`
             : html`<span class="r-help r-file__note">Berkas tersimpan: <a href="${fileUrl(ctx, v.page, it)}" download>${stored}</a>. Pilih berkas lain untuk menggantinya (maksimal ${sizeText(f.maxKb)}).</span>`;
-         return field(label(it), html`<input class="r-input r-input--file" type="file" id="${it.name}" name="${it.name}"${attrIf('required', req)}${aria}${f.accept ? html` accept="${f.accept}"` : ''} data-max-kb="${f.maxKb}">${note}`);
+         // a stored file of an item that may be empty can be removed without choosing another (__hapus_<ITEM>)
+         const remove = stored !== null && !it.required
+            ? html`<label class="r-choice r-file__remove"><input type="checkbox" name="${REMOVE_FILE}${it.name}" value="Y"> <span>Hapus berkas tersimpan</span></label>`
+            : html``;
+         return field(label(it), html`<input class="r-input r-input--file" type="file" id="${it.name}" name="${it.name}"${attrIf('required', req)}${aria}${f.accept ? html` accept="${f.accept}"` : ''} data-max-kb="${f.maxKb}">${note}${remove}`);
       }
       case 'textarea':
          return field(label(it), html`<textarea class="r-input"${common}${it.placeholder ? html` placeholder="${it.placeholder}"` : ''}${it.maxLength ? html` maxlength="${it.maxLength}"` : ''}>${val}</textarea>`);
@@ -356,6 +360,9 @@ function accepts(accept: string, up: Upload): boolean {
    return accept.split(',').map(s => s.trim().toLowerCase()).filter(Boolean).some(a =>
       a.startsWith('.') ? name.endsWith(a) : a.endsWith('/*') ? mime.startsWith(a.slice(0, -1)) : mime === a);
 }
+/** form field of the box that removes a stored file without replacing it (a file chosen in the same submit wins) */
+export const REMOVE_FILE = '__hapus_';
+
 /** URL that sends the file stored for a file item (the row the form shows) */
 export const fileUrl = (ctx: Ctx, page: PageDef, it: ItemDef) => `${appBase(ctx.app)}/${page.no}/file/${encodeURIComponent(it.name)}`;
 

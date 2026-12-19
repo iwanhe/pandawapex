@@ -74,15 +74,14 @@ describe('create app wizard (B3)', () => {
       assert.match(t('log_masuk').reason!, /Tidak punya primary key/);
       assert.equal(t('v_karyawan').build, 'report');
       assert.equal(t('v_karyawan').kind, 'view');
-      assert.equal(t('berkas').build, 'report');
-      assert.match(t('berkas').reason!, /Kolom wajib isi bertipe yang belum didukung/);
+      assert.equal(t('berkas').build, 'form', 'a required bytea column becomes a required file item');
       assert.equal(t('arsip').build, 'report');
       assert.match(t('arsip').reason!, /tidak punya hak INSERT\/UPDATE\/DELETE/);
       assert.equal(t('rahasia').build, 'none');
       assert.match(t('rahasia').reason!, /tidak punya hak SELECT/);
       assert.equal(t('Campur').build, 'none');
       const kinds = Object.fromEntries(t('tiket').columns.map(c => [c.name, c.kind]));
-      assert.deepEqual(kinds, { id: 'integer', judul: 'text', status: 'enum', catatan: 'longtext', dibuat: 'timestamp', penting: 'boolean', pemohon: 'integer', lampiran: 'unsupported', panjang: 'integer' });
+      assert.deepEqual(kinds, { id: 'integer', judul: 'text', status: 'enum', catatan: 'longtext', dibuat: 'timestamp', penting: 'boolean', pemohon: 'integer', lampiran: 'binary', panjang: 'integer' });
       assert.deepEqual(t('tiket').columns.find(c => c.name === 'status')!.enumValues, ['baru', 'proses', 'selesai']);
    });
 
@@ -107,7 +106,17 @@ describe('create app wizard (B3)', () => {
       assert.equal(items.P2_PENTING.type, 'switch');
       assert.equal(items.P2_PEMOHON.type, 'select');
       assert.equal(items.P2_PEMOHON.label, 'Karyawan');
-      assert.equal(items.P2_LAMPIRAN, undefined);
+      assert.deepEqual(items.P2_LAMPIRAN, { name: 'P2_LAMPIRAN', label: 'Lampiran', type: 'file', col_span: 12, source: { column: 'lampiran' } });
+      // a bytea column with its file name and type beside it: those two are filled by the upload, not typed
+      const emp = Object.fromEntries(parsed.pages[3]!.regions![0]!.items!.map(i => [i.name, i]));
+      assert.deepEqual(emp.P4_FOTO.file, { filename_column: 'foto_nama', mime_column: 'foto_mime' });
+      assert.equal(emp.P4_FOTO.required, undefined);
+      assert.equal(emp.P4_FOTO_NAMA, undefined);
+      assert.equal(emp.P4_FOTO_MIME, undefined);
+      assert.ok(!parsed.pages[2]!.regions![0]!.source!.sql!.includes('t.foto,'), 'the report leaves the bytea out');
+      const berkas = generateApp({ name: 'Berkas', alias: 'berkas', schema: env.schema, tables: [t('berkas')] });
+      const bItems = (parseSpec(JSON.stringify(berkas)).pages[1]!.regions![0]!.items!);
+      assert.deepEqual(bItems.map(i => [i.name, i.type, i.required]), [['P2_ID', 'hidden', undefined], ['P2_ISI', 'file', true]]);
       assert.equal(items.P2_PANJANG, undefined, 'generated columns are not edited');
       assert.deepEqual(Object.keys(spec.lovs as object).sort(), ['DEPARTEMEN', 'KARYAWAN', 'TIKET_STATUS']);
       assert.equal(parsed.pages[4]!.regions![0]!.buttons, undefined, 'report only: no Add button');

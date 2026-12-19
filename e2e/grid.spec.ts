@@ -1,6 +1,7 @@
 // A2 sesi 1 and 2: interactive grid on emp page 6 (Edit cepat), desktop 1440 and mobile 390.
 // Sesi 2: validations per row (errors on the cell) and rights per operation (staf may not delete).
 // Sesi 3: master-detail on emp page 7 (departemen -> tim): the detail follows the selected master row.
+// Sesi 4: row processes and link columns on page 6.
 import { join } from 'node:path';
 import { test, expect, login, axe, APP } from './fixtures.ts';
 import { E2E } from './env.ts';
@@ -185,6 +186,58 @@ test.describe('A2 interactive grid', () => {
       await expect(page.getByRole('button', { name: 'Tambah baris' })).toBeHidden();
       await expect(page.getByRole('button', { name: 'Simpan' })).toBeHidden();
       await ctx.close();
+   });
+
+   // Sesi 4: row processes (emp page 6 writes every saved row to riwayat_karyawan) and link columns (No. opens the form)
+   test('G-P1 a row process records each saved row; the history region lists it after a reload', async ({ page, db }) => {
+      const nama = `Grid Riwayat ${tag()}`;
+      await db.query(`insert into ${E2E.schema}.karyawan (nama, gaji) values ($1, 1000000)`, [nama]);
+      await login(page, E2E.user, E2E.password, `${APP}/6`);
+      await page.getByRole('searchbox', { name: 'Cari di Karyawan' }).fill(nama);
+      await page.getByRole('button', { name: 'Cari', exact: true }).click();
+      const grid = page.getByRole('grid', { name: 'Karyawan' });
+      await expect(grid.getByRole('row')).toHaveCount(2);
+      await grid.getByRole('gridcell', { name: '1.000.000' }).dblclick();
+      await page.getByRole('textbox', { name: /^Gaji pokok \(Rp\), baris \d+$/ }).fill('1.250.000');
+      await page.keyboard.press('Enter');
+      await page.getByRole('button', { name: 'Simpan' }).click();
+      await expect(page.getByRole('status').filter({ hasText: '1 baris disimpan (1 diubah).' })).toBeVisible();
+      const hist = (await db.query(`select aksi, gaji::int, oleh from ${E2E.schema}.riwayat_karyawan where nama = $1`, [nama])).rows;
+      expect(hist).toEqual([{ aksi: 'U', gaji: 1250000, oleh: E2E.user }]);
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'Riwayat perubahan' })).toBeVisible();
+      expect(await axe(page)).toEqual([]);
+      await shot(page, 'A2-riwayat');
+   });
+
+   test('G-L1 link column: No. opens the form in a dialog from the keyboard; unsaved changes are confirmed first', async ({ page, db }) => {
+      const nama = `Grid Link ${tag()}`;
+      const no = (await db.query(`insert into ${E2E.schema}.karyawan (nama, gaji) values ($1, 1000000) returning empno::text`, [nama])).rows[0].empno;
+      await login(page, E2E.user, E2E.password, `${APP}/6`);
+      await page.getByRole('searchbox', { name: 'Cari di Karyawan' }).fill(nama);
+      await page.getByRole('button', { name: 'Cari', exact: true }).click();
+      const grid = page.getByRole('grid', { name: 'Karyawan' });
+      await expect(grid.getByRole('row')).toHaveCount(2);
+      // from the Nama cell, Home goes to the link cell; Enter opens the form for that row
+      await grid.getByRole('gridcell', { name: nama }).click();
+      await page.keyboard.press('Home');
+      const link = grid.getByRole('link', { name: no, exact: true });
+      await expect(link).toBeFocused();
+      await page.keyboard.press('Enter');
+      const form = page.frameLocator('dialog iframe');
+      await expect(form.getByLabel('Nama lengkap')).toHaveValue(nama);
+      expect(await axe(page)).toEqual([]);
+      await shot(page, 'A2-link');
+      await form.getByRole('button', { name: 'Batal' }).click();
+      await expect(page.locator('dialog[open]')).toHaveCount(0);
+      // a changed cell: the dialog would reload the grid when saved, so it asks first
+      await grid.getByRole('gridcell', { name: nama }).dblclick();
+      await page.keyboard.type(' diubah');
+      await page.keyboard.press('Enter');
+      page.once('dialog', d => { expect(d.message()).toContain('belum disimpan'); void d.dismiss(); });
+      await link.click();
+      await expect(page.locator('dialog[open]')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Simpan' })).toBeEnabled();
    });
 
    // two departments of this test's own (other tests change the seed rows), each with one member

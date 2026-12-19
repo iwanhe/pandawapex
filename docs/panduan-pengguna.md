@@ -265,7 +265,8 @@ dan satu entri menu. Isian form mengikuti tipe kolom:
 | `varchar` lebih dari 250 karakter | teks panjang (textarea) |
 | enum | daftar pilihan dari nilai enum |
 | foreign key | daftar pilihan dari tabel rujukan; di report tampil namanya, bukan nomornya |
-| `bytea`, `json`, array | tidak dipakai di form |
+| `bytea` | upload berkas (item `file`); kolom `<kolom>_nama` dan `<kolom>_mime` di sebelahnya dipakai untuk nama dan tipe berkas. Tidak tampil di report |
+| `json`, array | tidak dipakai di form |
 | kolom generated | tampil di report, tidak diedit |
 
 Kolom `NOT NULL` tanpa default menjadi wajib diisi. Setelah dibuat, beranda aplikasi memberi tahu bila workspace belum
@@ -631,6 +632,7 @@ Aturan kolom:
 | `required` | sel tidak boleh kosong |
 | `max_length` | panjang maksimal, hanya untuk `text` dan `textarea` |
 | `format` | cara menampilkan nilai saat tidak diedit (`number`, `integer`, `date`, …) |
+| `link` | kolom link: nilainya tampil sebagai tautan ke halaman lain untuk baris itu dan tidak diedit (lihat langkah 9) |
 
 Kolom tabel yang tidak disebut di `columns` tidak tampil dan tidak diubah. Bila tabel punya kolom wajib yang tidak
 disebut, berikan nilai default di database supaya baris baru bisa disimpan.
@@ -776,7 +778,95 @@ Di Page Designer, region grid punya tombol **Kolom** (sebagai ganti **Item** dan
 yang belum ada di grid, dengan cara edit sesuai tipenya. Properti **Grid master** dan **Kolom penghubung ke master**
 tampil di region detail.
 
-Yang belum ada (akan datang): proses halaman PL/pgSQL yang berjalan per baris grid.
+#### Langkah 8 (pilihan). Proses per baris saat grid disimpan
+
+Proses `plpgsql` yang diberi `region` berisi static id grid menjadi **proses per baris**: ia tidak berjalan saat halaman
+dikirim, melainkan saat **Simpan** di grid, **sekali untuk setiap baris yang ditambah, diubah, atau dihapus**. Padanan
+APEX-nya proses *Execute Code* dengan *Editable Region* = grid. Contohnya emp halaman 6: setiap baris yang disimpan
+dicatat ke tabel `riwayat_karyawan`, dan region **Riwayat perubahan** di bawah grid menampilkannya.
+
+```yaml
+  processes:
+    - name: catat_riwayat
+      type: plpgsql
+      region: grid_karyawan
+      code: |
+        insert into riwayat_karyawan (empno, aksi, nama, gaji, oleh)
+        values (:EMPNO::int, :APEX$ROW_STATUS, :NAMA, :GAJI::numeric, :APP_USER);
+```
+
+Isi bind di dalam kodenya:
+
+| Bind | Isi |
+| --- | --- |
+| `:NAMA`, `:GAJI`, … (nama kolom grid) | nilai baris itu. Baris baru: nilai **sesudah disimpan**, jadi nomor baru dari identity sudah ada di `:EMPNO`. Baris diubah: nilai tersimpan dengan perubahan di atasnya. Baris dihapus: nilai sebelum dihapus |
+| `:APEX$ROW_STATUS` | `C` (baru), `U` (diubah), atau `D` (dihapus) |
+| `:APP_USER` dan item halaman | seperti proses biasa |
+
+Penyimpanan baris grid sendiri (insert, update, delete bawaan) juga sebuah proses, jenis `ig_dml`. Bila spec tidak
+menyebutnya, ia berjalan **pertama**, lalu proses per baris lain sesuai urutan di spec. Sebutkan `ig_dml` bila urutannya
+perlu diatur, atau bila penyimpanannya ingin diganti kode sendiri (padanan *Target Type: PL/SQL Code* pada proses
+*Interactive Grid - Automatic Row Processing (DML)*):
+
+```yaml
+  processes:
+    - name: cek_gaji                      # berjalan sebelum baris disimpan
+      type: plpgsql
+      region: grid_karyawan
+      condition: { sql_expression: ":APEX$ROW_STATUS = 'U'" }
+      error_msg: Gaji tidak bisa disimpan.
+      code: |
+        if :GAJI::numeric < 1000000 then
+           raise exception 'gaji % di bawah batas untuk %', :GAJI, :NAMA;
+        end if;
+    - name: simpan_baris                  # tanpa code: insert/update/delete bawaan
+      type: ig_dml
+      region: grid_karyawan
+    - name: catat_riwayat                 # sesudah baris disimpan
+      type: plpgsql
+      region: grid_karyawan
+      success_msg: Riwayat dicatat.
+      code: |
+        insert into riwayat_karyawan (empno, aksi, nama, gaji, oleh)
+        values (:EMPNO::int, :APEX$ROW_STATUS, :NAMA, :GAJI::numeric, :APP_USER);
+```
+
+`ig_dml` dengan `code` menyimpan baris dengan kode itu, bukan dengan insert/update/delete bawaan. Misalnya baris yang
+dihapus cukup dinonaktifkan: `if :APEX$ROW_STATUS = 'D' then update karyawan set aktif = false where empno = :EMPNO::int; …`.
+Pada cara ini nomor baris baru tidak kembali ke `:EMPNO` untuk proses sesudahnya.
+
+Aturannya:
+
+- Proses per baris berjalan sesudah semua sel dan validasi per baris lolos. Satu baris dikerjakan sampai semua prosesnya
+  selesai, baru baris berikutnya.
+- `condition` dinilai per baris dengan kolom baris dan `:APEX$ROW_STATUS`, mis. `{ sql_expression: ":APEX$ROW_STATUS = 'D'" }`.
+- Bila satu proses gagal (error database atau `raise exception`), **tidak ada yang disimpan** dari semua baris. Pesannya
+  tampil pada baris itu di daftar atas tabel; bila proses punya `error_msg`, pesannya `error_msg (pesan error)`.
+- `success_msg` ditambahkan pada pesan sesudah simpan, mis. "1 baris disimpan (1 diubah). Riwayat dicatat."
+- Hanya `plpgsql` dan `ig_dml` yang boleh memakai `region` grid; satu grid paling banyak satu `ig_dml`; `when_button`
+  dan `point: before_header` tidak berlaku. Pelanggaran ditolak saat impor.
+- Di Page Designer: tambah **Proses**, pilih jenis `plpgsql` atau `ig_dml`, isi **region** dengan static id grid.
+
+#### Langkah 9 (pilihan). Kolom link
+
+Kolom dengan `link` tampil sebagai tautan ke halaman lain, dengan nilai baris itu (padanan kolom *Link* di APEX).
+Di emp halaman 6, nomor karyawan membuka form lengkapnya:
+
+```yaml
+      columns:
+        - { name: EMPNO, label: No., is_pk: true, link: { page: 2, items: { P2_EMPNO: "#EMPNO#" }, clear_cache: "2" } }
+```
+
+- `#KOLOM#` diganti nilai kolom grid di baris itu, seperti kolom link di report.
+- Kolom link **tidak diedit** dan tidak dikirim saat simpan; jangan beri `edit` (kecuali `display_only`), `required`,
+  `max_length`, atau `lov`.
+- Halaman tujuan modal (seperti form karyawan) terbuka sebagai dialog di atas grid. Setelah form disimpan, halaman
+  dimuat ulang; karena itu, bila grid punya perubahan yang belum disimpan, browser meminta konfirmasi dulu. Tujuan
+  halaman biasa juga meminta konfirmasi itu.
+- Dengan keyboard: pindah ke sel link (panah atau Home), lalu Enter.
+- Bila pengguna tidak boleh membuka halaman tujuan, nilainya tampil sebagai teks biasa.
+
+Yang belum ada untuk grid: saved report, kolom link tanpa kolom tabel (teks atau ikon saja).
 
 ### Isian angka/tanggal berformat dan upload berkas
 
@@ -853,10 +943,18 @@ Yang terjadi di server:
 - Berkas lebih besar dari `max_size_kb`, tipe di luar `accept`, atau berkas kosong ditolak dengan pesan di bawah field;
   tidak ada yang tersimpan.
 - Simpan tanpa memilih berkas baru: berkas lama tidak berubah.
+- Untuk item yang **tidak wajib**, di bawah berkas tersimpan ada kotak **Hapus berkas tersimpan**. Centang lalu
+  **Simpan**: isi, nama, dan tipe berkas dikosongkan. Bila sekaligus memilih berkas baru, berkas baru yang disimpan.
+  Bila simpan gagal karena isian lain, berkas tetap ada.
 - Bila orang lain mengganti berkas sejak form dibuka, simpan Anda ditolak (sama seperti perubahan data lain).
 - Tautan unduh hanya bekerja untuk pengguna yang boleh membuka halaman dan item itu, dan hanya untuk baris yang sedang
   dibuka di form. Berkas selalu diunduh, tidak dibuka di browser.
 - Item file tidak bisa dipakai di `items_to_submit`/`items_to_return` dynamic action.
+
+Wizard **Tambah halaman** (form atau report + form) dan **Buat aplikasi** membuat item `file` sendiri untuk kolom
+`bytea`. Kolom teks bernama `<kolom>_nama`, `_name`, `_filename`, atau `_nama_file` dipakai sebagai kolom nama berkas,
+dan `<kolom>_mime`, `_mimetype`, `_mime_type`, `_content_type`, `_tipe`, atau `_type` sebagai kolom tipe; kedua kolom
+itu tidak menjadi isian sendiri. Kolom `bytea` tidak tampil di report dan grid.
 
 Padanan APEX: item *File Browse* dengan *Storage Type* "BLOB column specified in Item Source attribute", plus
 *MIME Type Column* dan *Filename Column*.

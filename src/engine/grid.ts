@@ -4,12 +4,13 @@ import { quoteIdent, quoteQualified, toText, enterUserCode } from './db.ts';
 import { html, raw, type SafeHtml } from './html.ts';
 import { applyParams, buildQuery, describe, formatValue, P, readState, stateKey, type Col, type IrState } from './ir.ts';
 import { checkValue, lovOptions, numberFromId } from './items.ts';
-import type { GridOp, ItemDef, PageDef, RegionDef } from './model.ts';
+import type { GridOp, ItemDef, PageDef, ProcessDef, RegionDef } from './model.ts';
+import { translateBinds, wrapDoBlock } from './bind.ts';
 import { sign, verify } from './checksum.ts';
 import { alert, icon } from './templates.ts';
 import { inSavepoint, pgMessage, syncItems, userCtx, type Ctx } from './usercode.ts';
 import { Evaluator } from './guard.ts';
-import { checkRule, HttpError, pageUrl, type View } from './runtime.ts';
+import { canOpen, checkRule, dialogAttrs, HttpError, pageUrl, targetUrl, type View } from './runtime.ts';
 
 // Interactive grid: the rows of one table, edited in place.
 //
@@ -57,8 +58,9 @@ function cellItem(r: RegionDef, col: Col, type: string): ItemDef {
 export async function gridColumns(c: pg.PoolClient, ctx: Ctx, r: RegionDef): Promise<GridCol[]> {
    const cols = await describe(c, ctx, asReport(r));
    return cols.map(col => {
-      // the detail grid's link column is filled from the selected master row, never typed
-      const t = col.isPk || col.hidden || !col.edit || col.name === r.master?.column ? null : (col.edit.type ?? DEFAULT_EDIT[col.kind] ?? 'text');
+      // the detail grid's link column is filled from the selected master row, never typed; a column that links to
+      // another page is shown as a link, not edited
+      const t = col.isPk || col.hidden || !col.edit || col.link || col.name === r.master?.column ? null : (col.edit.type ?? DEFAULT_EDIT[col.kind] ?? 'text');
       const editType = t === 'display_only' ? null : t;
       return { ...col, editType, item: editType ? cellItem(r, col, editType) : null };
    });
@@ -255,6 +257,16 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
       return html`<th scope="col"${num}${ariaSort} data-col-head="${col.name}"><a class="r-sort" href="${url({ sort: col.name, dir: nextDir })}" data-grid-nav>${col.label}${req}${ic}<span class="r-sr-only">, urutkan ${nextDir === 'asc' ? 'naik' : 'turun'}</span></a></th>`;
    });
    const detailTitle = detail ? detail.title ?? detail.staticId : '';
+   // link columns: only to pages this user may open (otherwise the value is plain text, as in a report)
+   const linkOk = new Map<string, boolean>();
+   for (const col of visible) if (col.link) linkOk.set(col.name, await canOpen(v, col.link.page));
+   const cellHtml = (col: GridCol, vv: string | null, row: Record<string, string | null>) => {
+      const shown = shownValue(col, vv, options);
+      if (!col.link || !linkOk.get(col.name) || shown === '') return html`${shown}`;
+      const dlg = dialogAttrs(ctx, col.link);
+      // a modal page opens over the grid; any other page reloads it, so unsaved changes are confirmed (data-grid-nav)
+      return html`<a class="r-cell-link" href="${targetUrl(ctx, col.link, row)}"${dlg}${String(dlg) ? html` data-grid-dialog` : html` data-grid-nav`}>${shown}</a>`;
+   };
    const body = rows.map(vals => {
       const byName = Object.fromEntries(cols.map((col, i) => [col.name, vals[i]]));
       const pk = pkKey(cols, byName);
@@ -264,7 +276,7 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
          : html``;
       return html`<tr data-row data-pk="${pk}" data-rv="${rowToken(ctx, page.no, r, pk, vals)}"${isSel ? raw(' class="r-grid__row--selected"') : ''}>${visible.map(col => {
          const vv = byName[col.name];
-         return html`<td data-col="${col.name}" data-value="${editValue(col, vv)}"${isNum(col) ? raw(' class="r-num"') : ''}>${shownValue(col, vv, options)}</td>`;
+         return html`<td data-col="${col.name}" data-value="${editValue(col, vv)}"${isNum(col) ? raw(' class="r-num"') : ''}>${cellHtml(col, vv, byName)}</td>`;
       })}${detail ? html`<td class="r-grid__detail">${act}</td>` : ''}<td class="r-grid__act"></td></tr>`;
    });
    const masterTitle = master && master.region !== r ? master.region.title ?? master.region.staticId : null;
@@ -308,7 +320,7 @@ function clean(o: Record<string, unknown>): Record<string, unknown> {
 // --- save -------------------------------------------------------------------------------------------------------
 export interface GridProblem { row: string; col: string | null; message: string }
 export type GridSaveResult =
-   | { status: 200; body: { inserted: number; updated: number; deleted: number } }
+   | { status: 200; body: { inserted: number; updated: number; deleted: number; message?: string } }
    | { status: 400 | 409 | 422; body: { error: string; problems?: GridProblem[] } };
 
 interface Change { id: string; op: 'insert' | 'update' | 'delete'; pk: string; rv: string; values: Record<string, string | null> }
@@ -405,6 +417,61 @@ async function validateRows(c: pg.PoolClient, ctx: Ctx, page: PageDef, r: Region
    return problems;
 }
 
+// --- row processes ------------------------------------------------------------------------------------------
+/** the built-in row DML, when the spec lists no ig_dml process for the grid */
+const BUILTIN_DML: ProcessDef = {
+   name: 'ig_dml', point: 'after_submit', type: 'ig_dml', regionId: null, code: null, whenButton: null, successMsg: null, errorMsg: null, condition: null,
+};
+type RowStep = ProcessDef;
+
+/**
+ * A grid's row processes (padanan processes whose Editable Region is the grid): plpgsql and ig_dml processes that
+ * name it, in spec order. They run when the grid is saved, once per changed row, never on page submit.
+ */
+export function gridRowProcesses(page: PageDef, r: RegionDef): ProcessDef[] {
+   return page.processes.filter(p => p.regionId === r.id && (p.type === 'plpgsql' || p.type === 'ig_dml'));
+}
+/** what runs per row: the row processes, with the built-in DML first when none of them is the ig_dml process */
+function gridRowSteps(page: PageDef, r: RegionDef): RowStep[] {
+   const procs = gridRowProcesses(page, r);
+   return procs.some(p => p.type === 'ig_dml') ? procs : [BUILTIN_DML, ...procs];
+}
+/** true for a process that belongs to a grid's save, not to the page's submit */
+export function isGridRowProcess(page: PageDef, p: ProcessDef): boolean {
+   return !!p.regionId && page.regions.some(r => r.id === p.regionId && r.type === 'interactive_grid');
+}
+/** the session as a row process or a row condition sees it: the row's columns and :APEX$ROW_STATUS laid over it */
+function withRow(ctx: Ctx, vals: Record<string, string | null>, status: 'C' | 'U' | 'D'): Ctx {
+   const state = new Map(ctx.session.state);
+   for (const [k, v] of Object.entries(vals)) state.set(k, v);
+   state.set('APEX$ROW_STATUS', status);
+   return { ...ctx, session: { ...ctx.session, state } };
+}
+/**
+ * The built-in insert, update or delete of one row. Returns the row as stored after an insert or update, so the
+ * processes after it see a generated key or what a trigger changed; null when nothing was written and for a delete.
+ */
+async function rowDml(c: pg.PoolClient, ch: Change, table: string, where: string, pkVals: (string | null)[], selectList: string): Promise<unknown[] | null> {
+   if (ch.op === 'delete') {
+      await c.query(`delete from ${table} where ${where}`, pkVals);
+      return null;
+   }
+   const set = Object.entries(ch.values);
+   if (ch.op === 'update') {
+      if (!set.length) return null;
+      const assign = set.map(([k], n) => `${quoteIdent(k.toLowerCase())} = $${pkVals.length + n + 1}`).join(', ');
+      const r = await c.query({ text: `update ${table} set ${assign} where ${where} returning ${selectList}`, values: [...pkVals, ...set.map(([, x]) => x)], rowMode: 'array' });
+      return (r.rows[0] as unknown[] | undefined) ?? null;
+   }
+   // insert: empty cells are left out so column defaults apply
+   const filled = set.filter(([, x]) => x !== null);
+   const text = filled.length
+      ? `insert into ${table} (${filled.map(([k]) => quoteIdent(k.toLowerCase())).join(', ')}) values (${filled.map((_, n) => `$${n + 1}`).join(', ')}) returning ${selectList}`
+      : `insert into ${table} default values returning ${selectList}`;
+   const r = await c.query({ text, values: filled.map(([, x]) => x), rowMode: 'array' });
+   return (r.rows[0] as unknown[] | undefined) ?? null;
+}
+
 export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Record<string, unknown>): Promise<GridSaveResult> {
    const c = await ctx.pool.connect();
    const untrace = ctx.debug?.trace(c);
@@ -477,6 +544,7 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
       const pkOf = new Map<Change, (string | null)[]>();
       const conflicts: GridProblem[] = [];
       const rows: { ch: Change; vals: Record<string, string | null> }[] = [];
+      const deletedRows = new Map<Change, Record<string, string | null>>();
       for (const ch of changes) {
          if (ch.op === 'insert') {
             rows.push({ ch, vals: { ...Object.fromEntries(cols.map(col => [col.name, null])), ...ch.values } });
@@ -505,7 +573,9 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
             conflicts.push({ row: ch.id, col: null, message: 'Baris ini bukan milik baris induk yang dipilih. Muat ulang grid.' });
             continue;
          }
-         if (ch.op === 'update') rows.push({ ch, vals: { ...Object.fromEntries(cols.map((col, i) => [col.name, current![i]])), ...ch.values } });
+         const stored = Object.fromEntries(cols.map((col, i) => [col.name, current![i]]));
+         if (ch.op === 'update') rows.push({ ch, vals: { ...stored, ...ch.values } });
+         else deletedRows.set(ch, stored);
       }
       if (conflicts.length) {
          await c.query('rollback');
@@ -519,33 +589,56 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
          return { status: 422, body: { error: 'Perubahan belum disimpan. Perbaiki isian yang ditandai.', problems } };
       }
 
-      // 4. write, each row in its own savepoint so a database error is reported on its row
+      // 4. per row, in its own savepoint so an error is reported on its row: the grid's row processes in order. The
+      //    built-in insert / update / delete is one of them (ig_dml without code; first when the spec lists none);
+      //    the others run PL/pgSQL with the row's columns as binds and :APEX$ROW_STATUS = C, U or D.
+      const steps = gridRowSteps(page, r);
+      const fullRow = new Map<Change, Record<string, string | null>>(rows.map(x => [x.ch, x.vals]));
+      const messages = new Set<string>();
       let inserted = 0, updated = 0, deleted = 0;
       for (const ch of changes) {
          const pkVals = pkOf.get(ch) ?? [];
+         let vals = fullRow.get(ch) ?? deletedRows.get(ch) ?? {};
+         const status = ch.op === 'insert' ? 'C' : ch.op === 'update' ? 'U' : 'D';
+         let step: RowStep | null = null;
+         const done: string[] = [];
          const run = await inSavepoint(c, async () => {
-            if (ch.op === 'delete') return c.query(`delete from ${table} where ${where}`, pkVals);
-            const set = Object.entries(ch.values);
-            if (ch.op === 'update') {
-               if (!set.length) return null;
-               return c.query(`update ${table} set ${set.map(([k], n) => `${quoteIdent(k.toLowerCase())} = $${pkVals.length + n + 1}`).join(', ')} where ${where}`,
-                  [...pkVals, ...set.map(([, x]) => x)]);
+            for (const s of steps) {
+               step = s;
+               if (s === BUILTIN_DML || (s.type === 'ig_dml' && !s.code)) {
+                  const back = await rowDml(c, ch, table, where, pkVals, selectList);
+                  if (back) vals = Object.fromEntries(cols.map((col, i) => [col.name, toText(back[i])]));
+                  continue;
+               }
+               const rowCtx = withRow(ctx, vals, status);
+               if (!(await new Evaluator(c, rowCtx, '').holds(s.condition))) {
+                  ctx.debug?.log(`process ${s.name}`, `baris ${status}: dilewati, kondisi tidak terpenuhi`);
+                  continue;
+               }
+               await syncItems(c, rowCtx);
+               await c.query(wrapDoBlock(translateBinds(s.code!, 'plpgsql').text));
+               ctx.debug?.log(`process ${s.name}`, `baris ${status} dijalankan`);
+               if (s.successMsg) done.push(s.successMsg);
             }
-            // insert: empty cells are left out so column defaults apply
-            const filled = set.filter(([, x]) => x !== null);
-            return c.query(filled.length
-               ? `insert into ${table} (${filled.map(([k]) => quoteIdent(k.toLowerCase())).join(', ')}) values (${filled.map((_, n) => `$${n + 1}`).join(', ')})`
-               : `insert into ${table} default values`, filled.map(([, x]) => x));
          });
-         if (!run.ok) { problems.push({ row: ch.id, col: null, message: pgMessage(run.error) }); continue; }
+         if (!run.ok) {
+            const s = step as RowStep | null;
+            const custom = s && s !== BUILTIN_DML ? s : null;
+            const detail = pgMessage(run.error);
+            ctx.debug?.log(custom ? `process ${custom.name}` : 'grid', `baris ${status} gagal: ${detail}`);
+            problems.push({ row: ch.id, col: null, message: custom && custom.errorMsg ? `${custom.errorMsg} (${detail})` : detail });
+            continue;
+         }
+         for (const m of done) messages.add(m);
          if (ch.op === 'insert') inserted++; else if (ch.op === 'delete') deleted++; else updated++;
       }
+      if (steps.some(x => x !== BUILTIN_DML)) await syncItems(c, ctx);   // code after this sees the session, not the last row
       if (problems.length) {
          await c.query('rollback');
          return { status: 422, body: { error: 'Perubahan belum disimpan. Tidak ada baris yang berubah.', problems } };
       }
       await c.query('commit');
-      return { status: 200, body: { inserted, updated, deleted } };
+      return { status: 200, body: messages.size ? { inserted, updated, deleted, message: [...messages].join(' ') } : { inserted, updated, deleted } };
    } catch (e) {
       await c.query('rollback').catch(() => {});
       throw e;
