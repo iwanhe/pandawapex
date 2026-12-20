@@ -28,7 +28,7 @@ SUPPORT = {
     'pageItem': {
         'textField': 'yes', 'textarea': 'yes', 'hidden': 'yes', 'displayOnly': 'yes', 'datePicker': 'yes',
         'selectList': 'yes', 'numberField': 'yes', 'password': 'yes', 'popupLov': 'yes', 'switch': 'yes', 'selectOne': 'partial',
-        'radioGroup': 'yes', 'checkbox': 'yes', 'checkboxGroup': 'yes', 'fileBrowse': 'no', 'richTextEditor': 'no',
+        'radioGroup': 'yes', 'checkbox': 'yes', 'checkboxGroup': 'yes', 'fileBrowse': 'yes', 'richTextEditor': 'no',
         'shuttle': 'no', 'starRating': 'no', 'colorPicker': 'no', 'combobox': 'no', 'qrCode': 'no', 'imageUpload': 'no',
     },
     'process': {

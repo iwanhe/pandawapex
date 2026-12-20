@@ -273,6 +273,8 @@ aplikasi gagal dimuat saat debug dinyalakan.
 
 ## Langkah berikutnya
 
+Sudah dilanjutkan di [checkpoint 5](checkpoint-fase5.md) (PR #35–#40).
+
 1. ~~Catatan dari checklist di atas diperbaiki lebih dulu.~~ Selesai di #35.
 2. ~~Format angka/tanggal saat input, upload file (±1 sesi).~~ Selesai di #36.
 3. ~~Developer toolbar dan debug.~~ Selesai di #37. ~~Saved report (±1 sesi).~~ Selesai di #38 (Interactive Report).
