@@ -3,14 +3,15 @@
 Low-code runtime ala Oracle APEX di atas **PostgreSQL**, untuk kebutuhan internal KCSI / Tim PANDAWA.
 Clean-room: dibangun dari dokumentasi publik dan pengamatan perilaku, tanpa kode, aset, atau nama milik Oracle.
 
-> **Status: checkpoint 4** ([region tambahan dan Interactive Grid](docs/checkpoint-fase4.md)), di atas checkpoint 3 (Dynamic
-> Actions) dan checkpoint 2 (builder B1–B5). Yang sudah bisa: menjalankan aplikasi (report, form, dialog, daftar pilihan,
-> otorisasi, SSO, dynamic action) dan membuatnya dari builder visual (wizard dari tabel, Page Designer, akun, ekspor/impor).
-> Baru: **region list, kartu, tab, dynamic content** dan **Interactive Grid** (edit langsung di tabel, validasi per baris,
-> hak per operasi, master-detail, proses per baris, kolom link). Semua 30 must-have terpenuhi. Sesudah checkpoint 4:
-> format isian id-ID, upload berkas, toolbar developer dan debug, saved report (lihat
-> [Setelah checkpoint 4](docs/checkpoint-fase4.md#setelah-checkpoint-4)).
-> Belum ada: drag-drop tata letak, saved report di grid, activity log semua pengguna ([daftar lengkap](docs/checkpoint-fase4.md#yang-belum-ada)).
+> **Status: checkpoint 5** ([alat developer, laporan tersimpan, Interactive Grid lengkap](docs/checkpoint-fase5.md)), di atas
+> checkpoint 4 (region tambahan dan Interactive Grid), checkpoint 3 (Dynamic Actions), dan checkpoint 2 (builder B1–B5).
+> Yang sudah bisa: menjalankan aplikasi (report, form, dialog, daftar pilihan, otorisasi, SSO, dynamic action, region list,
+> kartu, tab, dynamic content, Interactive Grid dengan master-detail dan proses per baris) dan membuatnya dari builder
+> visual (wizard dari tabel, Page Designer, akun, ekspor/impor). Baru di checkpoint 5: **format isian id-ID**
+> (`7.250.000`, `13-12-2026`), **upload berkas**, **toolbar developer dan log debug**, dan **laporan tersimpan** di
+> Interactive Report. Semua 30 must-have terpenuhi; feature parity 81.2/100.
+> Belum ada: control break dan agregat di report, faceted search, activity log semua pengguna, terjemahan, drag-drop
+> tata letak ([daftar lengkap](docs/checkpoint-fase5.md#yang-belum-ada)).
 
 ## Mulai dari sini
 
@@ -177,7 +178,7 @@ backup-lokal.cmd    backup database di Windows tanpa Docker (bisa dijadwalkan de
 
 ## Dokumen
 
-- [Instalasi lokal](docs/install-lokal.md) · [Checkpoint 1: Windows + Cmder dari nol](docs/checkpoint-fase1.md) · [Checkpoint 2: builder](docs/checkpoint-fase2.md) · [Checkpoint 3: Dynamic Actions](docs/checkpoint-fase3.md) · [Checkpoint 4: Interactive Grid](docs/checkpoint-fase4.md)
+- [Instalasi lokal](docs/install-lokal.md) · [Checkpoint 1: Windows + Cmder dari nol](docs/checkpoint-fase1.md) · [Checkpoint 2: builder](docs/checkpoint-fase2.md) · [Checkpoint 3: Dynamic Actions](docs/checkpoint-fase3.md) · [Checkpoint 4: Interactive Grid](docs/checkpoint-fase4.md) · [Checkpoint 5: alat developer dan laporan tersimpan](docs/checkpoint-fase5.md)
 - [Panduan penggunaan](docs/panduan-pengguna.md) · [Panduan operasional: backup, restore, session, log](docs/operasional.md) · [Demo publik via Cloudflare Tunnel](docs/cloudflare-local-demo.md) · [Porting dari APEX](examples/demo-permintaan/PORTING.md)
 - [Recon map](replica/recon.md) · [Feature matrix](replica/features.csv)
 - [Arsitektur](replica/architecture.md) · [Schema](db/migrations/0001_schema.sql)

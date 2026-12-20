@@ -643,3 +643,12 @@ Verifikasi: `npm test` 395/395 (+`test/grid-process.test.ts`, hapus berkas di `f
 diperluas (hapus foto) × 2 viewport, dijalankan di CI (lingkungan sesi tidak bisa mengunduh browser); screenshot
 `A2-riwayat-1440/390.png` dan `A2-link-1440/390.png` dari artefak CI. Parity 81.2 (dari 80.5): Interactive Grid
 editable *partial* → *yes*.
+
+## Checkpoint 5 (2026-12-20), done
+
+Dokumen `docs/checkpoint-fase5.md`: ringkasan PR #35–#39, langkah memperbarui dari checkpoint 4 sekali jalan (migrasi
+`0011` + `0012`, `demo setup`), checklist A–E (format dan berkas, toolbar dan debug, laporan tersimpan, Interactive Grid,
+builder), daftar "Yang belum ada", dan rencana Paket B. Angka: feature parity 81.2, must-have 30/30, sensus komponen
+85.2% (tetap; *file browse* kini ditandai didukung di `tools/apex_census.py`), `npm test` 395, e2e 186 (+2 sengaja
+dilewati). Migrasi terakhir `0012`. README menunjuk ke checkpoint 5.
+

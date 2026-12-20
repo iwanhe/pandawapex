@@ -1512,4 +1512,4 @@ builder lewat hostname yang terdaftar, atau, di laptop sendiri, jalankan server 
 aplikasi sendiri.
 
 **Interactive Grid?** Sudah bisa edit langsung di tabel, dengan validasi per baris dan hak tambah/ubah/hapus terpisah (lihat [Interactive Grid](#interactive-grid-edit-langsung-di-tabel)); juga master-detail dan wizard **Tambah halaman → Interactive Grid**. **Drag-drop tata letak?** Belum ada. Lihat bagian "Belum ada" di
-[checkpoint-fase4.md](checkpoint-fase4.md#yang-belum-ada).
+[checkpoint-fase5.md](checkpoint-fase5.md#yang-belum-ada).
