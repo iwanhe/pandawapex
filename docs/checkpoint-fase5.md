@@ -200,4 +200,4 @@ git push origin fase5-checkpoint
 
 | PR | Isi |
 | --- | --- |
-| | (diisi oleh PR berikutnya) |
+| #41 | Wizard **Tambah halaman**: kolom `numeric` di form mendapat `format: number` (diketik `7.250.000`), dari catatan checklist bagian E. Kolom `int` tetap tanpa format. Tidak ada migrasi; berlaku untuk halaman yang dibuat **setelah** pembaruan (halaman lama ubah **Format** di Page Designer) |

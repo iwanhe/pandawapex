@@ -652,3 +652,11 @@ builder), daftar "Yang belum ada", dan rencana Paket B. Angka: feature parity 81
 85.2% (tetap; *file browse* kini ditandai didukung di `tools/apex_census.py`), `npm test` 395, e2e 186 (+2 sengaja
 dilewati). Migrasi terakhir `0012`. README menunjuk ke checkpoint 5.
 
+## Wizard: format angka untuk kolom numeric (2026-12-21), done
+
+Dari checklist checkpoint 5 bagian E (dicoba lewat browser bawaan pada **Uji Grid**): form dari wizard membuat item gaji
+`numeric` tanpa format, sehingga harus diisi manual di Page Designer. Kini kolom `numeric`/`float`/`money` di form
+mendapat `format: number`. Kolom `int` sengaja tetap polos (tahun atau kode tidak boleh tampil `2.026`). Report dan grid
+sudah memakai format sejak sebelumnya. Verifikasi: `npm test` 395/395 (asersi baru di `b3.test.ts`), e2e B3/B4 10/10,
+typecheck bersih.
+

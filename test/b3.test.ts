@@ -113,6 +113,8 @@ describe('create app wizard (B3)', () => {
       assert.equal(emp.P4_FOTO.required, undefined);
       assert.equal(emp.P4_FOTO_NAMA, undefined);
       assert.equal(emp.P4_FOTO_MIME, undefined);
+      assert.equal(emp.P4_GAJI.format, 'number', 'a numeric column is typed with thousands separators');
+      assert.equal(items.P2_DIBUAT.format, undefined);
       assert.ok(!parsed.pages[2]!.regions![0]!.source!.sql!.includes('t.foto,'), 'the report leaves the bytea out');
       const berkas = generateApp({ name: 'Berkas', alias: 'berkas', schema: env.schema, tables: [t('berkas')] });
       const bItems = (parseSpec(JSON.stringify(berkas)).pages[1]!.regions![0]!.items!);

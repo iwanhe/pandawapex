@@ -258,7 +258,8 @@ dan satu entri menu. Isian form mengikuti tipe kolom:
 
 | Tipe kolom | Isian |
 | --- | --- |
-| `int`, `numeric`, `float` | angka |
+| `int` | angka |
+| `numeric`, `float` | angka berformat (`format: number`): diketik dan tampil `7.250.000` atau `1.234,5` |
 | `date` | tanggal |
 | `timestamp`, `timestamptz` | tanggal dan jam |
 | `boolean` | switch |
