@@ -244,7 +244,9 @@ export function tableFormPage(t: TableInfo, page: number, o: { alias: string; la
          Object.assign(it, { type: 'select', lov: enumLov(t, c, lovs), null_display: '- Pilih -' });
       } else {
          switch (c.kind) {
-            case 'integer': case 'number': it.type = 'number'; break;
+            case 'integer': it.type = 'number'; break;
+            // numeric/decimal: typed and shown as 7.250.000 or 1.234,5; integer columns stay plain (a year or a code is not 2.026)
+            case 'number': Object.assign(it, { type: 'number', format: 'number' }); break;
             case 'date': it.type = 'date'; break;
             case 'timestamp': it.type = 'datetime'; break;
             case 'boolean': Object.assign(it, { type: 'switch', on_value: 'Y', off_value: 'N' }); break;
