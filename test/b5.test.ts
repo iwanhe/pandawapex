@@ -371,6 +371,22 @@ describe('page designer (B5)', () => {
       assert.match(d.body, /rpx_rt\.esc\(nilai\)/, 'the help names the escape function');
    });
 
+   test('a process, a grid validation and a detail grid pick their region from the page instead of typing it', async () => {
+      const p6 = (await spec()).pages.find(x => x.page === 6)!;
+      const proc = p6.processes!.findIndex(x => x.region === 'grid_karyawan');
+      const r = await dev.get(`${P(6)}?node=process:${proc}`);
+      assert.match(r.body, /<select class="r-input" id="f-region" name="f\.region"[^>]*><option value="">\(tidak ada\)<\/option><option value="grid_karyawan" selected>grid_karyawan \(/);
+      assert.doesNotMatch(r.body, /<input class="r-input" id="f-region"/);
+      // a region that is gone stays selectable, marked, so saving keeps it and the check names it
+      const p7 = (await spec()).pages.find(x => x.page === 7)!;
+      const det = p7.regions!.findIndex(x => x.static_id === 'grid_tim');
+      const m = await dev.get(`${P(7)}?node=region:${det}`);
+      assert.match(m.body, /name="f\.master\.region"[^>]*><option value="">\(tidak ada\)<\/option><option value="grid_departemen" selected>/);
+      assert.doesNotMatch(m.body, /<option value="grid_tim"/, 'a grid is not its own master');
+      const saved = await edit(6, `process:${proc}`, { 'f.region': 'grid_karyawan' });
+      assert.equal(saved.statusCode, 303, saved.body.slice(0, 800));
+   });
+
    test('A2 sesi 1: a grid column shows how its cell is edited; a select without a list is refused', async () => {
       const r = await dev.get(`${P(6)}?node=column:0:3`);
       assert.equal(r.statusCode, 200);

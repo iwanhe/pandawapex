@@ -660,3 +660,13 @@ mendapat `format: number`. Kolom `int` sengaja tetap polos (tahun atau kode tida
 sudah memakai format sejak sebelumnya. Verifikasi: `npm test` 395/395 (asersi baru di `b3.test.ts`), e2e B3/B4 10/10,
 typecheck bersih.
 
+## Catatan bagian E: kolom berkas di report/grid, pilihan region di Page Designer (2026-12-21), done
+
+Dua catatan lain dari checklist checkpoint 5 bagian E. (1) Report dan grid dari wizard menampilkan `foto_nama` dan
+`foto_mime`, padahal kolom itu diisi upload dan tidak tampil di form; kini `fileCompanions` mengeluarkannya dari report
+dan grid (grid tetap memuatnya bila kolom itu wajib tanpa default). (2) Properti **Region** pada proses dan validasi serta
+**Grid master** di Page Designer adalah kotak teks; kini daftar pilihan dari region halaman (proses: form dan grid;
+validasi dan master: grid; grid tidak bisa memilih dirinya). Nilai yang sudah tidak ada tetap tampil sebagai pilihan
+bertanda, supaya simpan tidak menghapusnya diam-diam. Verifikasi: `npm test` 396/396 (asersi baru di `b3.test.ts`, tes
+baru di `b5.test.ts`), e2e B3/B4/B5/grid 38/38, typecheck bersih.
+

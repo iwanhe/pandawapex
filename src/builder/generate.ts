@@ -42,6 +42,12 @@ function fileColumns(t: TableInfo, bin: ColumnInfo): { filename_column?: string;
    const name = find(FILE_NAME), mime = find(FILE_MIME);
    return { ...(name ? { filename_column: name } : {}), ...(mime ? { mime_column: mime } : {}) };
 }
+/** the columns holding file names and types beside the table's bytea columns: the upload fills them, so reports and
+ *  grids leave them out like the bytea itself */
+function fileCompanions(t: TableInfo): Set<string> {
+   return new Set(t.columns.filter(c => c.kind === 'binary' && named(c) && !c.generated)
+      .flatMap(c => Object.values(fileColumns(t, c))));
+}
 
 function dataType(c: ColumnInfo): { data_type?: string; format?: string } {
    switch (c.kind) {
@@ -67,7 +73,8 @@ export function uniqueAlias(base: string, used: Set<string>): string {
 /** Interactive Report page on a table; when formPage is given, rows link to it and an Add button opens it */
 export function tableReportPage(t: TableInfo, page: number, o: { alias: string; label: string; formPage?: number }): Record<string, unknown> {
    const fkBy = new Map(t.fks.map(f => [f.column, f]));
-   const cols = t.columns.filter(usable);
+   const companions = fileCompanions(t);
+   const cols = t.columns.filter(c => usable(c) && !companions.has(c.name));
    // report columns: the key first, then the others in table order, at most REPORT_COLUMNS_MAX
    const shown = [...cols.filter(c => t.pk.includes(c.name)), ...cols.filter(c => !t.pk.includes(c.name))].slice(0, REPORT_COLUMNS_MAX);
    const joins: string[] = [];
@@ -136,8 +143,10 @@ const gridId = (s: string) => {
 /** The columns of an interactive grid on a table: key first, then the others in table order; every required column
  *  is kept (a new row needs it), the rest up to GRID_COLUMNS_MAX. Each column is edited the way its type suggests. */
 function gridColumns(t: TableInfo, lovs: Record<string, unknown>, link?: string): Record<string, unknown>[] {
-   const cols = t.columns.filter(c => usable(c) && GRID_COL.test(c.name));
    const required = (c: ColumnInfo) => c.notNull && !c.hasDefault && c.kind !== 'boolean' && !c.generated;
+   const companions = fileCompanions(t);
+   // a file's name and type columns stay out unless a new row cannot be saved without them
+   const cols = t.columns.filter(c => usable(c) && GRID_COL.test(c.name) && (!companions.has(c.name) || required(c)));
    const keys = cols.filter(c => t.pk.includes(c.name));
    const others = cols.filter(c => !t.pk.includes(c.name) && c.name !== link);
    const room = Math.max(0, GRID_COLUMNS_MAX - keys.length - (link ? 1 : 0) - others.filter(required).length);
