@@ -1,7 +1,7 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addDeveloper } from '../src/cli/commands.ts';
-import { generateApp, humanize } from '../src/builder/generate.ts';
+import { generateApp, humanize, tableGridPage } from '../src/builder/generate.ts';
 import { listTables, type TableInfo } from '../src/builder/introspect.ts';
 import { parseSpec } from '../src/spec/import.ts';
 import { Browser, field, formFields, setup, type Env } from './helpers.ts';
@@ -116,6 +116,9 @@ describe('create app wizard (B3)', () => {
       assert.equal(emp.P4_GAJI.format, 'number', 'a numeric column is typed with thousands separators');
       assert.equal(items.P2_DIBUAT.format, undefined);
       assert.ok(!parsed.pages[2]!.regions![0]!.source!.sql!.includes('t.foto,'), 'the report leaves the bytea out');
+      assert.doesNotMatch(parsed.pages[2]!.regions![0]!.source!.sql!, /foto_nama|foto_mime/, 'nor the file name and type beside it');
+      const grid = tableGridPage(t('karyawan'), 9, { alias: 'g', label: 'G', lovs: {} }) as { regions: { columns: { name: string }[] }[] };
+      assert.ok(!grid.regions[0]!.columns.some(c => /^FOTO/.test(c.name)), 'the grid leaves the file columns out too');
       const berkas = generateApp({ name: 'Berkas', alias: 'berkas', schema: env.schema, tables: [t('berkas')] });
       const bItems = (parseSpec(JSON.stringify(berkas)).pages[1]!.regions![0]!.items!);
       assert.deepEqual(bItems.map(i => [i.name, i.type, i.required]), [['P2_ID', 'hidden', undefined], ['P2_ISI', 'file', true]]);

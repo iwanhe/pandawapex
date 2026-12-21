@@ -36,7 +36,9 @@ const isScalar = (s: Schema) => { const r = resolve(s); return !!r.enum || r.typ
 // ---------------------------------------------------------------- property fields
 
 type FieldKind = 'text' | 'code' | 'int' | 'bool' | 'enum' | 'yaml';
-interface Field { key: string; label: string; kind: FieldKind; options?: string[]; required: boolean; help?: string }
+interface Field { key: string; label: string; kind: FieldKind; options?: string[]; required: boolean; help?: string; choices?: Choice[] }
+/** a text property picked from what the page holds (a region's static id), shown as a list instead of a text box */
+interface Choice { value: string; label: string }
 
 const LABELS: Record<string, string> = {
    page: 'Nomor halaman', alias: 'Alias', name: 'Nama', title: 'Judul', requires_auth: 'Perlu login', breadcrumb_parent: 'Induk breadcrumb',
@@ -193,7 +195,11 @@ function fieldHtml(f: Field, value: string, error: string | undefined): SafeHtml
    const name = `f.${f.key}`;
    const label = html`<label class="r-label" for="${id}">${f.label}${f.required ? html` <span class="r-label__req" aria-hidden="true">*</span>` : ''} <span class="r-prop-key">${f.key}</span></label>`;
    let control: SafeHtml;
-   switch (f.kind) {
+   if (f.choices) {
+      // a value the page no longer has stays selectable, so saving does not drop it silently; the check on save names it
+      const known = f.choices.some(c => c.value === value);
+      control = html`<select class="r-input" id="${id}" name="${name}"${aria}><option value="">${f.required ? '- Pilih -' : '(tidak ada)'}</option>${f.choices.map(c => html`<option value="${c.value}"${attrIf('selected', c.value === value)}>${c.label}</option>`)}${value && !known ? html`<option value="${value}" selected>${value} (tidak ada di halaman ini)</option>` : ''}</select>`;
+   } else switch (f.kind) {
       case 'enum':
          control = html`<select class="r-input" id="${id}" name="${name}"${aria}><option value="">${f.required ? '- Pilih -' : '(bawaan)'}</option>${f.options!.map(o => html`<option value="${o}"${attrIf('selected', String(o) === value)}>${o}</option>`)}</select>`; break;
       case 'bool':
@@ -209,6 +215,23 @@ function fieldHtml(f: Field, value: string, error: string | undefined): SafeHtml
    return html`<div class="r-field ${wide ? 'r-col-12' : 'r-col-6'}">${label}${control}
       ${f.help || f.kind === 'yaml' ? html`<p class="r-help" id="${id}-help">${f.help ?? ''}${f.kind === 'yaml' ? ` ${f.help ? '' : 'Ditulis dalam YAML.'} Kosongkan untuk menghapus.` : ''}</p>` : ''}
       ${error ? html`<p class="r-error-text" id="${id}-err">${error}</p>` : ''}</div>`;
+}
+
+/** Processes and validations name a region by static id, and a detail grid names its master: offer the page's regions
+ *  that fit (forms and grids for a process, grids for a validation or a master) instead of a text box to type into. */
+function withRegionChoices(fields: Field[], kind: string, page: PageSpec, obj: Json): Field[] {
+   const regions = ((page.regions ?? []) as unknown as Json[]).filter(r => typeof r.static_id === 'string');
+   const grids = regions.filter(r => r.type === 'interactive_grid');
+   const choice = (r: Json): Choice => ({ value: String(r.static_id), label: `${r.static_id} (${r.title ?? r.type}, ${r.type})` });
+   const pick: Record<string, Json[] | undefined> = {
+      process: regions.filter(r => r.type === 'form' || r.type === 'interactive_grid'),
+      validation: grids,
+   };
+   return fields.map(f => {
+      if (f.key === 'region' && pick[kind]) return { ...f, choices: pick[kind]!.map(choice) };
+      if (f.key === 'master.region' && kind === 'region') return { ...f, choices: grids.filter(g => g.static_id !== obj.static_id).map(choice) };
+      return f;
+   });
 }
 
 // ---------------------------------------------------------------- components of a page
@@ -378,7 +401,7 @@ export function designerView(dev: DevSession, flash: Flash | null, d: DesignerDa
    const add = (action: string, label: string, extra: Record<string, string> = {}) => html`<form method="post" action="${base}" class="r-tree__add">${hidden}
       <input type="hidden" name="action" value="${action}">${Object.entries(extra).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
       <button type="submit" class="r-btn r-btn--ghost r-btn--xs" aria-label="${label}${extra.region ? ` di region ${String(((d.page.regions ?? [])[Number(extra.region)] as { static_id?: string } | undefined)?.static_id ?? '')}` : ''}">${icon('plus')} ${label}</button></form>`;
-   const fields = fieldsFor(d.node.def, d.node.exclude);
+   const fields = withRegionChoices(fieldsFor(d.node.def, d.node.exclude), d.node.kind, d.page, d.node.obj);
    const n = d.node;
    const canMove = n.list !== null;
    const moveForm = (action: string, label: string, disabled: boolean) => html`<form method="post" action="${base}">${hidden}

@@ -266,7 +266,7 @@ dan satu entri menu. Isian form mengikuti tipe kolom:
 | `varchar` lebih dari 250 karakter | teks panjang (textarea) |
 | enum | daftar pilihan dari nilai enum |
 | foreign key | daftar pilihan dari tabel rujukan; di report tampil namanya, bukan nomornya |
-| `bytea` | upload berkas (item `file`); kolom `<kolom>_nama` dan `<kolom>_mime` di sebelahnya dipakai untuk nama dan tipe berkas. Tidak tampil di report |
+| `bytea` | upload berkas (item `file`); kolom `<kolom>_nama` dan `<kolom>_mime` di sebelahnya dipakai untuk nama dan tipe berkas. Ketiganya tidak tampil di report dan grid |
 | `json`, array | tidak dipakai di form |
 | kolom generated | tampil di report, tidak diedit |
 
@@ -846,7 +846,8 @@ Aturannya:
 - `success_msg` ditambahkan pada pesan sesudah simpan, mis. "1 baris disimpan (1 diubah). Riwayat dicatat."
 - Hanya `plpgsql` dan `ig_dml` yang boleh memakai `region` grid; satu grid paling banyak satu `ig_dml`; `when_button`
   dan `point: before_header` tidak berlaku. Pelanggaran ditolak saat impor.
-- Di Page Designer: tambah **Proses**, pilih jenis `plpgsql` atau `ig_dml`, isi **region** dengan static id grid.
+- Di Page Designer: tambah **Proses**, pilih jenis `plpgsql` atau `ig_dml`, lalu pilih grid di **Region** (daftar region
+  form dan grid di halaman itu).
 
 #### Langkah 9 (pilihan). Kolom link
 
@@ -955,7 +956,7 @@ Yang terjadi di server:
 Wizard **Tambah halaman** (form atau report + form) dan **Buat aplikasi** membuat item `file` sendiri untuk kolom
 `bytea`. Kolom teks bernama `<kolom>_nama`, `_name`, `_filename`, atau `_nama_file` dipakai sebagai kolom nama berkas,
 dan `<kolom>_mime`, `_mimetype`, `_mime_type`, `_content_type`, `_tipe`, atau `_type` sebagai kolom tipe; kedua kolom
-itu tidak menjadi isian sendiri. Kolom `bytea` tidak tampil di report dan grid.
+itu tidak menjadi isian sendiri. Kolom `bytea` dan kedua kolom itu tidak tampil di report dan grid.
 
 Padanan APEX: item *File Browse* dengan *Storage Type* "BLOB column specified in Item Source attribute", plus
 *MIME Type Column* dan *Filename Column*.
