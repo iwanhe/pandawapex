@@ -53,6 +53,7 @@ navigation:
   - { label: Mutasi, icon: pencil, page: 4, authorization: pengelola_sdm }
   - { label: Edit cepat, icon: table, page: 6, authorization: pengelola_sdm }
   - { label: Departemen dan tim, icon: building-2, page: 7, authorization: pengelola_sdm }
+  - { label: Usulan gaji, icon: wallet, page: 9, authorization: pengelola_sdm }
   - { label: Tentang aplikasi, icon: info, page: 3 }
 
 pages:
@@ -567,3 +568,153 @@ pages:
           - { name: TGL_MASUK, label: Tanggal masuk, data_type: date, format: date }
           - { name: GAJI, label: Gaji (Rp), data_type: number, format: integer }
           - { name: STATUS, label: Status }
+
+  # Paket B runtime sesi 2: collection (padanan APEX_COLLECTION). Usulan dikumpulkan dulu di collection USULAN_GAJI
+  # milik sesi pengguna, lalu diajukan sekaligus ke tabel usulan_gaji. Collection hilang sendiri saat sesi berakhir.
+  - page: 9
+    alias: usulan
+    name: Usulan kenaikan gaji
+    authorization: pengelola_sdm
+    regions:
+      - static_id: tambah
+        title: Tambah usulan
+        type: static
+        col_span: 4
+        items:
+          - name: P9_EMPNO
+            type: popup_lov
+            label: Karyawan
+            lov:
+              sql: select nama || ' (' || coalesce(jabatan, '-') || ')' as d, empno as r from karyawan where aktif order by nama
+          - { name: P9_PERSEN, type: number, format: number, label: Kenaikan (%), help: "Antara 1 dan 50. Desimal boleh, mis. 7,5." }
+        buttons:
+          - { name: TAMBAH, label: Tambah ke daftar, hot: true }
+          - { name: HAPUS, label: Hapus dari daftar, style: ghost }
+      - static_id: daftar
+        title: Daftar usulan (belum diajukan)
+        type: classic_report
+        col_span: 8
+        new_row: false
+        page_size: 20
+        empty_text: Belum ada usulan. Pilih karyawan dan kenaikannya, lalu Tambah ke daftar.
+        source:
+          sql: |
+            select c.seq_id, c.data ->> 'nama' as nama
+                 , (c.data ->> 'gaji')::numeric as gaji, (c.data ->> 'persen')::numeric as persen
+                 , (c.data ->> 'gaji_baru')::numeric as gaji_baru
+                 , (c.data ->> 'gaji_baru')::numeric - (c.data ->> 'gaji')::numeric as tambahan
+            from rpx_rt.collections c
+            where c.collection_name = 'USULAN_GAJI'
+            order by c.seq_id
+        columns:
+          - { name: SEQ_ID, label: No., hidden: true }
+          - { name: NAMA, label: Nama }
+          - { name: GAJI, label: Gaji sekarang (Rp), data_type: number, format: integer }
+          - { name: PERSEN, label: Kenaikan (%), data_type: number, format: number }
+          - { name: GAJI_BARU, label: Gaji baru (Rp), data_type: number, format: integer }
+          - { name: TAMBAHAN, label: Tambahan (Rp), data_type: number, format: integer }
+      - static_id: ajukan
+        title: Ajukan
+        type: static
+        col_span: 4
+        items:
+          - { name: P9_JUMLAH, type: display_only, label: Jumlah usulan }
+          - { name: P9_TOTAL, type: display_only, label: Tambahan biaya per bulan (Rp), format: integer }
+        buttons:
+          - { name: KOSONGKAN, label: Kosongkan daftar, style: ghost }
+          - { name: AJUKAN, label: Ajukan semua, hot: true }
+      - static_id: diajukan
+        title: Usulan yang sudah diajukan
+        type: classic_report
+        page_size: 5
+        empty_text: Belum ada usulan yang diajukan.
+        source:
+          sql: |
+            select u.id, u.diajukan_pada, k.nama, u.gaji_lama, u.persen, u.gaji_baru, u.diajukan_oleh
+            from usulan_gaji u
+            join karyawan k on k.empno = u.empno
+            order by u.id desc
+        columns:
+          - { name: ID, label: No., hidden: true }
+          - { name: DIAJUKAN_PADA, label: Diajukan, format: datetime }
+          - { name: NAMA, label: Nama }
+          - { name: GAJI_LAMA, label: Gaji lama (Rp), data_type: number, format: integer }
+          - { name: PERSEN, label: Kenaikan (%), data_type: number, format: number }
+          - { name: GAJI_BARU, label: Gaji baru (Rp), data_type: number, format: integer }
+          - { name: DIAJUKAN_OLEH, label: Oleh }
+    computations:
+      - item: P9_JUMLAH
+        type: sql_expression
+        expression: "rpx_rt.collection_count('USULAN_GAJI')"
+      - item: P9_TOTAL
+        type: sql_expression
+        expression: |
+          (select coalesce(sum((data ->> 'gaji_baru')::numeric - (data ->> 'gaji')::numeric), 0)
+           from rpx_rt.collections where collection_name = 'USULAN_GAJI')
+    validations:
+      - { name: karyawan_dipilih, type: not_null, item: P9_EMPNO, when_button: TAMBAH, error_msg: Pilih karyawan dulu. }
+      - { name: karyawan_dipilih_hapus, type: not_null, item: P9_EMPNO, when_button: HAPUS, error_msg: Pilih karyawan yang usulannya dihapus. }
+      - { name: persen_diisi, type: not_null, item: P9_PERSEN, when_button: TAMBAH, error_msg: Isi besar kenaikan. }
+      - name: persen_wajar
+        type: fn_boolean
+        item: P9_PERSEN
+        when_button: TAMBAH
+        expression: "return :P9_PERSEN::numeric between 1 and 50;"
+        error_msg: Kenaikan harus antara 1 dan 50 persen.
+      - name: ada_usulan
+        type: sql_exists
+        when_button: AJUKAN
+        expression: "select 1 from rpx_rt.collections where collection_name = 'USULAN_GAJI'"
+        error_msg: Daftar usulan masih kosong.
+    processes:
+      - name: tambah_usulan
+        type: plpgsql
+        when_button: TAMBAH
+        code: |
+          declare
+             l_nama text;
+             l_gaji numeric;
+          begin
+             if not rpx_rt.collection_exists('USULAN_GAJI') then
+                perform rpx_rt.collection_create('USULAN_GAJI');
+             end if;
+             select nama, gaji into l_nama, l_gaji from karyawan where empno = :P9_EMPNO::int and aktif;
+             -- satu usulan per karyawan: usulan lama untuk karyawan ini diganti
+             perform rpx_rt.collection_delete_member('USULAN_GAJI', c.seq_id)
+                from rpx_rt.collections c
+               where c.collection_name = 'USULAN_GAJI' and c.data ->> 'empno' = :P9_EMPNO;
+             perform rpx_rt.collection_add('USULAN_GAJI', jsonb_build_object(
+                'empno', :P9_EMPNO::int, 'nama', l_nama, 'gaji', l_gaji, 'persen', :P9_PERSEN::numeric,
+                'gaji_baru', round(l_gaji * (1 + :P9_PERSEN::numeric / 100), -3)));
+             perform rpx_rt.set_item('P9_EMPNO', null);
+             perform rpx_rt.set_item('P9_PERSEN', null);
+          end;
+        success_msg: Usulan masuk ke daftar.
+      - name: hapus_usulan
+        type: plpgsql
+        when_button: HAPUS
+        code: |
+          perform rpx_rt.collection_delete_member('USULAN_GAJI', c.seq_id)
+             from rpx_rt.collections c
+            where c.collection_name = 'USULAN_GAJI' and c.data ->> 'empno' = :P9_EMPNO;
+          perform rpx_rt.set_item('P9_EMPNO', null);
+        success_msg: Usulan dihapus dari daftar.
+      - name: kosongkan_daftar
+        type: plpgsql
+        when_button: KOSONGKAN
+        code: "perform rpx_rt.collection_delete('USULAN_GAJI');"
+        success_msg: Daftar usulan dikosongkan.
+      - name: ajukan_usulan
+        type: plpgsql
+        when_button: AJUKAN
+        code: |
+          insert into usulan_gaji (empno, gaji_lama, persen, gaji_baru, diajukan_oleh)
+          select (c.data ->> 'empno')::int, (c.data ->> 'gaji')::numeric, (c.data ->> 'persen')::numeric
+               , (c.data ->> 'gaji_baru')::numeric, rpx_rt.app_user()
+          from rpx_rt.collections c
+          where c.collection_name = 'USULAN_GAJI'
+          order by c.seq_id;
+          perform rpx_rt.collection_delete('USULAN_GAJI');
+        success_msg: Usulan gaji diajukan.
+    branches:
+      - { page: 9 }

@@ -746,3 +746,23 @@ unduhan log.
 Verifikasi: `npm test` 419/419 (+`test/activity.test.ts`), e2e 200/200 (2 sengaja dilewati; +ACT-H1 × 2 viewport),
 typecheck bersih. Screenshot `ACT-activity-1440/390.png`. Parity 85.6 (dari 84.2).
 
+
+## Paket B runtime sesi 2: collections (2026-12-22), done
+
+| bagian | isi |
+| --- | --- |
+| Tabel | `rpx.collections` (kepala, per sesi dan nama) dan `rpx.collection_members` (`seq_id`, `data jsonb`) di migrasi `0014`; hilang bersama sesi (`on delete cascade`). Tabel `rpx.collections` lama dari `0001` (bentuk lain, tidak pernah diisi) diganti bila kosong |
+| API | `rpx_rt.collection_create`, `_create_or_truncate`, `_create_from_query`, `_exists`, `_count`, `_add` (jsonb), `_add_member` (gaya APEX, `c001`..`c050`), `_get`, `_update`, `_set` (satu atribut), `_delete_member`, `_truncate`, `_delete`; view `rpx_rt.collections`. Nama tanpa beda huruf besar/kecil. Pesan kesalahan berbahasa Indonesia dengan petunjuk |
+| Keamanan | fungsi yang menyentuh `rpx.*` berjalan sebagai pemiliknya (`security definer`, `search_path` tetap, tanpa SQL dinamis) dan hanya melihat sesi permintaan ini; `collection_create_from_query` menjalankan query sebagai role workspace (`security invoker`). Role workspace tidak bisa membaca tabelnya langsung. Batas: 100 collection per sesi, 10.000 anggota, 64 KB per anggota; baris kepala dikunci saat menambah anggota (dua tab tidak mendapat `seq_id` sama) |
+| Toolbar developer | **Session** menampilkan collection sesi itu: nama, jumlah anggota, 20 anggota pertama |
+| Contoh emp | halaman 9 **Usulan gaji** (menu baru, grup SDM): tambah/ganti/hapus usulan di collection `USULAN_GAJI`, report dari `rpx_rt.collections`, jumlah dan total tambahan biaya dari computation, **Ajukan semua** ke tabel baru `usulan_gaji` (`seed.sql`) |
+| BUG-016 | `rpx_rt.set_item(…, null)` mengosongkan semua item blok itu (`jsonb_set` strict); diperbaiki di `0014` |
+
+Lebih sulit dari perkiraan: saat merancang batas akses fungsi collection, ternyata kode PL/pgSQL developer bisa
+`reset role` dan keluar dari role workspace (**BUG-015, S1, terbuka**). Tidak disebabkan oleh collections, tetapi
+membuat batas "hanya sesi sendiri" di collections bergantung pada role workspace yang belum bisa dipaksakan. Perbaikannya
+(koneksi terpisah yang login sebagai role workspace) diusulkan sebagai PR tersendiri.
+Yang belum: pindah/urut ulang anggota (`MOVE_MEMBER_*`, `RESEQUENCE`, `SORT_MEMBERS`), anggota berisi berkas.
+
+Verifikasi: `npm test` 427/427 (+`test/collections.test.ts`, 8), e2e 202/202 (2 sengaja dilewati; +COL-H1 × 2 viewport), typecheck bersih.
+Screenshot `COL-usulan-1440/390.png`. Parity 87.0 (dari 85.6).

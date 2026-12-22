@@ -1541,6 +1541,121 @@ dan tangkapan layarnya.
 Uji otomatisnya ada di `test/da.test.ts`, `test/da-server.test.ts`, `test/b5.test.ts` (editor), dan `e2e/da.spec.ts`
 (aplikasi uji `e2e/da-app.yaml`, termasuk dialog modal, tombol di header, cascade, rantai `set_value`, dan sesi habis).
 
+### Collections (daftar sementara per sesi)
+
+Collection adalah **daftar bernama yang disimpan untuk satu sesi pengguna**. Pemakaiannya mirip keranjang belanja: kumpulkan
+beberapa baris dulu, tampilkan di report, lalu simpan sekaligus ke tabel. Padanannya di APEX adalah `APEX_COLLECTION`.
+
+Setiap anggota collection berupa satu objek `jsonb` dan punya nomor urut `seq_id`. Collection milik satu sesi: pengguna
+lain (atau tab lain dengan login lain) tidak melihatnya. Begitu sesi berakhir (keluar, atau habis), collection-nya ikut hilang.
+
+**Contoh di aplikasi emp: halaman 9 Usulan gaji** (menu **Usulan gaji**, untuk grup SDM).
+
+1. Pilih karyawan, isi kenaikan (mis. `7,5`), klik **Tambah ke daftar**. Usulan masuk ke collection `USULAN_GAJI`
+   dan tampil di **Daftar usulan**. Belum ada yang tersimpan ke tabel.
+2. Tambah karyawan lain. Bila karyawan yang sama ditambah lagi, usulan lamanya diganti.
+3. **Hapus dari daftar** membuang usulan karyawan yang dipilih; **Kosongkan daftar** membuang semuanya.
+4. **Ajukan semua** menyimpan semua usulan ke tabel `usulan_gaji` sekaligus, lalu mengosongkan daftar.
+
+#### Langkah membuat sendiri
+
+**Langkah 1. Tambah anggota dari proses PL/pgSQL.** Di Page Designer, buat proses `plpgsql` untuk tombol **Tambah**:
+
+```sql
+declare
+   l_nama text;
+begin
+   if not rpx_rt.collection_exists('KERANJANG') then
+      perform rpx_rt.collection_create('KERANJANG');
+   end if;
+   select nama into l_nama from barang where id = :P10_BARANG::int;
+   perform rpx_rt.collection_add('KERANJANG', jsonb_build_object(
+      'barang_id', :P10_BARANG::int, 'nama', l_nama, 'jumlah', :P10_JUMLAH::numeric));
+end;
+```
+
+**Langkah 2. Tampilkan isinya di report.** Sumber SQL region (classic report, interactive report, kartu, dan lainnya)
+membaca view `rpx_rt.collections`:
+
+```sql
+select c.seq_id, c.data ->> 'nama' as nama, (c.data ->> 'jumlah')::numeric as jumlah
+from rpx_rt.collections c
+where c.collection_name = 'KERANJANG'
+order by c.seq_id
+```
+
+Nilai di `data` selalu dibaca sebagai teks (`->>`). Cast sendiri bila perlu angka atau tanggal, sama seperti bind.
+
+**Langkah 3. Simpan sekaligus.** Proses untuk tombol **Simpan**:
+
+```sql
+insert into pesanan_baris (barang_id, jumlah)
+select (c.data ->> 'barang_id')::int, (c.data ->> 'jumlah')::numeric
+from rpx_rt.collections c
+where c.collection_name = 'KERANJANG';
+perform rpx_rt.collection_delete('KERANJANG');
+```
+
+Proses berjalan dalam satu transaksi. Bila insert gagal, collection tidak ikut terhapus.
+
+**Langkah 4. Periksa isinya saat mencoba.** Di toolbar developer, klik **Session**. Bagian **Collection** menampilkan
+setiap collection sesi itu, jumlah anggotanya, dan 20 anggota pertama.
+
+#### Daftar fungsi
+
+Semua fungsi ada di skema `rpx_rt` dan dipanggil dari kode PL/pgSQL halaman (proses, validasi, computation, dynamic
+action *execute server code*, dynamic content). Nama collection tidak membedakan huruf besar/kecil (`keranjang` =
+`KERANJANG`) dan disimpan dalam huruf besar. Nama harus diawali huruf; boleh berisi huruf, angka, dan garis bawah.
+
+| Fungsi | Gunanya | Bila tidak sesuai |
+| --- | --- | --- |
+| `collection_create(nama)` | membuat collection kosong | error bila sudah ada |
+| `collection_create_or_truncate(nama)` | membuat, atau mengosongkan bila sudah ada | — |
+| `collection_create_from_query(nama, 'select ...')` | membuat (dari kosong) dengan satu anggota per baris query; nama kolom menjadi kunci; hasilnya jumlah anggota | error dari query |
+| `collection_exists(nama)` | `true` bila ada (walaupun kosong) | — |
+| `collection_count(nama)` | jumlah anggota | `0` bila belum ada |
+| `collection_add(nama, jsonb)` | menambah anggota; hasilnya `seq_id` baru | error bila collection belum ada |
+| `collection_add_member(nama, 'a', 'b', ...)` | menambah anggota bergaya APEX: nilai menjadi `c001`, `c002`, ... (maks. 50) | sama |
+| `collection_get(nama, seq_id)` | isi satu anggota (`jsonb`) | `null` bila tidak ada |
+| `collection_update(nama, seq_id, jsonb)` | mengganti seluruh isi anggota | error bila anggota tidak ada |
+| `collection_set(nama, seq_id, 'kunci', 'nilai')` | mengubah satu atribut; nilai `null` menghapus atributnya | error bila anggota tidak ada |
+| `collection_delete_member(nama, seq_id)` | menghapus satu anggota | — |
+| `collection_truncate(nama)` | mengosongkan | error bila belum ada |
+| `collection_delete(nama)` | menghapus collection beserta anggotanya | — (tidak error bila sudah tidak ada) |
+
+View `rpx_rt.collections` berisi kolom `collection_name`, `seq_id`, `data` (`jsonb`), `c001`–`c050` (teks, untuk
+anggota dari `collection_add_member`), dan `updated_at`, hanya untuk sesi yang sedang berjalan.
+
+`seq_id` dimulai dari 1 dan selalu satu di atas nomor tertinggi yang ada. Nomor tidak dirapatkan setelah anggota dihapus.
+
+#### Padanan APEX
+
+| APEX | pandawapex | catatan |
+| --- | --- | --- |
+| `APEX_COLLECTION.CREATE_COLLECTION` | `rpx_rt.collection_create` | |
+| `CREATE_OR_TRUNCATE_COLLECTION` | `rpx_rt.collection_create_or_truncate` | |
+| `CREATE_COLLECTION_FROM_QUERY` | `rpx_rt.collection_create_from_query` | query berjalan sebagai role workspace |
+| `COLLECTION_EXISTS` / `COLLECTION_MEMBER_COUNT` | `collection_exists` / `collection_count` | |
+| `ADD_MEMBER(p_c001 => ...)` | `collection_add_member(nama, ...)` atau `collection_add(nama, jsonb)` | `jsonb` lebih jelas: kunci bernama, bukan `c001` |
+| `UPDATE_MEMBER` / `UPDATE_MEMBER_ATTRIBUTE` | `collection_update` / `collection_set` | |
+| `DELETE_MEMBER` / `TRUNCATE_COLLECTION` / `DELETE_COLLECTION` | `collection_delete_member` / `collection_truncate` / `collection_delete` | |
+| view `APEX_COLLECTIONS` | view `rpx_rt.collections` | `n001`, `d001`, `clob001`, `blob001` → simpan di `data`, cast saat dibaca |
+
+Belum ada: `MOVE_MEMBER_UP/DOWN`, `RESEQUENCE_COLLECTION`, `SORT_MEMBERS`, dan collection berisi berkas (BLOB).
+
+#### Batasan dan keamanan
+
+- Paling banyak **100 collection per sesi**, **10.000 anggota per collection**, dan **64 KB per anggota**. Lewat dari
+  itu, fungsi menolak dengan pesan yang menyebut batasnya.
+- Collection hanya bisa dipakai di dalam sesi aplikasi. Kode yang berjalan di luar sesi (mis. dari psql) mendapat
+  pesan *Collection hanya bisa dipakai di dalam sesi aplikasi.*
+- Kode developer tidak bisa membaca tabel collection secara langsung, hanya lewat fungsi dan view di atas. Collection
+  sesi lain tidak pernah terlihat.
+- Collection tidak ikut backup (sama seperti sesi) dan hilang saat sesi berakhir. Jangan menyimpan data yang tidak
+  boleh hilang di collection; simpan ke tabel.
+
+Uji otomatisnya ada di `test/collections.test.ts` dan `e2e/collections.spec.ts`.
+
 ### Aktivitas aplikasi (activity log)
 
 Builder mencatat **setiap permintaan semua pengguna aplikasi**: halaman yang dibuka atau dikirim, dynamic action, simpan
@@ -1742,6 +1857,7 @@ Butuh `DATABASE_URL` (user PostgreSQL superuser/owner). Backup dan restore dijel
 - **String kosong = NULL**, sehingga `:P1_CARI is null` berperilaku seperti di APEX.
 - **Form wajib punya primary key**; PostgreSQL tidak punya ROWID.
 - **Kode PL/pgSQL**: baca item dengan `:P1_X`, tulis dengan `perform rpx_rt.set_item('P1_X', nilai)`.
+- **APEX_COLLECTION** → `rpx_rt.collection_*` dan view `rpx_rt.collections` (lihat [Collections](#collections-daftar-sementara-per-sesi)).
 - **Substitusi** `&ITEM.` selalu di-escape; `&ITEM!RAW.` hanya untuk HTML yang dipercaya.
 - **Pola porting** Oracle → PostgreSQL (package, variabel package, `APP_USER`, trigger audit, `merge`, `raise_application_error`)
   ada di [examples/demo-permintaan/PORTING.md](../examples/demo-permintaan/PORTING.md).

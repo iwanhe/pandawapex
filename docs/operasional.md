@@ -261,6 +261,9 @@ tidak dipakai) dihapus server tiap 15 menit, bersama isian yang tersimpan di ses
 Hasil perintah manual: `removed 3 application session(s), 1 developer session(s) and 0 activity row(s)`. Di log server,
 pembersihan yang menghapus sesuatu tercatat sebagai `expired sessions and old activity removed`.
 
+**Collection** (daftar sementara per sesi, `rpx_rt.collection_*`) ikut terhapus bersama sesinya, jadi tidak perlu
+dibersihkan sendiri, dan tidak ikut backup.
+
 **Activity log.** Setiap permintaan pengguna aplikasi tercatat di tabel `rpx.activity_log` (migrasi `0013`) dan bisa
 dibaca developer di builder: beranda aplikasi → **Aktivitas**. Pembersihan yang sama menghapus catatan yang lebih tua
 dari `RPX_ACTIVITY_DAYS` hari.

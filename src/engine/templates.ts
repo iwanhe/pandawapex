@@ -103,6 +103,7 @@ export function shell(a: ShellArgs): SafeHtml {
 export function sessionStatePage(a: {
    appName: string; pageNo: number; backHref: string; username: string; sessionShort: string; debugOn: boolean;
    groups: { title: string; rows: { name: string; value: string | null; masked: boolean }[] }[]; internal: number;
+   collections?: { name: string; count: number; members: { seq: number; data: string }[] }[];
 }): SafeHtml {
    const shown = (r: { value: string | null; masked: boolean }) =>
       r.masked ? html`<span class="r-muted">(disembunyikan)</span>`
@@ -119,6 +120,15 @@ export function sessionStatePage(a: {
       <tbody>${g.rows.map(r => html`<tr><th scope="row"><code>${r.name}</code></th><td>${shown(r)}</td></tr>`)}</tbody>
     </table></div>` : html`<p class="r-muted">Tidak ada nilai.</p>`}</div>
   </section>`)}
+  <section class="r-region">
+    <div class="r-region__header"><h2 class="r-region__title">Collection</h2></div>
+    <div class="r-region__body">${a.collections?.length ? a.collections.map(c => html`<h3 class="r-devpage__sub"><code>${c.name}</code> · ${c.count} anggota</h3>
+      ${c.members.length ? html`<div class="r-table-wrap"><table class="r-table">
+        <thead><tr><th scope="col">seq_id</th><th scope="col">Data</th></tr></thead>
+        <tbody>${c.members.map(m => html`<tr><th scope="row">${m.seq}</th><td><code>${m.data.length > 500 ? `${m.data.slice(0, 500)} …` : m.data}</code></td></tr>`)}</tbody>
+      </table></div>${c.count > c.members.length ? html`<p class="r-muted">${c.count - c.members.length} anggota lain tidak ditampilkan.</p>` : ''}` : html`<p class="r-muted">Kosong.</p>`}`)
+      : html`<p class="r-muted">Sesi ini belum punya collection.</p>`}</div>
+  </section>
   <p class="r-muted">${a.internal} nilai internal (token formulir, pilihan grid, dan sejenisnya) tidak ditampilkan. Kata sandi selalu disembunyikan.</p>
 </main>`;
    return document(`Session state · ${a.appName}`, body);
