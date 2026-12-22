@@ -707,3 +707,18 @@ Tes: `test/collections.test.ts` (int, 8), jumlah halaman contoh di `test/spec.te
 
 Run: `npm test` 427/427, e2e 202/202 (2 sengaja dilewati), typecheck bersih. Bug baru: BUG-015 (S1, terbuka, sudah ada sebelum PR ini) dan BUG-016 (S3,
 diperbaiki dengan tes).
+
+## BUG-015: kode developer login sebagai role workspace (2026-12-22)
+
+Tes: `test/workspace-login.test.ts` (int, 5); seluruh suite integrasi dan e2e berjalan lewat koneksi baru.
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| WSL-1 | keamanan | dynamic content PL/pgSQL: `reset role`, `set_config('role','none')`, `set role postgres`, `set session authorization postgres` → tetap `ws_<workspace>/ws_<workspace>`, baca `rpx.app_users` ditolak; query report SQL dengan `set_config('role','none')` tetap role workspace | int | ✅ |
+| WSL-2 | login | `ws create` memberi `LOGIN` + kata sandi acak di `rpx.workspaces`; PostgreSQL menyimpan sidik SCRAM, bukan teks kata sandi; kata sandi itu benar-benar bisa login sebagai role | int | ✅ |
+| WSL-3 | pemulihan | kata sandi tersimpan salah → engine superuser memberi yang baru; instalasi sebelum `0015` (role `nologin`, kata sandi kosong) → migrasi `0015` memperbaikinya; server yang sedang berjalan tetap bisa membuka halaman | int | ✅ |
+| WSL-4 | batas | `connectUserCode` menolak role yang bukan `ws_*`; `RPX_WS_LOGIN=off` memakai koneksi engine (cara lama) | int | ✅ |
+| WSL-5 | regresi | dengan `RPX_WS_LOGIN=off`, WSL-1 gagal (`postgres/postgres baca:ya setrole:ya sessauth:ya`): tes memang menangkap lubangnya | int (manual) | ✅ |
+| DEP-1 | deploy | engine sebagai `rpx_engine` (bukan superuser) tetap menjalankan builder dan runtime: role workspace login dengan kata sandi dari `ws create` | int | ✅ |
+
+Run: `npm test` 432/432, e2e 202/202 (2 sengaja dilewati), typecheck bersih. Bug baru: tidak ada.

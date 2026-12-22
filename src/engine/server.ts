@@ -18,7 +18,7 @@ import { listReports, reportAction, reportRights } from './saved-report.ts';
 import { saveGrid } from './grid.ts';
 import { itemEndpoint } from './items.ts';
 import { toCsv, toXlsx } from './export.ts';
-import { enterUserCode } from './db.ts';
+import { closeUserLogins, connectUserCode, enterUserCode, registerUserLogins } from './db.ts';
 import { bindValues } from './session.ts';
 import { activityDays, recordActivity, type Activity } from './activity.ts';
 import { finishLogin, identityFrom, OidcSetupError, oidcConfiguration, startLogin } from './oidc.ts';
@@ -176,6 +176,11 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
           serializers: { req: (req: FastifyRequest) => ({ method: req.method, url: redactUrl(req.url), host: req.headers.host, remoteAddress: req.ip }) } }
       : false;
    const app = Fastify({ logger, trustProxy, bodyLimit: 1024 * 1024 });
+   // developer code logs in as its workspace role (BUG-015); RPX_WS_LOGIN=off is the unsafe way back
+   if (registerUserLogins(opts.pool).legacy) {
+      console.warn('[rpx] RPX_WS_LOGIN=off: kode developer berjalan dengan SET ROLE di koneksi server dan bisa keluar dari role workspace. Hanya untuk darurat.');
+   }
+   app.addHook('onClose', async () => { await closeUserLogins(opts.pool); });
    app.register(formbody);
    // multipart only for page forms with a file item; the parts are read in that route, after the session check
    app.register(multipart);
@@ -469,7 +474,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const logDownload = (status: number, error: string | null) => activityDays() > 0 ? recordActivity(opts.pool, {
          appId: appDef.id, pageNo: page.no, kind: 'download', request: `${region.staticId} ${format}`, username: session.username ?? null,
          sessionId: session.id, status, elapsedMs: performance.now() - t0, error }) : Promise.resolve();
-      const c = await opts.pool.connect();
+      const c = await connectUserCode(opts.pool, appDef.dbRole);
       const ev = new Evaluator(c, ctx);
       let data: Awaited<ReturnType<typeof downloadRows>>;
       try {
@@ -514,7 +519,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       }
       const str = (k: string) => (typeof body[k] === 'string' ? body[k] : '');
       const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session, dev: await devFor(opts.pool, req, appDef) };
-      const c = await opts.pool.connect();
+      const c = await connectUserCode(opts.pool, appDef.dbRole);
       const ev = new Evaluator(c, ctx);
       let rights: Awaited<ReturnType<typeof reportRights>>;
       try {

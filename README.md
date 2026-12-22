@@ -104,6 +104,9 @@ Engine dan CLI dikonfigurasi lewat variabel lingkungan. Daftar lengkap dengan pe
 | `PORT`, `HOST` | port dan alamat dengar (bawaan `8080`, `0.0.0.0`; `start-lokal.cmd` memakai `127.0.0.1`) | port 8080 sudah dipakai |
 | `RPX_PURGE_MINUTES` | selang pembersihan session kedaluwarsa, dalam menit (bawaan `15`; `0` = mati) | jarang perlu diubah |
 | `RPX_ACTIVITY_DAYS` | berapa hari activity log disimpan (bawaan `30`; `0` = tidak dicatat) | jarang perlu diubah |
+| `RPX_WS_POOL_MAX` | koneksi per workspace untuk kode developer, yang login sebagai role `ws_<workspace>` (bawaan `5`) | banyak pengguna bersamaan |
+| `RPX_WS_HOST` | host untuk login role workspace bila engine tersambung lewat Unix socket (bawaan `127.0.0.1`) | Linux dengan socket |
+| `RPX_WS_LOGIN` | `off` = kode developer kembali memakai `SET ROLE` di koneksi server (**tidak aman**, BUG-015) | hanya darurat |
 | `PGHOME` | folder PostgreSQL, untuk `rpx backup` / `rpx restore` bila `pg_dump` tidak ada di PATH | Windows |
 | `RPX_SECURE_COOKIES` | `1` = cookie hanya lewat HTTPS | di balik HTTPS |
 | `RPX_PUBLIC_URL` | alamat publik, untuk callback SSO | di balik domain / SSO |

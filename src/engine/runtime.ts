@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type pg from 'pg';
 import { translateBinds, wrapDoBlock } from './bind.ts';
 import { itemsMessage, sign, urlMessage, verify } from './checksum.ts';
-import { enterUserCode, leaveUserCode, quoteIdent, quoteQualified, readUserCodeItems, toText } from './db.ts';
+import { connectUserCode, enterUserCode, leaveUserCode, quoteIdent, quoteQualified, readUserCodeItems, toText } from './db.ts';
 import { Evaluator, runComputations } from './guard.ts';
 import { formatValue, renderInteractiveReport } from './ir.ts';
 import { renderChart } from './chart.ts';
@@ -177,7 +177,7 @@ export async function canOpen(v: View, no: number): Promise<boolean> {
 
 export async function renderPage(ctx: Ctx, page: PageDef, rs: RenderState): Promise<string> {
    const flash = await takeFlash(ctx.pool, ctx.session);
-   const c = await ctx.pool.connect();
+   const c = await connectUserCode(ctx.pool, ctx.app.dbRole);
    const untrace = ctx.debug?.trace(c);
    const stateChanges: Record<string, string | null> = {};
    const problems: string[] = [];
@@ -383,7 +383,7 @@ export async function storedFile(ctx: Ctx, page: PageDef, itemName: string): Pro
    if (!it || !region) throw new HttpError(404, 'Berkas tidak ditemukan', 'Item ini tidak menyimpan berkas.');
    const pks = formColumns(region).filter(i => i.pk);
    const pkVals = pks.map(i => ctx.session.state.get(i.name) ?? null);
-   const c = await ctx.pool.connect();
+   const c = await connectUserCode(ctx.pool, ctx.app.dbRole);
    const untrace = ctx.debug?.trace(c);
    const ev = new Evaluator(c, ctx);
    try {
@@ -661,7 +661,7 @@ export async function callDynamicAction(ctx: Ctx, page: PageDef, body: Record<st
    const stateBefore = new Map(ctx.session.state);
    // the submitted values are in place for the checks (cascading lists) and the code; restored if anything fails
    for (const [k, v] of Object.entries(posted)) ctx.session.state.set(k, v);
-   const c = await ctx.pool.connect();
+   const c = await connectUserCode(ctx.pool, ctx.app.dbRole);
    const untrace = ctx.debug?.trace(c);
    const ev = new Evaluator(c, ctx, da.button ?? '');
    let result: DaCallResult | null = null;
@@ -783,7 +783,7 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
    // 4. authorization re-check, after-submit computations, validations (read-only transaction)
    const errors: { item: string | null; message: string }[] = [...fileErrors];
    {
-      const c = await ctx.pool.connect();
+      const c = await connectUserCode(ctx.pool, ctx.app.dbRole);
       const untrace = ctx.debug?.trace(c);
       const ev = new Evaluator(c, ctx, request);
       try {
@@ -818,7 +818,7 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
    const messages: string[] = [];
    let changes: Record<string, string | null> = {};
    const before = new Map(ctx.session.state);
-   const c = await ctx.pool.connect();
+   const c = await connectUserCode(ctx.pool, ctx.app.dbRole);
    const untrace = ctx.debug?.trace(c);
    const ev = new Evaluator(c, ctx, request);
    let failed: { title: string; detail: string } | null = null;

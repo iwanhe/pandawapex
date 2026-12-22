@@ -1,5 +1,8 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **BUG-015 ditutup (2026-12-22, PR #48):** kode developer login sebagai role workspace. Parity tetap **87.0**,
+> must-have **30/30**; tidak ada lagi S1/S2 terbuka.
+
 > **Paket B runtime sesi 2 (2026-12-22, collections):** feature parity **87.0** (dari 85.6), must-have **30/30**.
 > *Collections* `no` → `yes` (per sesi, `rpx_rt.collection_*`, view `rpx_rt.collections`). Sisa *should* runtime: error
 > handling function per aplikasi. Temuan keamanan BUG-015 (S1, terbuka) belum memengaruhi angka parity, tetapi harus

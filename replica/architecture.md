@@ -109,9 +109,11 @@ Keputusan schema:
 **Access rules: pemeriksaan di data layer + pemisahan role PostgreSQL** (tidak memakai RLS untuk metadata).
 - Engine konek sebagai `rpx_engine`, satu-satunya role yang bisa membaca `rpx.*`. Setiap query metadata di engine selalu
   difilter `workspace_id` (lewat modul `repo/` tunggal; tidak ada query metadata di luar modul itu).
-- Kode developer (report SQL, proses, validasi, LOV) **selalu** dijalankan dalam transaksi:
+- Kode developer (report SQL, proses, validasi, LOV) **selalu** dijalankan dalam transaksi, di koneksi yang **login
+  sebagai `ws_<workspace>`** (pool kecil per workspace; kata sandi acak di `rpx.workspaces.db_password`, migrasi `0015`):
   `begin; set local role ws_<workspace>; set local search_path = <parsing_schema>; set local statement_timeout = ...;
   select rpx_rt.ctx_init(items, user, app, session); <code>; select rpx_rt.ctx_items(); commit|rollback`.
+  Sebelum PR #48 kode berjalan di koneksi engine dengan `set local role` saja, dan bisa `reset role` (BUG-015).
   Role `ws_*` tidak punya akses ke schema `rpx` (**sudah diverifikasi**: `permission denied for schema rpx`).
 - Data aplikasi milik subsidiary boleh memakai PostgreSQL RLS sendiri berbasis `rpx_rt.app_user()`.
 
@@ -162,7 +164,7 @@ membuang cache setelah import, sehingga deploy app tidak perlu restart engine.
 - **SQL injection.** Nilai item **selalu** masuk sebagai parameter (`$n`) atau lewat `rpx_rt.v()`, tidak pernah lewat
   concat string. Filter/sort IR hanya menerima nama kolom yang ada di `region_columns` (whitelist) dan operator dari daftar
   tetap. Query user dibungkus `select * from (<user sql>) q where ... order by ... limit ...`.
-- **Hak eksekusi user code.** Selalu `set local role ws_*` dan `statement_timeout`. Developer tetap dianggap tepercaya:
+- **Hak eksekusi user code.** Selalu koneksi yang login sebagai `ws_*` (bukan sekadar `set role`, yang bisa dibatalkan kode itu sendiri) dan `statement_timeout`. Developer tetap dianggap tepercaya:
   user code bisa memanggil `set_config('rpx.app_user', ...)` sendiri. End user tidak pernah memasok kode.
   Konsekuensinya, review spec di Git adalah kontrol keamanan.
 - **Connection pooling.** `set local` hanya berlaku di dalam transaksi, jadi setiap eksekusi user code wajib ada di dalam

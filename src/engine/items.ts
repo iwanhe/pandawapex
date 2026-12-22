@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { enterUserCode, quoteIdent, toText } from './db.ts';
+import { connectUserCode, enterUserCode, quoteIdent, toText } from './db.ts';
 import { Evaluator } from './guard.ts';
 import { attrIf, html, raw, type SafeHtml } from './html.ts';
 import { formatValue } from './ir.ts';
@@ -434,7 +434,7 @@ export async function itemEndpoint(ctx: Ctx, page: PageDef, itemName: string, wh
    }
    applyParents(ctx, page, it, query);
    if (what === 'field') ctx.session.state.set(it.name, null);   // a new list: the old choice no longer applies
-   const c = await ctx.pool.connect();
+   const c = await connectUserCode(ctx.pool, ctx.app.dbRole);
    const untrace = ctx.debug?.trace(c);
    const ev = new Evaluator(c, ctx);
    let out: SafeHtml;

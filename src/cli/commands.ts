@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { hash } from '@node-rs/argon2';
 import type pg from 'pg';
-import { quoteIdent, withTx } from '../engine/db.ts';
+import { quoteIdent, setWorkspaceLogin, withTx } from '../engine/db.ts';
 import { importSpec, type ImportResult } from '../spec/import.ts';
 
 const MIGRATIONS_DIR = join(import.meta.dirname, '../../db/migrations');
@@ -37,7 +37,7 @@ const WS_NAME = /^[a-z][a-z0-9_]{1,30}$/;
 const SCHEMA_NAME = /^[a-z_][a-z0-9_]{0,62}$/;
 
 /**
- * Create a workspace: its NOLOGIN role ws_<name> (member of rpx_user_code, grantable to the engine),
+ * Create a workspace: its role ws_<name> (member of rpx_user_code, grantable to the engine, LOGIN with a random password),
  * its schemas, and grants so developer code can use the tables there (now and in the future).
  */
 export async function createWorkspace(pool: pg.Pool, name: string, schemas: string[]): Promise<{ id: string; role: string }> {
@@ -73,6 +73,8 @@ export async function createWorkspace(pool: pg.Pool, name: string, schemas: stri
       for (const s of schemas) {
          await c.query(`insert into rpx.workspace_schemas (workspace_id, schema_name) values ($1, $2) on conflict do nothing`, [id, s]);
       }
+      // developer code logs in as this role (BUG-015): a random password, kept where only the engine reads it
+      await setWorkspaceLogin(c, role);
       return { id, role };
    });
 }
