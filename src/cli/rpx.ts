@@ -2,7 +2,7 @@
 import { parseArgs } from 'node:util';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { createPool } from '../engine/db.ts';
+import { createPool, setWorkspaceLogin } from '../engine/db.ts';
 import { explain } from './errors.ts';
 import { addDeveloper, addUser, createWorkspace, importApp, migrate, PILOT_USERS, setupPilot } from './commands.ts';
 import { exportSpec, specToYaml } from '../spec/export.ts';
@@ -13,6 +13,7 @@ const USAGE = `rpx <command>
 
   db migrate                                         apply db/migrations
   ws create <name> --schema <s> [--schema <s2>]      create workspace + role ws_<name>
+  ws login <name>                                    new login password for role ws_<name> (e.g. after a restore)
   app import <file.yaml> --ws <name>                 validate and import an app spec
   app check <file.yaml>                              validate a spec without a database
   app export <alias> --ws <name> [--out <file.yaml>] spec rebuilt from the database (default: to stdout)
@@ -89,6 +90,11 @@ async function main(): Promise<number> {
       } else if (cmd === 'ws' && sub === 'create') {
          const r = await createWorkspace(pool, need(arg, 'name'), values.schema ?? []);
          console.log(`workspace ${arg} ready (role ${r.role})`);
+      } else if (cmd === 'ws' && sub === 'login') {
+         const ws = (await pool.query('select db_role from rpx.workspaces where name = $1', [need(arg, 'name')])).rows[0];
+         if (!ws) throw new Error(`workspace ${arg} does not exist`);
+         await setWorkspaceLogin(pool, ws.db_role);
+         console.log(`role ${ws.db_role} can log in with a new password (a running server picks it up by itself)`);
       } else if (cmd === 'app' && sub === 'import') {
          const r = await importApp(pool, need(values.ws, '--ws'), readFileSync(need(arg, 'file'), 'utf8'));
          console.log(`${r.replaced ? 'replaced' : 'created'} app ${r.appId}: ${r.pages} pages, ${r.regions} regions, ${r.items} items`);

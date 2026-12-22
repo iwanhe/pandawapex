@@ -766,3 +766,21 @@ Yang belum: pindah/urut ulang anggota (`MOVE_MEMBER_*`, `RESEQUENCE`, `SORT_MEMB
 
 Verifikasi: `npm test` 427/427 (+`test/collections.test.ts`, 8), e2e 202/202 (2 sengaja dilewati; +COL-H1 × 2 viewport), typecheck bersih.
 Screenshot `COL-usulan-1440/390.png`. Parity 87.0 (dari 85.6).
+
+## BUG-015: kode developer login sebagai role workspace (2026-12-22), done
+
+| bagian | isi |
+| --- | --- |
+| Masalah | kode developer berjalan di koneksi engine dengan `set local role ws_*`. PL/pgSQL bisa `reset role`, dan query SQL biasa bisa `select set_config('role', 'none', true)`; keduanya lalu berjalan sebagai user login server (`postgres` di laptop dan Docker) |
+| Koneksi | `connectUserCode(pool, role)` di `db.ts`: satu pool kecil per role workspace (`RPX_WS_POOL_MAX`, bawaan 5) yang login sebagai role itu. Semua tempat yang menjalankan kode developer (tampil halaman, kirim, dynamic action, simpan grid, field/LOV, unduhan, laporan tersimpan, berkas, `describeSql` di wizard) memakai koneksi ini. `enterUserCode` tetap mengatur search path, timeout, dan konteks |
+| Kata sandi | acak, disimpan di `rpx.workspaces.db_password` (kode developer tidak bisa membaca `rpx.*`); role diberi `LOGIN` + sidik SCRAM yang dihitung di Node, jadi teks kata sandi tidak pernah sampai ke log PostgreSQL. Migrasi `0015` mengisi workspace lama; `ws create` workspace baru; `rpx ws login <nama>` untuk memperbarui. Engine superuser memperbarui sendiri bila kosong atau tidak cocok; pool yang gagal autentikasi dibuka ulang |
+| Socket | engine yang tersambung lewat Unix socket (autentikasi peer) membuat koneksi role lewat `127.0.0.1` (`RPX_WS_HOST`) |
+| Darurat | `RPX_WS_LOGIN=off` kembali ke `SET ROLE` di koneksi engine, dengan peringatan saat server mulai |
+
+Lebih sulit dari perkiraan: lubangnya tidak hanya di PL/pgSQL; `set_config('role', …)` bisa dipanggil dari SELECT biasa,
+jadi memblokir kata kunci di kode tidak cukup. Satu-satunya batas yang tidak bisa dibatalkan dari dalam koneksi adalah
+user login koneksi itu sendiri. Di lingkungan sesi, PostgreSQL menerima semua koneksi lokal tanpa kata sandi (`trust`),
+jadi tes pembaruan kata sandi hanya memeriksa penolakan bila server memang memeriksa kata sandi (CI: `scram-sha-256`).
+
+Verifikasi: `npm test` 432/432 (+`test/workspace-login.test.ts`, 5; `test/deploy.test.ts` engine sebagai `rpx_engine`
+tetap lulus), e2e 202/202 (2 sengaja dilewati), typecheck bersih. Tidak ada perubahan tampilan.

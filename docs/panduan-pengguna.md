@@ -1841,6 +1841,7 @@ Butuh `DATABASE_URL` (user PostgreSQL superuser/owner). Backup dan restore dijel
 | --- | --- |
 | `db migrate` | pasang migrasi database terbaru |
 | `ws create <nama> --schema <skema>` | buat workspace dan role `ws_<nama>` dengan akses ke skema |
+| `ws login <nama>` | beri role `ws_<nama>` kata sandi login baru (mis. setelah restore ke server lain); lihat [operasional.md](operasional.md#5-role-workspace) |
 | `app import <file.yaml> --ws <ws>` | impor atau ganti aplikasi dari spec |
 | `app export <alias> --ws <ws> [--out file]` | ekspor spec aplikasi |
 | `app check <file.yaml>` | periksa spec tanpa database |
@@ -1857,6 +1858,7 @@ Butuh `DATABASE_URL` (user PostgreSQL superuser/owner). Backup dan restore dijel
 - **String kosong = NULL**, sehingga `:P1_CARI is null` berperilaku seperti di APEX.
 - **Form wajib punya primary key**; PostgreSQL tidak punya ROWID.
 - **Kode PL/pgSQL**: baca item dengan `:P1_X`, tulis dengan `perform rpx_rt.set_item('P1_X', nilai)`.
+- **Hak kode**: semua SQL dan PL/pgSQL halaman berjalan sebagai role workspace (`ws_<workspace>`), seperti *parsing schema* di APEX. `reset role` atau `set role` tidak bisa mengubahnya; tabel di skema lain perlu `grant` ke role itu.
 - **APEX_COLLECTION** → `rpx_rt.collection_*` dan view `rpx_rt.collections` (lihat [Collections](#collections-daftar-sementara-per-sesi)).
 - **Substitusi** `&ITEM.` selalu di-escape; `&ITEM!RAW.` hanya untuk HTML yang dipercaya.
 - **Pola porting** Oracle → PostgreSQL (package, variabel package, `APP_USER`, trigger audit, `merge`, `raise_application_error`)

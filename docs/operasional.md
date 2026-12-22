@@ -10,6 +10,7 @@ yang dikerjakan server secara otomatis. Semua langkah ditulis berurutan; kerjaka
 | Menghapus session yang kedaluwarsa | server, otomatis tiap 15 menit | [3](#3-session) |
 | Menjaga sesi tetap hidup selama pengguna bekerja | browser, otomatis | [3](#3-session) |
 | Menyensor nilai di log akses | server, otomatis | [4](#4-log) |
+| Login kode developer sebagai role workspace | server, otomatis (perlu `db migrate` sekali) | [5](#5-role-workspace) |
 
 Perintah di panduan ini ditulis untuk empat cara instalasi. Pakai kolom yang sesuai:
 
@@ -300,6 +301,38 @@ Isi form dan kata sandi tidak pernah ditulis ke log.
 
 ---
 
+## 5. Role workspace
+
+Kode developer (query report, proses PL/pgSQL, validasi, dynamic action) berjalan sebagai **role workspace**
+`ws_<workspace>`. Mulai PR #48, server membuka koneksi tersendiri yang **login sebagai role itu**, bukan lagi koneksi
+server yang diganti dengan `SET ROLE`. Alasannya: kode yang berjalan di bawah `SET ROLE` bisa membatalkannya sendiri
+(`reset role`) lalu berjalan sebagai user server, yang di laptop dan Docker adalah superuser `postgres` (BUG-015).
+
+Yang terjadi otomatis:
+
+- `npm run rpx -- db migrate` (migrasi `0015`) memberi setiap role workspace hak login dan kata sandi acak. Kata sandinya
+  disimpan di `rpx.workspaces.db_password`, yang tidak bisa dibaca kode developer. PostgreSQL hanya menyimpan
+  sidiknya (SCRAM).
+- `npm run rpx -- ws create` melakukan hal yang sama untuk workspace baru.
+- Server memakai paling banyak 5 koneksi per workspace (ubah dengan `RPX_WS_POOL_MAX`), selain koneksinya sendiri.
+  Hitung `max_connections` PostgreSQL: koneksi server + 5 × jumlah workspace yang aktif.
+- Bila kata sandi di PostgreSQL berubah (mis. setelah restore ke server lain), server yang login sebagai superuser
+  memperbaruinya sendiri. Server yang login sebagai `rpx_engine` tidak bisa; jalankan
+  `npm run rpx -- ws login <workspace>` sebagai superuser. Server yang sedang berjalan langsung memakai kata sandi baru.
+
+Yang perlu dicek sekali per instalasi:
+
+| Cara instalasi | Yang perlu dicek |
+| --- | --- |
+| Cmder / PowerShell (laptop) | tidak ada; koneksi `localhost` sudah diterima |
+| Docker | tidak ada; PostgreSQL di container memeriksa kata sandi dan role workspace punya kata sandi |
+| Linux, server tersambung lewat Unix socket | role workspace login lewat TCP `127.0.0.1` (atau `RPX_WS_HOST`). Pastikan `pg_hba.conf` punya baris `host all all 127.0.0.1/32 scram-sha-256` (bawaan Ubuntu) |
+
+Untuk darurat saja, `RPX_WS_LOGIN=off` mengembalikan cara lama (`SET ROLE` di koneksi server). Server menulis
+peringatan saat mulai, dan lubang BUG-015 terbuka lagi. Matikan lagi setelah masalah koneksinya beres.
+
+---
+
 ## Masalah yang sering muncul
 
 | Gejala | Penyebab | Solusi |
@@ -312,3 +345,6 @@ Isi form dan kata sandi tidak pernah ditulis ke log.
 | `PostgreSQL tidak bisa dihubungi` | PostgreSQL belum menyala | nyalakan dulu (`start-pg.bat`, service PostgreSQL, atau `docker compose up -d db`) |
 | Backup terjadwal Windows tidak muncul | laptop mati atau belum login pada jam itu | jalankan `schtasks /run /tn "pandawapex backup"`, atau pindahkan jam jadwal |
 | Docker: tidak bisa menghapus file di `backups` | file dimiliki `root` | `sudo rm backups/<file>` |
+| Halaman aplikasi gagal: `Role ws_... belum bisa login dan server tidak berhak menyiapkannya` | migrasi `0015` belum dipasang, dan server tidak login sebagai superuser | jalankan `npm run rpx -- db migrate` sebagai superuser, lalu mulai ulang server |
+| Halaman aplikasi gagal: `no pg_hba.conf entry for host "127.0.0.1", user "ws_..."` | PostgreSQL tidak menerima login role workspace lewat TCP | tambahkan baris `host all all 127.0.0.1/32 scram-sha-256` di `pg_hba.conf`, lalu `select pg_reload_conf();` |
+| Halaman aplikasi gagal: `password authentication failed for user "ws_..."` | kata sandi role diubah di luar pandawapex, dan server bukan superuser | `npm run rpx -- ws login <workspace>` sebagai superuser |

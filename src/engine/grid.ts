@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { createHash } from 'node:crypto';
-import { quoteIdent, quoteQualified, toText, enterUserCode } from './db.ts';
+import { connectUserCode, quoteIdent, quoteQualified, toText, enterUserCode } from './db.ts';
 import { html, raw, type SafeHtml } from './html.ts';
 import { applyParams, buildQuery, describe, formatValue, P, readState, stateKey, type Col, type IrState } from './ir.ts';
 import { checkValue, lovOptions, numberFromId } from './items.ts';
@@ -473,7 +473,7 @@ async function rowDml(c: pg.PoolClient, ch: Change, table: string, where: string
 }
 
 export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Record<string, unknown>): Promise<GridSaveResult> {
-   const c = await ctx.pool.connect();
+   const c = await connectUserCode(ctx.pool, ctx.app.dbRole);
    const untrace = ctx.debug?.trace(c);
    const ev = new Evaluator(c, ctx, '');
    try {

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { translateBinds } from '../engine/bind.ts';
+import { connectUserCode } from '../engine/db.ts';
 import { attrIf, html, raw, type SafeHtml } from '../engine/html.ts';
 import { alert, icon } from '../engine/templates.ts';
 import { exportSpec, specToYaml } from '../spec/export.ts';
@@ -49,7 +50,7 @@ export async function describeSql(pool: pg.Pool, role: string, schema: string, s
    const src = sql.trim().replace(/;+\s*$/, '');
    if (!/^(select|with)\b/i.test(src)) return { error: 'Query harus diawali SELECT atau WITH.' };
    const b = translateBinds(src, 'sql', { castText: true });
-   const c = await pool.connect();
+   const c = await connectUserCode(pool, role);
    try {
       await c.query('begin');
       await c.query(`set local role ${role}`);
