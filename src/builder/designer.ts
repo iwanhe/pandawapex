@@ -4,7 +4,7 @@ import { attrIf, html, raw, type SafeHtml } from '../engine/html.ts';
 import { HttpError } from '../engine/runtime.ts';
 import { alert, icon } from '../engine/templates.ts';
 import { exportSpec, specToYaml } from '../spec/export.ts';
-import { SpecError, type AppSpec, type DynamicActionSpec, type PageSpec } from '../spec/import.ts';
+import { FACET_TARGETS, SpecError, type AppSpec, type DynamicActionSpec, type PageSpec } from '../spec/import.ts';
 import schema from '../spec/spec.schema.json' with { type: 'json' };
 import { applyRowOp, daFormHtml, daYaml, DA_EVENTS, draftFromBody, draftFromDa, draftToDa, focusAfter, type DaDraft } from './da-editor.ts';
 import type { BuilderContext } from './routes.ts';
@@ -63,6 +63,7 @@ const LABELS: Record<string, string> = {
    edit: 'Cara mengedit sel (grid)', entries: 'Entri list', regions: 'Region yang ditampilkan', remember: 'Ingat tab terakhir',
    'source.plpgsql': 'Sumber: kode PL/pgSQL (mengembalikan HTML)', operations: 'Operasi baris (grid)', saved_reports: 'Laporan tersimpan (IR)', column: 'Kolom grid',
    'master.region': 'Grid master', 'master.column': 'Kolom penghubung ke master',
+   filtered_region: 'Region yang disaring', facets: 'Facet',
    'file.filename_column': 'Berkas: kolom nama berkas', 'file.mime_column': 'Berkas: kolom tipe (MIME)',
    'file.max_size_kb': 'Berkas: ukuran maksimal (KB)', 'file.accept': 'Berkas: tipe yang diterima',
 };
@@ -91,6 +92,8 @@ const HELP: Record<string, string> = {
    column: 'Validasi grid: kolom tempat pesan error ditampilkan; not_null, regex, dan is_* memeriksa nilai kolom ini.',
    'master.region': 'Grid detail: static_id interactive grid lain di halaman ini. Grid ini hanya menampilkan baris untuk baris yang dipilih di grid master, dan baris baru otomatis masuk ke baris itu. Kosongkan bila bukan grid detail.',
    'master.column': 'Grid detail: kolom grid ini yang berisi primary key baris master (mis. DEPTNO). Kolom ini diisi otomatis, tidak diedit pengguna.',
+   filtered_region: 'Faceted search: region di halaman ini yang barisnya disaring (interactive report, classic report, kartu, content row, list dari query, atau grafik).',
+   facets: 'Faceted search: daftar facet, sesuai urutan tampil. Nama facet seperti nama item (P8_F_DEPT); nilainya ada di session state dan bisa dipakai sebagai bind. Contoh:\n- { name: P8_DEPARTEMEN, label: Departemen, type: checkbox, column: DEPARTEMEN }\n- { name: P8_CARI, label: Cari, type: search, columns: [NAMA, JABATAN] }\n- { name: P8_GAJI, label: Gaji, type: range, column: GAJI, ranges: [{ label: Di bawah 7 juta, to: "7000000" }] }\nJenis: checkbox (beberapa nilai), radio (satu nilai), range (dari–sampai angka atau tanggal, data_type: date), search (teks).',
    edit: 'Interactive grid: jenis isian saat sel diedit. Kosong = mengikuti tipe kolom di tabel (angka, tanggal, switch untuk boolean, teks). display_only = tampil saja.',
    regions: 'Region selector: static_id region lain di halaman ini, sesuai urutan tab, mis. [per_jabatan, sorotan]. Judul region menjadi label tab.',
    remember: 'Region selector (tabs): browser mengingat tab yang terakhir dipilih di halaman ini (bawaan ya).',
@@ -230,6 +233,9 @@ function withRegionChoices(fields: Field[], kind: string, page: PageSpec, obj: J
    return fields.map(f => {
       if (f.key === 'region' && pick[kind]) return { ...f, choices: pick[kind]!.map(choice) };
       if (f.key === 'master.region' && kind === 'region') return { ...f, choices: grids.filter(g => g.static_id !== obj.static_id).map(choice) };
+      if (f.key === 'filtered_region' && kind === 'region') {
+         return { ...f, choices: regions.filter(r => FACET_TARGETS.includes(String(r.type)) && r.static_id !== obj.static_id).map(choice) };
+      }
       return f;
    });
 }

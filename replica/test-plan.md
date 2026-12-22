@@ -642,3 +642,28 @@ id form panel ringkasan (`ir-<region>-s`) bentrok dengan form simpan laporan, se
 form simpan laporan; semua form panel IR kini punya id unik. Filter tidak menerima angka berformat id-ID; kini memakai
 pengurai yang sama dengan form.
 
+## Paket B sesi 3: faceted search (2026-12-22)
+
+Tes: `test/facet.test.ts` (int, 9), tambahan di `test/b5.test.ts` (Page Designer), dan `e2e/facet.spec.ts` (FS-H1,
+FS-N1; desktop + mobile). Contoh: emp halaman 8 **Cari karyawan**.
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| FS-S1 | spec | faceted search dengan keempat jenis facet diterima | int | ✅ |
+| FS-S2 | spec | 16 kesalahan ditolak dengan letaknya: facets di region lain, facet tanpa column/columns, nama bukan P<halaman>_, nama ganda (juga dengan item), rentang terbalik/bukan angka/tanpa ujung, range tanpa pilihan dan isian, LOV tak dikenal, region yang disaring tak ada, bukan region SQL, disaring dua kali | int | ✅ |
+| FS-S3 | sql | kondisi facet memakai bind bernama facet dan benar bila facet kosong; hitungan facet mengabaikan nilainya sendiri | int | ✅ |
+| FS-H2 | runtime | awal: semua baris, jumlah per nilai checkbox/radio/rentang angka/rentang tanggal | int | ✅ |
+| FS-H3 | runtime | checkbox: nilai digabung atau, facet digabung dan; hitungan facet lain mengikuti; nilai tanpa baris tidak ditawarkan; perintah diterapkan sekali lalu redirect (303) | int | ✅ |
+| FS-H4 | sesi | nilai diingat di session state; hapus satu, hapus semua, `clear=8` mengosongkan facet | int | ✅ |
+| FS-E1 | validasi | isian dari-sampai: angka dan tanggal seperti dibaca, kedua ujung termasuk; tanggal salah dan dari > sampai ditolak dengan alasan, nilai lama tetap; rentang yang bukan pilihan diabaikan | int, e2e | ✅ |
+| FS-X1 | keamanan | teks berisi kutip dan SQL hanya teks (bind); urut, cari, dan unduhan IR berjalan di atas baris tersaring | int | ✅ |
+| FS-O1 | runtime | LOV untuk nama nilai, `order: count`, `max_values` dengan "Tampilkan N lainnya", classic report yang disaring, query berakhiran titik koma | int | ✅ |
+| FS-H1 | browser | centang dengan keyboard: facet dan laporan dimuat ulang tanpa memuat ulang halaman, fokus tetap di kotak centang, jumlah diumumkan; rentang diketik + Enter; pilihan tetap mengosongkan isian; Hapus semua; axe | e2e | ✅ |
+| FS-N1 | browser | tanpa JavaScript: Terapkan, pesan tanggal salah | e2e | ✅ |
+| PD-F1 | designer | Region yang disaring dipilih dari daftar (bukan dirinya); facet sebagai YAML; facet salah ditolak 422 | int | ✅ |
+
+Run: `npm test` 414/414, e2e 198/198 (2 sengaja dilewati), typecheck bersih. Bug baru: tidak ada. Temuan saat membangun:
+tautan **Hapus** per facet semula menempel di kanan atas fieldset dan menutupi angka baris pertama; dipindah ke bawah
+daftar nilai. Menu baru **Cari karyawan** membuat tes navigasi yang mencari tautan "Karyawan" menemukan dua tautan; tes
+memakai nama persis.
+

@@ -698,6 +698,106 @@ Hal yang perlu diketahui:
 **Menyimpan.** Sorotan dan ringkasan ikut disimpan di **Laporan**. Laporan utama yang dibuka sebagai grafik membuat semua
 pengguna langsung melihat grafik itu.
 
+### Faceted search (saring dengan facet)
+
+Faceted search menaruh **pilihan saringan di samping laporan**: pengguna mencentang nilai (mis. departemen *Keuangan*),
+dan laporannya langsung menyusut. Di sebelah setiap nilai tampil **berapa baris yang tersisa** bila nilai itu dipilih.
+Padanannya di APEX adalah region *Faceted Search*. Contohnya di aplikasi emp, menu **Cari karyawan** (halaman 8).
+
+Bedanya dengan **Filter** di Interactive Report: facet ditulis developer di spec, selalu tampil, dan pengguna cukup
+mengeklik; filter IR dibuat sendiri oleh pengguna.
+
+#### Langkah 1. Siapkan region yang disaring
+
+Region yang disaring harus membaca baris dari `source.sql`: `interactive_report`, `classic_report`, `cards`,
+`content_row`, `list` dari query, atau `chart`. Pastikan kolom yang ingin dijadikan facet ada di query-nya, dengan nama
+biasa (mis. `d.nama as departemen`).
+
+#### Langkah 2. Tambah region `faceted_search`
+
+Letakkan di halaman yang sama, biasanya di kiri (`col_span: 3`) dengan laporan di kanan (`col_span: 9`,
+`new_row: false`):
+
+```yaml
+- static_id: saring
+  title: Saring
+  type: faceted_search
+  col_span: 3
+  filtered_region: hasil_cari          # static_id region yang disaring
+  facets:
+    - { name: P8_CARI, label: Cari nama atau jabatan, type: search, columns: [NAMA, JABATAN] }
+    - { name: P8_DEPARTEMEN, label: Departemen, type: checkbox, column: DEPARTEMEN }
+    - { name: P8_STATUS, label: Status, type: radio, column: STATUS }
+    - name: P8_GAJI
+      label: Gaji (Rp)
+      type: range
+      column: GAJI
+      format: integer
+      ranges:
+        - { label: Di bawah 7 juta, to: "7000000" }
+        - { label: 7–10 juta, from: "7000000", to: "10000000" }
+        - { label: 10 juta ke atas, from: "10000000" }
+- static_id: hasil_cari
+  title: Karyawan
+  type: interactive_report
+  col_span: 9
+  new_row: false
+  source:
+    sql: |
+      select k.empno, k.nama, k.jabatan, d.nama as departemen, k.tgl_masuk, k.gaji
+           , case when k.aktif then 'Aktif' else 'Nonaktif' end as status
+      from karyawan k left join departemen d on d.deptno = k.deptno
+```
+
+#### Langkah 3. Pilih jenis facet
+
+| Jenis | Tampilan | Isian wajib | Isian pilihan |
+| --- | --- | --- | --- |
+| `checkbox` | daftar nilai kolom dengan jumlah baris; boleh pilih beberapa (digabung dengan **atau**) | `column` | `lov`, `order`, `max_values`, `format` |
+| `radio` | sama, tetapi satu nilai saja | `column` | `lov`, `order`, `max_values`, `format` |
+| `range` | rentang tetap (dengan jumlah baris) dan/atau kotak **Dari**–**Sampai** | `column`, lalu `ranges` atau kotak isian | `data_type: date`, `manual: false`, `format` |
+| `search` | kotak teks; mencari di kolom-kolom yang disebut, tanpa membedakan huruf besar-kecil | `columns` | |
+
+Isian lain:
+
+- `name`: dinamai seperti item, `P<halaman>_...`, dan tidak boleh sama dengan nama item lain di aplikasi.
+- `label`: judul facet. `help`: teks bantuan di bawah judul.
+- `lov` (checkbox, radio): nama LOV bersama atau LOV langsung, untuk menampilkan nama alih-alih kode (mis. kolom
+  `deptno` tampil sebagai nama departemen).
+- `order`: `label` (bawaan, urut abjad) atau `count` (yang barisnya paling banyak di atas).
+- `max_values`: berapa nilai yang langsung tampil (bawaan 10); sisanya di **Tampilkan N lainnya**.
+- `ranges` (range): `from` termasuk, `to` tidak termasuk (`from ≤ nilai < to`). Salah satu boleh dikosongkan untuk
+  rentang terbuka. Angka ditulis polos (`"7000000"`), tanggal `"2021-01-01"`.
+- Kotak **Dari**–**Sampai** (range): tampil kecuali `manual: false`. Kedua ujungnya termasuk. Pengguna mengetik angka
+  seperti dibaca (`9.700.000`) atau tanggal `HH-BB-TTTT`.
+
+Facet yang berbeda digabung dengan **dan**: Departemen *Keuangan* **dan** Gaji *7–10 juta*.
+
+#### Langkah 4. Impor dan coba
+
+Impor spec (atau ubah di Page Designer: pilih jenis region **faceted_search**, pilih **Region yang disaring** dari
+daftar, lalu isi **Facet** sebagai YAML). Buka halamannya:
+
+- Mencentang atau memilih nilai langsung memuat ulang facet dan laporannya, tanpa memuat ulang halaman. Kotak teks
+  diterapkan dengan Enter atau tombol **Terapkan**.
+- Jumlah di sebelah nilai menghitung baris yang tersisa **bila nilai itu dipilih**, dengan facet lain tetap berlaku.
+  Nilai yang tidak menyisakan baris disembunyikan, kecuali yang sedang dipilih.
+- **N hasil** di atas facet menyebut jumlah baris laporan sekarang; pembaca layar juga mengumumkannya.
+- **Hapus** di bawah facet melepas facet itu; **Hapus semua** melepas semuanya.
+- Laporan kembali ke halaman 1 setiap kali facet berubah. Pencarian, urutan, filter, dan unduhan Interactive Report tetap
+  berjalan di atas baris yang sudah disaring facet.
+- Tanpa JavaScript: pilih nilai, lalu tekan **Terapkan**.
+
+Hal yang perlu diketahui:
+
+- **Nilai facet disimpan di session state dengan nama facet**, seperti item halaman. Pilihan tetap ada saat pengguna
+  kembali ke halaman itu, dan bisa dibaca di SQL lain sebagai bind (`:P8_DEPARTEMEN`). Checkbox menggabungkan nilainya
+  dengan `:` (`Keuangan:Produksi`), sama seperti checkbox group. `clear_cache` halaman itu juga mengosongkan facet.
+- Nilai yang mengandung `:` dan nilai kosong (null) tidak ditawarkan di checkbox.
+- Nilai facet selalu dikirim sebagai bind, tidak pernah ditempel ke SQL.
+- Satu region hanya boleh disaring oleh satu faceted search.
+- Laporan tersimpan Interactive Report tidak menyimpan facet.
+
 ### Interactive Grid (edit langsung di tabel)
 
 Interactive Grid menampilkan isi **satu tabel** yang bisa diubah langsung di selnya, tanpa membuka form per baris.
@@ -1548,6 +1648,10 @@ pengguna aplikasi (atau tombol SSO bila aplikasi memakai SSO).
 - **Sorot** mewarnai baris atau sel yang memenuhi syarat; **Ringkasan** menampilkan satu nilai per kelompok sebagai tabel
   atau grafik (lihat [Sorot dan ringkasan](#sorot-dan-ringkasan-highlight-group-by-chart)).
 - **CSV** dan **Excel** mengunduh data sesuai filter dan urutan di layar.
+
+**Faceted search** (mis. menu **Cari karyawan** di emp): centang nilai di panel **Saring**; laporan di sebelahnya langsung
+menyusut, dan angka di sebelah setiap nilai menyebut berapa baris yang tersisa. **Hapus semua** melepas semua pilihan
+(lihat [Faceted search](#faceted-search-saring-dengan-facet)).
 
 **Form**
 

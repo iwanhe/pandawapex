@@ -96,7 +96,11 @@ export async function saveState(db: pg.Pool | pg.PoolClient, s: Session, values:
 /** Clear cache for whole pages (all their items). */
 export async function clearPages(db: pg.Pool | pg.PoolClient, s: Session, app: AppDef, pageNos: number[]): Promise<void> {
    const names: string[] = [];
-   for (const no of pageNos) for (const it of app.pages.get(no)?.items ?? []) names.push(it.name);
+   for (const no of pageNos) {
+      for (const it of app.pages.get(no)?.items ?? []) names.push(it.name);
+      // facets keep their values like page items do: clearing the page's cache clears them too
+      for (const r of app.pages.get(no)?.regions ?? []) for (const f of r.facets ?? []) names.push(f.name);
+   }
    if (!names.length) return;
    await db.query('delete from rpx.session_state where session_id = $1 and item_name = any($2)', [s.id, names]);
    for (const n of names) s.state.delete(n);

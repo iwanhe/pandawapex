@@ -114,6 +114,11 @@ export async function exportSpec(c: pg.PoolClient | pg.Pool, workspace: string, 
    const operationsOf = (o: Row | null | undefined) => o ? clean({
       insert: o.insert, update: o.update, delete: o.delete,
    }) : undefined;
+   const facetOf = (f: Row) => clean({
+      name: f.name, label: f.label, type: f.type, column: f.column, columns: f.columns, data_type: f.data_type,
+      ranges: f.ranges ? f.ranges.map((x: Row) => clean({ label: x.label, from: x.from, to: x.to })) : undefined, manual: f.manual,
+      lov: f.lov, order: f.order, max_values: f.max_values, format: f.format, help: f.help,
+   });
    const region = (r: Row): RegionSpec => {
       const at: Row = r.attributes ?? {};
       const source = r.source === null ? undefined
@@ -131,6 +136,8 @@ export async function exportSpec(c: pg.PoolClient | pg.Pool, workspace: string, 
          operations: operationsOf(at.operations),
          saved_reports: at.saved_reports ? clean({ private: at.saved_reports.private, public: at.saved_reports.public }) : undefined,
          master: at.master ? { region: at.master.region, column: at.master.column } : undefined,
+         filtered_region: at.faceted?.filtered_region ?? undefined,
+         facets: at.faceted ? (at.faceted.facets as Row[]).map(facetOf) : undefined,
          page_size: unless(at.page_size ?? 15, 15), empty_text: at.empty_text ?? undefined,
          columns: columns.filter(x => x.region_id === r.id).map(column),
          items: items.filter(x => x.region_id === r.id).map(item),

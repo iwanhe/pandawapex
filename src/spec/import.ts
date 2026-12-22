@@ -48,7 +48,7 @@ export const COLLECTION_TYPES = ['list', 'content_row', 'cards'] as const;
 export interface RegionSpec {
    static_id: string; title?: string;
    type: 'static' | 'classic_report' | 'form' | 'interactive_report' | 'chart' | 'list' | 'content_row' | 'cards'
-      | 'region_selector' | 'dynamic_content' | 'interactive_grid'; template?: string;
+      | 'region_selector' | 'dynamic_content' | 'interactive_grid' | 'faceted_search'; template?: string;
    sort?: { column: string; dir?: 'asc' | 'desc' }; chart?: { type: 'bar' | 'pie'; format?: 'number' | 'integer'; value_label?: string };
    display?: DisplaySpec; entries?: ListEntrySpec[];
    /** region_selector: the regions it switches between (tabs) or jumps to (scroll) */
@@ -60,10 +60,21 @@ export interface RegionSpec {
    saved_reports?: { private?: GridOperation; public?: GridOperation };
    /** interactive_grid: show only the rows of the row selected in this master grid */
    master?: { region: string; column: string };
+   /** faceted_search: the region on this page whose rows the facets filter, and the facets */
+   filtered_region?: string; facets?: FacetSpec[];
    col_span?: number; new_row?: boolean; source?: { sql?: string; table?: string; html?: string; plpgsql?: string };
    page_size?: number; empty_text?: string; columns?: ColumnSpec[]; items?: ItemSpec[]; buttons?: ButtonSpec[];
    condition?: Condition; authorization?: string;
 }
+/** A facet of a faceted_search region; its value lives in session state under its name (like a page item). */
+export interface FacetSpec {
+   name: string; label?: string; type: 'checkbox' | 'radio' | 'range' | 'search';
+   column?: string; columns?: string[]; data_type?: 'number' | 'date';
+   ranges?: { label: string; from?: string; to?: string }[]; manual?: boolean;
+   lov?: string | LovSpec; order?: 'label' | 'count'; max_values?: number; format?: 'number' | 'integer' | 'date'; help?: string;
+}
+/** the regions a faceted search can filter: they read rows from source.sql */
+export const FACET_TARGETS = ['interactive_report', 'classic_report', 'cards', 'content_row', 'list', 'chart'];
 export interface ValidationSpec {
    name: string; type: string; expression?: string; error_msg?: string; item?: string; when_button?: string; condition?: Condition;
    /** static_id of an interactive_grid: the rule runs once per new or changed row of that grid; column = where the error shows */
@@ -152,6 +163,57 @@ export function parseSpec(text: string): AppSpec {
    const spec = doc as unknown as AppSpec;
    checkSemantics(spec);
    return spec;
+}
+
+const NUM_RE = /^-?\d+(\.\d+)?$/, DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** faceted_search: the region it filters, facet names (like page items) and what each facet type needs */
+function checkFacets(spec: AppSpec, page: PageSpec, byId: Map<string, RegionSpec>, itemPage: Map<string, number>, p: string[]): void {
+   const filtered = new Map<string, string>();
+   for (const r of page.regions ?? []) {
+      const where = `page ${page.page} region ${r.static_id}`;
+      if (r.type !== 'faceted_search') {
+         if (r.filtered_region || r.facets) p.push(`${where}: filtered_region and facets only apply to faceted_search`);
+         continue;
+      }
+      if (r.source || r.items?.length || r.columns?.length || r.buttons?.length) p.push(`${where}: a faceted_search has no source, items, columns or buttons (its facets are its fields)`);
+      if (!r.filtered_region) p.push(`${where}: faceted_search needs filtered_region (the static_id of the region it filters)`);
+      else {
+         const t = byId.get(r.filtered_region);
+         if (!t) p.push(`${where}: filtered_region "${r.filtered_region}" is not a region on this page`);
+         else if (!FACET_TARGETS.includes(t.type) || !t.source?.sql) p.push(`${where}: filtered_region "${r.filtered_region}" must be a region that reads source.sql (${FACET_TARGETS.join(', ')})`);
+         else if (filtered.has(r.filtered_region)) p.push(`${where}: region "${r.filtered_region}" is already filtered by ${filtered.get(r.filtered_region)}`);
+         filtered.set(r.filtered_region, r.static_id);
+      }
+      if (!r.facets?.length) p.push(`${where}: faceted_search needs facets`);
+      for (const f of r.facets ?? []) {
+         const fw = `${where} facet ${f.name}`;
+         if (itemPage.has(f.name)) p.push(`${fw}: name is used twice (facets share the item names of the app)`);
+         itemPage.set(f.name, page.page);
+         if (!f.name.startsWith(`P${page.page}_`)) p.push(`${fw}: facets are named like page items: P${page.page}_...`);
+         const valueList = f.type === 'checkbox' || f.type === 'radio';
+         if (f.type === 'search') {
+            if (!f.columns?.length) p.push(`${fw}: a search facet needs columns (the columns it searches)`);
+            if (f.column) p.push(`${fw}: a search facet names columns, not column`);
+         } else {
+            if (!f.column) p.push(`${fw}: a ${f.type} facet needs column`);
+            if (f.columns) p.push(`${fw}: columns only apply to a search facet`);
+         }
+         for (const c of [f.column, ...(f.columns ?? [])]) if (c !== undefined && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(c)) p.push(`${fw}: column "${c}" must be a plain column name of the query`);
+         if (!valueList && (f.lov || f.order || f.max_values !== undefined)) p.push(`${fw}: lov, order and max_values only apply to checkbox and radio facets`);
+         if (typeof f.lov === 'string' && !spec.lovs?.[f.lov]) p.push(`${fw}: shared lov "${f.lov}" is not defined in lovs`);
+         if (f.type !== 'range' && (f.ranges || f.manual !== undefined || f.data_type)) p.push(`${fw}: ranges, manual and data_type only apply to a range facet`);
+         if (f.type === 'range') {
+            const re = f.data_type === 'date' ? DATE_RE : NUM_RE;
+            for (const x of f.ranges ?? []) {
+               if (x.from === undefined && x.to === undefined) p.push(`${fw}: range "${x.label}" needs from, to, or both`);
+               for (const v of [x.from, x.to]) if (v !== undefined && !re.test(v)) p.push(`${fw}: range "${x.label}": ${v} is not ${f.data_type === 'date' ? 'a date (YYYY-MM-DD)' : 'a number (1000000 or 12.5)'}`);
+               if (x.from !== undefined && x.to !== undefined && re.test(x.from) && re.test(x.to)
+                  && (f.data_type === 'date' ? x.from >= x.to : Number(x.from) >= Number(x.to))) p.push(`${fw}: range "${x.label}": from must be below to`);
+            }
+            if (!f.ranges && f.manual === false) p.push(`${fw}: a range facet needs ranges, manual input, or both`);
+         }
+      }
+   }
 }
 
 /** Rules JSON Schema cannot express: uniqueness and cross-references. */
@@ -358,6 +420,7 @@ function checkSemantics(spec: AppSpec): void {
             if (sel.mode !== 'scroll' && !m.title) p.push(`${where}: ${id} needs a title (it is the tab label)`);
          }
       }
+      checkFacets(spec, page, byId, itemPage, p);
       const onPage = new Map<string, ItemSpec>();
       for (const r of page.regions ?? []) for (const it of r.items ?? []) onPage.set(it.name, it);
       for (const it of onPage.values()) {
@@ -678,6 +741,7 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
                operations: r.type === 'interactive_grid' && r.operations ? r.operations : null,
                saved_reports: r.type === 'interactive_report' && r.saved_reports ? r.saved_reports : null,
                master: r.type === 'interactive_grid' && r.master ? { region: r.master.region, column: r.master.column.toUpperCase() } : null,
+               faceted: r.type === 'faceted_search' ? { filtered_region: r.filtered_region, facets: r.facets ?? [] } : null,
                selector: r.type === 'region_selector'
                   ? { regions: r.regions ?? [], mode: r.mode ?? 'tabs', remember: r.mode === 'scroll' ? false : r.remember ?? true } : null },
              r.condition ?? null, authz(r.authorization)]);

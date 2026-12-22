@@ -10,8 +10,8 @@ Clean-room: dibangun dari dokumentasi publik dan pengamatan perilaku, tanpa kode
 > visual (wizard dari tabel, Page Designer, akun, ekspor/impor). Baru di checkpoint 5: **format isian id-ID**
 > (`7.250.000`, `13-12-2026`), **upload berkas**, **toolbar developer dan log debug**, dan **laporan tersimpan** di
 > Interactive Report. Semua 30 must-have terpenuhi; feature parity 81.2/100.
-> Belum ada: control break dan agregat di report, faceted search, activity log semua pengguna, terjemahan, drag-drop
-> tata letak ([daftar lengkap](docs/checkpoint-fase5.md#yang-belum-ada)).
+> Sesudahnya: kelompok & total, sorot, ringkasan/grafik di Interactive Report, dan **faceted search**.
+> Belum ada: activity log semua pengguna, terjemahan, drag-drop tata letak ([daftar lengkap](docs/checkpoint-fase5.md#yang-belum-ada)).
 
 ## Mulai dari sini
 

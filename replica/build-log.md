@@ -709,3 +709,24 @@ Yang belum: pivot, beberapa ukuran sekaligus di ringkasan, sorot di Interactive 
 Verifikasi: `npm test` 404/404 (+`test/ir-highlight.test.ts`), e2e 194/194 (2 sengaja dilewati; +IR-H1, IR-H2 × 2
 viewport), typecheck bersih. Screenshot `IR-highlight-1440/390.png`, `IR-summary-1440/390.png`. Parity 82.9 (dari 81.8).
 
+## Paket B sesi 3: faceted search (2026-12-22), done
+
+| bagian | isi |
+| --- | --- |
+| Spec | region `faceted_search` dengan `filtered_region` dan `facets` (`checkbox`, `radio`, `range`, `search`); nama facet seperti item (`P<halaman>_...`, satu namespace dengan item); pemeriksaan impor untuk region yang disaring, kolom, rentang, LOV; ekspor bolak-balik. Tidak ada migrasi: `faceted_search` sudah ada di constraint `regions_type_chk` sejak `0009` |
+| Query | `facet-sql.ts`: setiap facet menjadi kondisi yang memakai bind bernama facet (`:P8_DEPARTEMEN is null or …`), sehingga query region yang disaring dibungkus **sekali saat aplikasi dimuat** (model) dan semua jalur region itu (tampil, cari, urut, agregat, unduhan) ikut tersaring tanpa diubah. Nilai pengguna tidak pernah menjadi teks SQL |
+| Nilai | session state dengan nama facet: checkbox `A:B`, radio `A`, rentang `dari\|sampai` (pilihan tetap, sampai tidak termasuk) atau `dari\|sampai\|i` (isian, termasuk), search teks. `clear_cache` halaman ikut mengosongkannya |
+| Tampilan | `facets.ts`: GET `<region>__go` + `<region>__<FACET>`, diterapkan sebelum region digambar lalu redirect ke URL bersih (seperti perintah IR); jumlah baris per nilai dihitung dengan semua facet lain; nilai tanpa baris disembunyikan kecuali yang dipilih; "Tampilkan N lainnya"; Hapus per facet dan Hapus semua; pesan untuk isian salah; IR yang disaring kembali ke halaman 1 |
+| Browser | `rpx.js`: memilih nilai langsung mengirim form; facet dan region yang disaring diganti tanpa memuat ulang halaman; fokus kembali ke kotak yang sama (menurut nilai); jumlah hasil diumumkan; pilihan rentang tetap mengosongkan isian dari-sampai |
+| Builder | Page Designer: **Region yang disaring** dipilih dari daftar region SQL di halaman; **Facet** sebagai YAML dengan contoh |
+| Contoh emp | halaman 8 **Cari karyawan** (menu baru): facet cari, departemen, status, gaji, tanggal masuk di kiri; interactive report di kanan |
+
+Lebih sulit dari perkiraan: jumlah per nilai harus mengabaikan nilai facetnya sendiri (supaya pengguna bisa menambah
+departemen lain), sehingga setiap facet punya query hitung sendiri dari query asli dengan facet lain. Tautan **Hapus**
+per facet semula diletakkan absolut di fieldset dan menutupi angka baris pertama; dipindah ke bawah daftar.
+Yang belum: facet select list, switch, star rating; grafik kecil di facet; chip facet di region yang disaring; facet
+dengan pilihan "tampilkan semua nilai termasuk yang nol".
+
+Verifikasi: `npm test` 414/414 (+`test/facet.test.ts`, Page Designer di `b5.test.ts`), e2e 198/198 (2 sengaja dilewati;
++FS-H1, FS-N1 × 2 viewport), typecheck bersih. Screenshot `FS-facets-1440/390.png`. Parity 84.2 (dari 82.9).
+
