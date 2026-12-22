@@ -224,7 +224,7 @@ test.describe('F05 interactive report', () => {
       await page.getByLabel('Operator').selectOption({ label: '≥' });
       await page.getByLabel('Nilai').fill('10000000');
       await page.getByRole('button', { name: 'Terapkan' }).click();
-      await expect(page.getByText('Gaji (Rp) ≥ 10000000')).toBeVisible();
+      await expect(page.getByText('Gaji (Rp) ≥ 10.000.000')).toBeVisible();
       const rows = page.getByRole('table', { name: 'Daftar karyawan' }).locator('tbody tr');
       expect(await rows.count()).toBeLessThan(5);
       expect(await axe(page), 'report with chips a11y').toEqual([]);
@@ -234,8 +234,8 @@ test.describe('F05 interactive report', () => {
       const file = await download;
       expect(file.suggestedFilename()).toMatch(/^emp-daftar-\d{4}-\d{2}-\d{2}\.csv$/);
 
-      await page.getByRole('link', { name: 'Hapus filter Gaji (Rp) ≥ 10000000' }).click();
-      await expect(page.getByText('Gaji (Rp) ≥ 10000000')).toHaveCount(0);
+      await page.getByRole('link', { name: 'Hapus filter Gaji (Rp) ≥ 10.000.000' }).click();
+      await expect(page.getByText('Gaji (Rp) ≥ 10.000.000')).toHaveCount(0);
       await expect(page).toHaveURL(`${APP}/1`);
    });
 

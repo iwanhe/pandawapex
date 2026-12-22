@@ -15,7 +15,7 @@ const MAX_SLICES = 7;   // the 8th slot becomes "Lainnya"; never a generated 9th
 const NUM = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 const INT = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
 
-interface Point { label: string; value: number }
+export interface Point { label: string; value: number }
 
 export async function renderChart(v: View, r: RegionDef): Promise<SafeHtml> {
    const c = v.ev.c;
@@ -29,12 +29,16 @@ export async function renderChart(v: View, r: RegionDef): Promise<SafeHtml> {
    }
    const cfg = r.chart!;
    const fmt = (n: number) => (cfg.format === 'integer' ? INT : NUM).format(n);
-   const name = r.title ?? r.staticId;
-   const body = cfg.type === 'pie' ? pie(points, fmt, name) : bars(points, fmt, name);
+   return chartFigure(points, cfg.type === 'pie' ? 'pie' : 'bar', fmt, r.title ?? r.staticId, 'Label', cfg.value_label ?? 'Nilai');
+}
+
+/** A bar or pie chart with its table view; also used by the interactive report's summary view. */
+export function chartFigure(points: Point[], type: 'bar' | 'pie', fmt: (n: number) => string, name: string, labelHead: string, valueHead: string): SafeHtml {
+   const body = type === 'pie' ? pie(points, fmt, name) : bars(points, fmt, name);
    return html`<figure class="r-chart">${body}
       <details class="r-chart__table"><summary>Tampilkan sebagai tabel</summary>
          <table class="r-table"><caption class="r-sr-only">${name}</caption>
-            <thead><tr><th scope="col">Label</th><th scope="col" class="r-num">${cfg.value_label ?? 'Nilai'}</th></tr></thead>
+            <thead><tr><th scope="col">${labelHead}</th><th scope="col" class="r-num">${valueHead}</th></tr></thead>
             <tbody>${points.map(p => html`<tr><td>${p.label}</td><td class="r-num">${fmt(p.value)}</td></tr>`)}</tbody>
          </table>
       </details>

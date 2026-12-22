@@ -2,7 +2,7 @@ import { html, type SafeHtml } from './html.ts';
 import type { RegionDef } from './model.ts';
 import type { Evaluator } from './guard.ts';
 import type { Ctx } from './usercode.ts';
-import type { IrAgg, IrFilter, IrState } from './ir.ts';
+import type { IrAgg, IrFilter, IrHighlight, IrState, IrSummary } from './ir.ts';
 import { icon } from './templates.ts';
 import { pageUrl } from './runtime.ts';
 
@@ -17,6 +17,7 @@ import { pageUrl } from './runtime.ts';
 export type ReportKind = 'primary' | 'public' | 'private';
 export interface ReportSettings {
    q: string; sort: { col: string; dir: 'asc' | 'desc' } | null; filters: IrFilter[]; cols: string[] | null; breaks: string[]; aggs: IrAgg[];
+   highlights: IrHighlight[]; summary: IrSummary | null;
 }
 export interface SavedReport {
    id: string; kind: ReportKind; ownerId: string | null; ownerName: string; name: string; isDefault: boolean; settings: ReportSettings;
@@ -38,9 +39,17 @@ export function toSettings(raw: unknown): ReportSettings {
    const breaks = (Array.isArray(o.breaks) ? o.breaks : []).filter((c): c is string => typeof c === 'string').slice(0, 2).map(c => c.slice(0, 128));
    const aggs = (Array.isArray(o.aggs) ? o.aggs : []).slice(0, 6).flatMap((a: any): IrAgg[] =>
       a && typeof a.col === 'string' && AGG_FNS.has(a.fn) ? [{ col: a.col.slice(0, 128), fn: a.fn }] : []);
-   return { q: str(o.q, 200), sort, filters, cols: cols && cols.length ? cols : null, breaks, aggs };
+   const highlights = (Array.isArray(o.highlights) ? o.highlights : []).slice(0, 6).flatMap((h: any): IrHighlight[] =>
+      h && typeof h.col === 'string' && OPS.has(h.op) && ['kuning', 'hijau', 'merah', 'biru'].includes(h.color)
+         ? [{ col: h.col.slice(0, 128), op: h.op, val: h.val === null || h.val === undefined ? null : str(h.val, 200), color: h.color, scope: h.scope === 'cell' ? 'cell' : 'row' }] : []);
+   const s = o.summary as any;
+   const summary: IrSummary | null = s && typeof s.by === 'string' && AGG_FNS.has(s.fn) && ['table', 'bar', 'pie'].includes(s.as)
+      ? { by: s.by.slice(0, 128), fn: s.fn, of: typeof s.of === 'string' ? s.of.slice(0, 128) : null, as: s.as } : null;
+   return { q: str(o.q, 200), sort, filters, cols: cols && cols.length ? cols : null, breaks, aggs, highlights, summary };
 }
-export const settingsOf = (st: IrState): ReportSettings => ({ q: st.q, sort: st.sort, filters: st.filters, cols: st.cols, breaks: st.breaks, aggs: st.aggs });
+export const settingsOf = (st: IrState): ReportSettings => ({
+   q: st.q, sort: st.sort, filters: st.filters, cols: st.cols, breaks: st.breaks, aggs: st.aggs, highlights: st.highlights, summary: st.summary,
+});
 
 /** The reports this user can open on this region: the primary one, every public one, their own private ones. */
 export async function listReports(ctx: Ctx, r: RegionDef): Promise<SavedReport[]> {
