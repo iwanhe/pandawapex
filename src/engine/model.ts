@@ -124,6 +124,8 @@ export interface AppDef {
    parsingSchema: string; homePage: number; specHash: string; timezone: string; authScheme: string;
    oidc: OidcConfig | null;
    authz: Map<string, AuthzDef>; authzId: string | null; computations: ComputationDef[];
+   /** error_handling: messages per constraint, a function that writes the message, whether raw database messages are hidden */
+   errorHandling: { constraints: Record<string, string>; fn: string | null; hideDatabaseMessages: boolean };
    sessionTimeoutSec: number; idleTimeoutSec: number;
    substitutions: Record<string, string>; pages: Map<number, PageDef>; pageAliases: Map<string, number>;
    itemsByName: Map<string, { item: ItemDef; page: number | null }>; nav: NavDef[];
@@ -332,6 +334,10 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
          id: x.id, name: x.name, type: x.scheme_type, source: x.source, evaluation: x.evaluation, errorMsg: x.error_msg,
       }])),
       authzId: a.authz_scheme_id,
+      errorHandling: {
+         constraints: a.error_handling?.constraints ?? {}, fn: a.error_handling?.function ?? null,
+         hideDatabaseMessages: a.error_handling?.hide_database_messages === true,
+      },
       computations: compQ.filter(x => !x.page_id).map(computation),
    };
 }

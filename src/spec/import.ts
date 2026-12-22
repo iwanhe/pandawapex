@@ -129,6 +129,7 @@ export interface AppSpec {
    authorization?: AuthzSpec[]; authorization_scheme?: string;
    application_items?: { name: string; protection?: string }[]; computations?: ComputationSpec[];
    lovs?: Record<string, LovSpec>;
+   error_handling?: { constraints?: Record<string, string>; function?: string; hide_database_messages?: boolean };
 }
 
 /** item types that take their choices from a list of values */
@@ -627,15 +628,15 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
    if (!sch.rowCount) throw new SpecError([`schema "${spec.parsing_schema}" is not assigned to workspace "${workspace}"`]);
 
    const app = await c.query(
-      `insert into rpx.applications (workspace_id, alias, name, version, parsing_schema, home_page_no, substitutions, globalization, spec_hash)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      `insert into rpx.applications (workspace_id, alias, name, version, parsing_schema, home_page_no, substitutions, globalization, spec_hash, error_handling)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        on conflict (workspace_id, alias) do update
           set name = excluded.name, version = excluded.version, parsing_schema = excluded.parsing_schema
             , home_page_no = excluded.home_page_no, substitutions = excluded.substitutions
-            , globalization = excluded.globalization, spec_hash = excluded.spec_hash
+            , globalization = excluded.globalization, spec_hash = excluded.spec_hash, error_handling = excluded.error_handling
        returning id, (xmax <> 0) as replaced`,
       [wsId, spec.app, spec.name, spec.version ?? '1.0', spec.parsing_schema, spec.home_page ?? spec.pages[0].page,
-       spec.substitutions ?? {}, { timezone: spec.timezone ?? 'Asia/Jakarta' }, hash]);
+       spec.substitutions ?? {}, { timezone: spec.timezone ?? 'Asia/Jakarta' }, hash, spec.error_handling ?? {}]);
    const appId: string = app.rows[0].id;
 
    // wipe the previous definition (sessions and their state survive)

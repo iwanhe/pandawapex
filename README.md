@@ -11,8 +11,8 @@ Clean-room: dibangun dari dokumentasi publik dan pengamatan perilaku, tanpa kode
 > (`7.250.000`, `13-12-2026`), **upload berkas**, **toolbar developer dan log debug**, dan **laporan tersimpan** di
 > Interactive Report. Semua 30 must-have terpenuhi; feature parity 81.2/100.
 > Sesudahnya: kelompok & total, sorot, ringkasan/grafik di Interactive Report, **faceted search**, **activity log**, dan
-> **collections** (`rpx_rt.collection_*`, padanan APEX_COLLECTION).
-> Belum ada: error handling function per aplikasi, terjemahan, drag-drop tata letak ([daftar lengkap](docs/checkpoint-fase5.md#yang-belum-ada)).
+> **collections** (`rpx_rt.collection_*`, padanan APEX_COLLECTION), dan **penanganan error** per aplikasi.
+> Belum ada: terjemahan, drag-drop tata letak ([daftar lengkap](docs/checkpoint-fase5.md#yang-belum-ada)).
 
 ## Mulai dari sini
 

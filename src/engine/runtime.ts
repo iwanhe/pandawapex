@@ -16,6 +16,7 @@ import {
    AFTER_AUTH_KEY, bindValues, clearPages, consumeSubmitToken, FLASH_KEY, issueSubmitToken, NEW_SESSION_KEY, saveState, takeFlash,
 } from './session.ts';
 import { alert, devToolbar, dialogDocument, icon, shell } from './templates.ts';
+import { userMessage } from './errors.ts';
 import { inSavepoint, pgMessage, runFunctionBody, runSql, substitute, syncItems, userCtx, values, type Ctx } from './usercode.ts';
 
 export type { Ctx } from './usercode.ts';
@@ -687,7 +688,8 @@ export async function callDynamicAction(ctx: Ctx, page: PageDef, body: Record<st
                const after = await readUserCodeItems(c);
                for (const [k, x] of Object.entries(after)) if (before[k] !== x && ctx.app.itemsByName.has(k)) changes[k] = x;
             } else {
-               result = { status: 422, body: { error: pgMessage(run.error) } };
+               const m = await userMessage(c, ctx, run.error, { page: page.no, component: `dynamic action ${da.name}`, request: da.button ?? undefined });
+               result = { status: 422, body: { error: m.text } };
             }
          }
       }
@@ -822,6 +824,7 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
    const untrace = ctx.debug?.trace(c);
    const ev = new Evaluator(c, ctx, request);
    let failed: { title: string; detail: string } | null = null;
+   let processFailure: { error: unknown; process: ProcessDef } | null = null;
    let target: Target = { page: page.no };
    let closeDialog = false;
    try {
@@ -842,6 +845,7 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
             failed = e instanceof LostUpdateError
                ? { title: 'Data diubah pengguna lain', detail: e.message }
                : { title: p.errorMsg ?? `Proses "${p.name}" gagal.`, detail: pgMessage(e) };
+            if (!(e instanceof LostUpdateError)) processFailure = { error: e, process: p };
             dbg?.log(`process ${p.name}`, `gagal, semua perubahan dibatalkan: ${failed.detail}`);
             break;
          }
@@ -856,8 +860,18 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
          }
          dbg?.log('branch', `Tujuan: ${closeDialog && dialog ? 'tutup dialog' : targetUrl(ctx, target)}`);
       }
-      if (failed) await c.query('rollback');
-      else await c.query('commit');
+      if (failed) {
+         await c.query('rollback');
+         if (processFailure) {
+            // error handling of the application (runs after the rollback, in a transaction of its own that keeps nothing)
+            const pf: { error: unknown; process: ProcessDef } = processFailure;
+            await c.query('begin');
+            await enterUserCode(c, userCtx(ctx));
+            const m = await userMessage(c, ctx, pf.error, { page: page.no, component: `process ${pf.process.name}`, request });
+            await c.query('rollback');
+            if (m.by !== 'database' && m.by !== 'other') failed = { title: pf.process.errorMsg ?? 'Data belum tersimpan.', detail: m.text };
+         }
+      } else await c.query('commit');
    } catch (e) {
       await c.query('rollback').catch(() => {});
       throw e;

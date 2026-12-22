@@ -8,6 +8,7 @@ import type { GridOp, ItemDef, PageDef, ProcessDef, RegionDef } from './model.ts
 import { translateBinds, wrapDoBlock } from './bind.ts';
 import { sign, verify } from './checksum.ts';
 import { alert, icon } from './templates.ts';
+import { userMessage } from './errors.ts';
 import { inSavepoint, pgMessage, syncItems, userCtx, type Ctx } from './usercode.ts';
 import { Evaluator } from './guard.ts';
 import { canOpen, checkRule, dialogAttrs, HttpError, pageUrl, targetUrl, type View } from './runtime.ts';
@@ -624,8 +625,9 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
          if (!run.ok) {
             const s = step as RowStep | null;
             const custom = s && s !== BUILTIN_DML ? s : null;
-            const detail = pgMessage(run.error);
-            ctx.debug?.log(custom ? `process ${custom.name}` : 'grid', `baris ${status} gagal: ${detail}`);
+            const raw = pgMessage(run.error);
+            ctx.debug?.log(custom ? `process ${custom.name}` : 'grid', `baris ${status} gagal: ${raw}`);
+            const detail = (await userMessage(c, ctx, run.error, { page: page.no, component: custom ? `process ${custom.name}` : `grid ${r.staticId}` })).text;
             problems.push({ row: ch.id, col: null, message: custom && custom.errorMsg ? `${custom.errorMsg} (${detail})` : detail });
             continue;
          }

@@ -207,7 +207,9 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const file = join(STATIC_DIR, rel);
       const ext = rel.slice(rel.lastIndexOf('.'));
       if (!file.startsWith(STATIC_DIR) || !STATIC_TYPES[ext] || !existsSync(file)) return reply.code(404).send('Not found');
-      reply.header('Cache-Control', 'public, max-age=3600');
+      // a versioned address (?v=, see assetUrl) never changes content; an address without a version is checked again hourly
+      const versioned = typeof (req.query as Record<string, unknown>).v === 'string';
+      reply.header('Cache-Control', versioned ? 'public, max-age=31536000, immutable' : 'public, max-age=3600');
       return reply.type(STATIC_TYPES[ext]).send(readFileSync(file));
    });
 
