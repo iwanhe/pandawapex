@@ -602,3 +602,21 @@ Run: `npm test` 371/371, e2e 178/178 (2 skip), typecheck bersih. Bug baru: tidak
 sistem sudah punya primitif `.r-devbar`; aturan baru sempat menimpanya sehingga tombol keluar layar, lalu diganti memakai
 primitif itu.
 
+## Paket B sesi 1: control break dan agregat di Interactive Report (2026-12-22)
+
+Tes: `test/ir-break.test.ts` (int, 4) dan `e2e/ir-break.spec.ts` (IR-B1, IR-B2; desktop + mobile).
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| IR-B1 | runtime | kelompokkan per Departemen: judul per kelompok (`tbody` + `th scope=rowgroup`), kolomnya keluar dari tabel, subtotal hanya untuk kelompok yang berakhir di halaman ini, kelompok berlanjut dinamai lagi di halaman berikutnya, total di halaman terakhir; panel dengan keyboard; axe | int, e2e | ✅ |
+| IR-B3 | data | agregat dihitung dari semua baris yang lolos pencarian/filter, bukan hanya halaman; banyaknya, rata-rata, maksimum; minimum tanggal tampil sebagai tanggal | int | ✅ |
+| IR-B2 | validasi | agregat yang tidak cocok dengan kolomnya ditolak dengan alasan; tingkat ketiga ditolak; kelompok ganda ditolak | int, e2e | ✅ |
+| IR-B4 | laporan | kelompok dan agregat ikut disimpan di laporan pribadi; Atur ulang kembali ke laporan; hapus semua kelompok mengembalikan kolom | int | ✅ |
+| IR-B5 | data | nilai kosong menjadi kelompok **(kosong)** di urutan terakhir; CSV diurutkan per kelompok dan tetap berisi kolom kelompok | int | ✅ |
+| IR-B6 | aksesibilitas | label pilihan di panel unik (**Kelompokkan per**, **Hitung dari**) supaya tidak tertukar dengan **Kolom** di Filter | e2e | ✅ |
+
+Run: `npm test` 400/400, e2e lengkap (lihat build-log), typecheck bersih. Bug baru: tidak ada. Temuan saat membangun:
+judul kelompok semula `th scope="colgroup"` sehingga terbaca sebagai judul kolom; diganti satu `tbody` per kelompok
+dengan `th scope="rowgroup"`. Tiga pilihan berlabel "Kolom" di satu halaman membuat label tidak unik; label di panel baru
+dibedakan.
+

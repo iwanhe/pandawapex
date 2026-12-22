@@ -670,3 +670,23 @@ validasi dan master: grid; grid tidak bisa memilih dirinya). Nilai yang sudah ti
 bertanda, supaya simpan tidak menghapusnya diam-diam. Verifikasi: `npm test` 396/396 (asersi baru di `b3.test.ts`, tes
 baru di `b5.test.ts`), e2e B3/B4/B5/grid 38/38, typecheck bersih.
 
+## Paket B sesi 1: control break dan agregat di Interactive Report (2026-12-22), done
+
+| bagian | isi |
+| --- | --- |
+| State | `IrState` mendapat `breaks` (kolom, maks 2) dan `aggs` (`{ col, fn }`, maks 6). Ikut disimpan di laporan tersimpan (`toSettings` memeriksa ulang isinya). Kolom yang sudah tidak ada atau tipe yang tidak cocok dilewati saat dipakai (`grouping`) |
+| Query | `buildQuery` dipecah: `filtered` (query developer + cari + filter) lalu order: kolom kelompok dulu (`asc nulls last`), baru urutan pilihan pengguna. `aggregateQuery` menghitung agregat dari semua baris yang lolos filter: total (satu baris) atau per kelompok untuk kelompok yang berakhir di halaman (`is not distinct from` per kunci, aman untuk nilai kosong) |
+| Tampilan | satu `tbody` per kelompok dengan `th scope="rowgroup"` (judul "Departemen: Keuangan · Status: Aktif"); kolom kelompok keluar dari tabel; baris `.r-table__agg` (Subtotal) sesudah baris terakhir kelompok, Total di `tfoot` pada halaman terakhir. Baris ekstra (`size + 1`) dipakai untuk tahu apakah kelompok berlanjut |
+| Panel | **Kelompok & total** di toolbar IR: **Kelompokkan per** + **Kelompokkan**; **Fungsi** + **Hitung dari** + **Hitung**. Chip per kelompok dan agregat dengan tombol hapus. Parameter URL `brk`/`rb`, `ag`+`af`/`ra` |
+| Fungsi | Jumlah, Rata-rata (angka), Minimum/Maksimum (angka, tanggal), Banyaknya (semua). Format mengikuti kolom; rata-rata dua desimal; banyaknya bilangan bulat |
+
+Lebih sulit dari perkiraan: judul kelompok semula satu baris `th scope="colgroup"`, sehingga pembaca layar (dan
+Playwright) menganggapnya judul kolom; kini satu `tbody` per kelompok dengan `scope="rowgroup"`. Tiga pilihan berlabel
+"Kolom" di satu halaman membuat label tidak unik; label di panel baru dibedakan. Tes e2e yang mengandaikan jumlah
+halaman tetap diganti menelusuri sampai halaman terakhir (tes lain menambah baris di database e2e).
+Yang belum: highlight baris/sel, tampilan chart dan group by (sesi berikutnya); agregat di Interactive Grid; subtotal
+di unduhan.
+
+Verifikasi: `npm test` 400/400 (+`test/ir-break.test.ts`), e2e 190/190 (2 sengaja dilewati; +IR-B1, IR-B2 × 2
+viewport), typecheck bersih. Screenshot `IR-break-1440/390.png`. Parity 81.8 (dari 81.2).
+

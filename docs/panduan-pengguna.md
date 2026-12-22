@@ -594,6 +594,54 @@ Catatan:
 - Laporan tidak ikut diekspor ke spec dan belum bisa dipakai di Interactive Grid.
 - Di Page Designer pengaturannya ada di properti **Laporan tersimpan (IR)**.
 
+### Kelompok dan total (control break, agregat)
+
+Pengguna interactive report bisa **mengelompokkan baris** per nilai kolom dan menampilkan **jumlah, rata-rata, minimum,
+maksimum, atau banyaknya** nilai, per kelompok dan untuk seluruh laporan. Padanannya di APEX adalah *Actions → Format →
+Control Break* dan *Actions → Data → Aggregate*. Tidak perlu diatur di spec: tombolnya ada di setiap interactive report.
+
+**Langkah 1. Kelompokkan.** Klik **Kelompok & total**, pilih kolom di **Kelompokkan per** (mis. *Departemen*), lalu
+**Kelompokkan**. Hasilnya:
+
+- baris diurutkan per kelompok; setiap kelompok diawali baris judul, mis. **Departemen: Keuangan**;
+- kolom yang dipakai mengelompokkan pindah ke judul kelompok dan tidak tampil sebagai kolom;
+- nilai kosong dikelompokkan sebagai **(kosong)**, di urutan paling akhir;
+- urutan yang dipilih dengan klik judul kolom berlaku **di dalam** setiap kelompok.
+
+Bisa sampai **dua tingkat**: kelompokkan lagi dengan kolom kedua, judulnya menjadi mis. **Departemen: Produksi · Status:
+Aktif**.
+
+**Langkah 2. Tambah agregat.** Di panel yang sama, pilih **Fungsi** dan **Hitung dari**, lalu **Hitung**:
+
+| Fungsi | Untuk kolom | Contoh hasil |
+| --- | --- | --- |
+| Jumlah | angka | `Jumlah 21.300.000` |
+| Rata-rata | angka | `Rata-rata 11.925.000` (dua desimal bila perlu) |
+| Minimum, Maksimum | angka, tanggal | `Minimum 19-11-2012` |
+| Banyaknya | semua kolom (nilai yang tidak kosong) | `Banyaknya 4` |
+
+Paling banyak 6 agregat. Fungsi yang tidak cocok dengan kolomnya ditolak dengan alasannya, mis. *Rata-rata tidak dapat
+dihitung untuk kolom Nama (bukan angka atau tanggal).*
+
+Di mana hasilnya tampil:
+
+- **Subtotal** di bawah setiap kelompok, saat baris terakhir kelompok itu ada di halaman yang sedang dibuka. Kelompok
+  yang berlanjut ke halaman berikutnya diberi subtotal di halaman itu (judulnya diulang di atas).
+- **Total** seluruh laporan di baris paling bawah halaman **terakhir**.
+- Angka dihitung dari **semua baris yang lolos pencarian dan filter**, bukan hanya baris di halaman yang sedang tampil.
+- Agregat hanya tampil di kolom yang terlihat. Kolom yang disembunyikan lewat **Kolom** atau dipakai mengelompokkan tidak
+  menampilkan agregatnya; chip-nya tetap ada.
+
+**Menghapus.** Setiap kelompok dan agregat tampil sebagai chip (**Kelompok: Departemen**, **Jumlah Gaji (Rp)**); klik
+silangnya untuk menghapus. **Atur ulang** kembali ke laporan yang sedang dibuka.
+
+**Menyimpan.** Kelompok dan agregat ikut disimpan di **Laporan** (pribadi, publik, atau laporan utama). Developer bisa
+menyimpan laporan utama yang sudah dikelompokkan, sehingga semua pengguna langsung melihat laporan per kelompok
+dengan subtotalnya.
+
+**Unduhan.** CSV dan Excel diurutkan per kelompok yang sama dan tetap berisi kolom yang dipakai mengelompokkan; baris
+subtotal dan total tidak ikut diunduh.
+
 ### Interactive Grid (edit langsung di tabel)
 
 Interactive Grid menampilkan isi **satu tabel** yang bisa diubah langsung di selnya, tanpa membuka form per baris.
@@ -1439,6 +1487,8 @@ pengguna aplikasi (atau tombol SSO bila aplikasi memakai SSO).
 - Klik judul kolom untuk mengurutkan; klik lagi untuk membalik.
 - **Filter** menambah syarat per kolom (angka, tanggal, teks); syarat tampil sebagai chip yang bisa dihapus satu per satu.
 - **Atur ulang** mengembalikan tampilan awal. Pencarian, urutan, dan filter diingat selama sesi.
+- **Kelompok & total** mengelompokkan baris per kolom dan menampilkan jumlah, rata-rata, minimum, maksimum, atau
+  banyaknya (lihat [Kelompok dan total](#kelompok-dan-total-control-break-agregat)).
 - **CSV** dan **Excel** mengunduh data sesuai filter dan urutan di layar.
 
 **Form**

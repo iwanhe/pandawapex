@@ -2,7 +2,7 @@ import { html, type SafeHtml } from './html.ts';
 import type { RegionDef } from './model.ts';
 import type { Evaluator } from './guard.ts';
 import type { Ctx } from './usercode.ts';
-import type { IrFilter, IrState } from './ir.ts';
+import type { IrAgg, IrFilter, IrState } from './ir.ts';
 import { icon } from './templates.ts';
 import { pageUrl } from './runtime.ts';
 
@@ -15,13 +15,16 @@ import { pageUrl } from './runtime.ts';
 // a filter or column the developer removed since is left out, as for any other report state.
 
 export type ReportKind = 'primary' | 'public' | 'private';
-export interface ReportSettings { q: string; sort: { col: string; dir: 'asc' | 'desc' } | null; filters: IrFilter[]; cols: string[] | null }
+export interface ReportSettings {
+   q: string; sort: { col: string; dir: 'asc' | 'desc' } | null; filters: IrFilter[]; cols: string[] | null; breaks: string[]; aggs: IrAgg[];
+}
 export interface SavedReport {
    id: string; kind: ReportKind; ownerId: string | null; ownerName: string; name: string; isDefault: boolean; settings: ReportSettings;
 }
 export interface ReportRights { userId: string | null; savePrivate: boolean; savePublic: boolean; dev: boolean }
 
 const OPS = new Set(['contains', 'eq', 'ne', 'lt', 'le', 'gt', 'ge', 'null', 'notnull']);
+const AGG_FNS = new Set(['sum', 'avg', 'min', 'max', 'count']);
 const str = (x: unknown, max: number) => (typeof x === 'string' ? x : '').slice(0, max);
 
 /** Settings as stored (or as found in a session), made safe: anything malformed is dropped, not trusted. */
@@ -32,9 +35,12 @@ export function toSettings(raw: unknown): ReportSettings {
    const filters = (Array.isArray(o.filters) ? o.filters : []).slice(0, 10).flatMap((f: any): IrFilter[] =>
       f && typeof f.col === 'string' && OPS.has(f.op) ? [{ col: f.col.slice(0, 128), op: f.op, val: f.val === null || f.val === undefined ? null : str(f.val, 200) }] : []);
    const cols = Array.isArray(o.cols) ? o.cols.filter((c): c is string => typeof c === 'string').slice(0, 200) : null;
-   return { q: str(o.q, 200), sort, filters, cols: cols && cols.length ? cols : null };
+   const breaks = (Array.isArray(o.breaks) ? o.breaks : []).filter((c): c is string => typeof c === 'string').slice(0, 2).map(c => c.slice(0, 128));
+   const aggs = (Array.isArray(o.aggs) ? o.aggs : []).slice(0, 6).flatMap((a: any): IrAgg[] =>
+      a && typeof a.col === 'string' && AGG_FNS.has(a.fn) ? [{ col: a.col.slice(0, 128), fn: a.fn }] : []);
+   return { q: str(o.q, 200), sort, filters, cols: cols && cols.length ? cols : null, breaks, aggs };
 }
-export const settingsOf = (st: IrState): ReportSettings => ({ q: st.q, sort: st.sort, filters: st.filters, cols: st.cols });
+export const settingsOf = (st: IrState): ReportSettings => ({ q: st.q, sort: st.sort, filters: st.filters, cols: st.cols, breaks: st.breaks, aggs: st.aggs });
 
 /** The reports this user can open on this region: the primary one, every public one, their own private ones. */
 export async function listReports(ctx: Ctx, r: RegionDef): Promise<SavedReport[]> {
