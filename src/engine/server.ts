@@ -20,6 +20,7 @@ import { itemEndpoint } from './items.ts';
 import { toCsv, toXlsx } from './export.ts';
 import { enterUserCode } from './db.ts';
 import { bindValues } from './session.ts';
+import { activityDays, recordActivity, type Activity } from './activity.ts';
 import { finishLogin, identityFrom, OidcSetupError, oidcConfiguration, startLogin } from './oidc.ts';
 import rateLimit from '@fastify/rate-limit';
 import { dialogClosed, dialogTopRedirect, errorPage, loginPage, sessionStatePage } from './templates.ts';
@@ -96,20 +97,49 @@ async function devFor(pool: pg.Pool, req: FastifyRequest, appDef: AppDef): Promi
 
 const debugFor = (s: Session): DebugLog | undefined => s.debugLevel > 0 ? new DebugLog() : undefined;
 
-/** run one request of a debugged session and record it (also when it fails), see debug.ts */
-async function debugged<T>(ctx: Ctx, page: PageDef, kind: string, request: string | null, fn: () => Promise<T>, status: (r: T) => number): Promise<T> {
-   if (!ctx.debug) return fn();
+/** an unexpected error gets its reference code where it happens, so the activity log and the error page share it */
+export const refOf = (e: unknown): string => {
+   const x = e as { rpxRef?: string };
+   return (x.rpxRef ??= randomUUID().slice(0, 8));
+};
+/** what went wrong, for the activity log: the message users saw, or the reference code of an unexpected error */
+export const errorText = (e: unknown): string => e instanceof HttpError ? `${e.title}: ${e.message}` : `Kesalahan tak terduga (kode ${refOf(e)}): ${String((e as Error)?.message ?? e)}`;
+
+/** the message of a JSON answer (dynamic action, grid save) that failed */
+const jsonProblem = (x: { body: unknown }): string | null => {
+   const b = x.body as { error?: unknown; problems?: unknown[] } | null;
+   if (b && typeof b.error === 'string') return b.error;
+   if (b && Array.isArray(b.problems)) return `${b.problems.length} isian ditolak`;
+   return null;
+};
+
+/**
+ * Run one request of an application page: it goes to the activity log (every user), and to the debug log when the
+ * session has Debug on (see debug.ts). Both are recorded also when the request fails.
+ */
+async function tracked<T>(ctx: Ctx, page: PageDef, kind: Activity['kind'], request: string | null, fn: () => Promise<T>,
+   status: (r: T) => number, problem: (r: T) => string | null = () => null): Promise<T> {
+   const t0 = performance.now();
    let code = 500;
+   let error: string | null = null;
    try {
       const r = await fn();
       code = status(r);
+      if (code >= 400) error = problem(r);
       return r;
    } catch (e) {
       code = e instanceof HttpError ? e.status : 500;
-      ctx.debug.log('error', e instanceof HttpError ? `${e.title}: ${e.message}` : String((e as Error).message ?? e));
+      error = errorText(e);
+      ctx.debug?.log('error', e instanceof HttpError ? `${e.title}: ${e.message}` : String((e as Error).message ?? e));
       throw e;
    } finally {
-      await ctx.debug.save(ctx.pool, { sessionId: ctx.session.id, appId: ctx.app.id, pageNo: page.no, kind, request, username: ctx.session.username, status: code });
+      if (ctx.debug) await ctx.debug.save(ctx.pool, { sessionId: ctx.session.id, appId: ctx.app.id, pageNo: page.no, kind, request, username: ctx.session.username, status: code });
+      if (activityDays() > 0) {
+         await recordActivity(ctx.pool, {
+            appId: ctx.app.id, pageNo: page.no, kind, request, username: ctx.session.username ?? null, sessionId: ctx.session.id,
+            status: code, elapsedMs: performance.now() - t0, error,
+         });
+      }
    }
 }
 
@@ -417,7 +447,9 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
          return reply.redirect(`${appBase(appDef)}/${page.no}${qs ? `?${qs}` : ''}`, 303);
       }
       const rs: RenderState = { runBeforeHeader: true, query, dialog };
-      const out = await debugged(ctx, page, 'show', null, () => renderPage(ctx, page, rs), () => 200);
+      // a report or facet command (sort, filter, facet value, ...) is told apart from opening the page
+      const command = Object.keys(query).some(k => k.includes('__')) ? 'perintah laporan' : null;
+      const out = await tracked(ctx, page, 'show', command, () => renderPage(ctx, page, rs), () => 200);
       // report commands (add filter, sort, ...) are applied once; the address bar keeps a clean, reloadable URL
       if (rs.irParamsApplied) return reply.redirect(`${appBase(appDef)}/${page.no}${dialog ? '?dialog=1' : ''}`, 303);
       return html(reply, out);
@@ -433,6 +465,10 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       if (!region) throw new HttpError(404, 'Laporan tidak ditemukan', 'Unduhan hanya tersedia untuk interactive report.');
       const format = (req.query as Record<string, string>).format === 'xlsx' ? 'xlsx' : 'csv';
       const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session };
+      const t0 = performance.now();
+      const logDownload = (status: number, error: string | null) => activityDays() > 0 ? recordActivity(opts.pool, {
+         appId: appDef.id, pageNo: page.no, kind: 'download', request: `${region.staticId} ${format}`, username: session.username ?? null,
+         sessionId: session.id, status, elapsedMs: performance.now() - t0, error }) : Promise.resolve();
       const c = await opts.pool.connect();
       const ev = new Evaluator(c, ctx);
       let data: Awaited<ReturnType<typeof downloadRows>>;
@@ -444,10 +480,14 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
          if (denial) throw new HttpError(403, 'Akses ditolak', denial.errorMsg);
          if (!(await ev.allows(region))) throw new HttpError(403, 'Akses ditolak', 'Anda tidak berhak mengunduh laporan ini.');
          data = await downloadRows(c, ctx, region);
+      } catch (e) {
+         await logDownload(e instanceof HttpError ? e.status : 500, errorText(e));
+         throw e;
       } finally {
          await c.query('rollback').catch(() => {});
          c.release();
       }
+      await logDownload(200, data.truncated ? `Dipotong pada ${region.maxDownloadRows} baris` : null);
       await ev.flush();
       const stamp = new Date().toISOString().slice(0, 10);
       const name = `${appDef.alias}-${region.staticId}-${stamp}.${format}`;
@@ -591,7 +631,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       }
       try {
          const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session, debug: debugFor(session) };
-         const r = await debugged(ctx, page, 'da', typeof body.da === 'string' ? body.da : null, () => callDynamicAction(ctx, page, body), x => x.status);
+         const r = await tracked(ctx, page, 'da', typeof body.da === 'string' ? body.da : null, () => callDynamicAction(ctx, page, body), x => x.status, jsonProblem);
          return reply.code(r.status).send(r.body);
       } catch (e) {
          if (e instanceof HttpError) return reply.code(e.status).send({ error: e.message });
@@ -616,7 +656,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       }
       try {
          const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session, debug: debugFor(session) };
-         const r = await debugged(ctx, page, 'grid', region.staticId, () => saveGrid(ctx, page, region, body), x => x.status);
+         const r = await tracked(ctx, page, 'grid', region.staticId, () => saveGrid(ctx, page, region, body), x => x.status, jsonProblem);
          return reply.code(r.status).send(r.body);
       } catch (e) {
          if (e instanceof HttpError) return reply.code(e.status).send({ error: e.message });
@@ -642,8 +682,9 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       }
       const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session, uploads: multi?.uploads,
                          dev: dialog ? undefined : await devFor(opts.pool, req, appDef), debug: debugFor(session) };
-      const r = await debugged(ctx, page, 'accept', typeof body.REQUEST === 'string' ? body.REQUEST : null, () => acceptPage(ctx, page, body, dialog),
-                               x => 'html' in x ? x.status : 303);
+      const r = await tracked(ctx, page, 'accept', typeof body.REQUEST === 'string' ? body.REQUEST : null, () => acceptPage(ctx, page, body, dialog),
+                               x => 'html' in x ? x.status : 303,
+                               x => 'html' in x ? (x.status === 422 ? 'Isian ditolak validasi' : x.status === 409 ? 'Data sudah diubah sejak dibuka' : `Status ${x.status}`) : null);
       if ('closeDialog' in r) return html(reply, dialogClosed().value);
       if ('redirect' in r) {
          // a branch out of a dialog page (not a close) continues inside the dialog
@@ -670,7 +711,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       if (code && code >= 400 && code < 500) {
          return html(reply, errorPage(code, 'Permintaan tidak valid', 'Permintaan tidak dapat diproses.', back).value, code);
       }
-      const ref = randomUUID().slice(0, 8);
+      const ref = refOf(err);
       req.log.error({ err, ref }, 'unhandled error');
       if (!opts.logger) console.error(`[${ref}]`, err);
       return html(reply, errorPage(500, 'Terjadi kesalahan', `Permintaan tidak dapat diproses. Sebutkan kode referensi ${ref} saat melapor.`, back).value, 500);

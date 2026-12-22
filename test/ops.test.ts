@@ -54,7 +54,7 @@ describe('session clean-up', () => {
       assert.equal(page.statusCode, 200);
       assert.match(page.body, /value="agus"/, 'the live session kept its state');
       assert.equal((await devLive.get('/builder')).statusCode, 200);
-      assert.deepEqual(await purgeSessions(env.pool), { appSessions: 0, devSessions: 0 }, 'nothing left to remove');
+      assert.deepEqual(await purgeSessions(env.pool), { appSessions: 0, devSessions: 0, activity: 0 }, 'nothing left to remove');
    });
 
    test('only one purge runs at a time; a failing purge does not throw into the server', async () => {

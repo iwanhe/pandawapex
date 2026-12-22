@@ -1541,6 +1541,53 @@ dan tangkapan layarnya.
 Uji otomatisnya ada di `test/da.test.ts`, `test/da-server.test.ts`, `test/b5.test.ts` (editor), dan `e2e/da.spec.ts`
 (aplikasi uji `e2e/da-app.yaml`, termasuk dialog modal, tombol di header, cascade, rantai `set_value`, dan sesi habis).
 
+### Aktivitas aplikasi (activity log)
+
+Builder mencatat **setiap permintaan semua pengguna aplikasi**: halaman yang dibuka atau dikirim, dynamic action, simpan
+grid, dan unduhan CSV/Excel. Padanannya di APEX adalah *Monitor Activity*. Berbeda dengan log debug, activity log selalu
+nyala, untuk semua pengguna, tetapi hanya mencatat ringkasan setiap permintaan (tanpa langkah dan SQL).
+
+**Langkah 1. Buka halamannya.** Di builder, buka beranda aplikasi lalu klik **Aktivitas**.
+
+**Langkah 2. Baca ringkasannya.** Empat angka di atas berlaku untuk periode dan saringan yang dipilih:
+
+| Angka | Arti |
+| --- | --- |
+| **Permintaan** | banyaknya permintaan yang tercatat |
+| **Pengguna** | banyaknya pengguna berbeda, dan banyaknya sesi login |
+| **Rata-rata durasi** | waktu server rata-rata; di bawahnya batas yang tidak dilewati 95% permintaan |
+| **Gagal** | permintaan berstatus 400 ke atas (ditolak, tidak ditemukan, isian salah), dan berapa di antaranya kesalahan server (500) |
+
+Di bawahnya:
+
+- **Per halaman**: halaman yang paling sering dipakai, berapa pengguna, durasi rata-rata dan terlama, dan berapa yang
+  gagal. Klik halaman untuk menyaring semua tabel ke halaman itu; klik angka gagal untuk melihat yang gagal saja.
+- **Per pengguna**: siapa yang memakai aplikasi, berapa halaman berbeda, dan kapan terakhir. Klik nama untuk menyaring.
+- **Permintaan terbaru**: 50 per halaman, terbaru di atas. **Jenis** menyebut *Tampil*, *Kirim* (dengan nama tombolnya),
+  *Dynamic action*, *Simpan grid*, atau *Unduh*. *Tampil* dengan keterangan *perintah laporan* adalah klik urut, filter,
+  atau facet di laporan. **Keterangan** menjelaskan permintaan yang gagal, mis. *Isian ditolak validasi* atau
+  *Akses ditolak: …*.
+
+**Langkah 3. Saring.** Pilih **Periode** (24 jam, 7 hari, atau 30 hari terakhir), **Halaman**, **Pengguna**, dan/atau
+**Hanya yang gagal**, lalu **Terapkan**. **Atur ulang** kembali ke 7 hari terakhir untuk semua halaman.
+
+Contoh pemakaian:
+
+- *Halaman mana yang lambat?* Lihat kolom **Terlama** di **Per halaman**, lalu buka halaman itu dengan debug nyala untuk
+  melihat SQL mana yang lama (lihat [Developer toolbar dan debug](#developer-toolbar-dan-debug)).
+- *Pengguna melapor "error" tetapi tidak ingat kapan.* Saring dengan namanya dan **Hanya yang gagal**. Kesalahan server
+  menyebut **kode referensi** yang sama dengan halaman error yang dilihat pengguna dan dengan log server.
+- *Apakah halaman lama masih dipakai?* Pilih 30 hari terakhir dan lihat **Per halaman**.
+
+Hal yang perlu diketahui:
+
+- **Nilai isian tidak pernah dicatat**, hanya halaman, jenis, nama tombol atau dynamic action, pengguna, status, dan
+  durasi. Sesi disimpan sebagai sidik pendek, bukan nomor sesinya.
+- Catatan disimpan 30 hari, lalu dihapus otomatis. Ubah dengan `RPX_ACTIVITY_DAYS` (`0` = tidak dicatat); lihat
+  [operasional.md](operasional.md).
+- Hanya developer workspace aplikasi itu yang bisa membuka halaman Aktivitas.
+- Login, logout, dan percobaan login yang gagal belum dicatat di sini.
+
 ### Developer toolbar dan debug
 
 Saat menjalankan aplikasi dari builder, di bawah setiap halaman muncul **toolbar developer**: baris gelap berisi

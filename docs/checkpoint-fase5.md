@@ -205,4 +205,5 @@ git push origin fase5-checkpoint
 | #43 | **Paket B sesi 1**: **Kelompok & total** di Interactive Report: control break sampai 2 tingkat, agregat (jumlah, rata-rata, minimum, maksimum, banyaknya) per kelompok dan total, ikut laporan tersimpan. Tidak ada migrasi |
 | #44 | **Paket B sesi 2**: **Sorot** (warnai baris atau sel yang memenuhi syarat) dan **Ringkasan** (satu nilai per kelompok sebagai tabel, grafik batang, atau lingkaran) di Interactive Report; filter menerima angka seperti dibaca (`10.000.000`). Tidak ada migrasi |
 | #45 | **Paket B sesi 3**: **faceted search**. Region `faceted_search` di samping laporan: facet checkbox, radio, rentang (pilihan tetap atau isian dari-sampai), dan cari teks, dengan jumlah baris per nilai. Contoh emp halaman 8 **Cari karyawan**. Tidak ada migrasi |
+| #46 | **Paket B runtime sesi 1**: **activity log**. Setiap permintaan semua pengguna aplikasi tercatat (halaman, jenis, pengguna, status, durasi, keterangan gagal, tanpa nilai isian); builder **Aktivitas** dengan ringkasan, per halaman, per pengguna, dan permintaan terbaru. **Migrasi `0013`** (wajib `db migrate`); `RPX_ACTIVITY_DAYS` (bawaan 30) |
 

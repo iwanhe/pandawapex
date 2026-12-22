@@ -258,8 +258,18 @@ tidak dipakai) dihapus server tiap 15 menit, bersama isian yang tersimpan di ses
 | Mematikan pembersihan otomatis | `RPX_PURGE_MINUTES=0` |
 | Menjalankan sekali dengan tangan | `npm run rpx -- session purge` (Docker: `docker compose run --rm rpx session purge`) |
 
-Hasil perintah manual: `removed 3 application session(s) and 1 developer session(s)`. Di log server, pembersihan yang
-menghapus sesuatu tercatat sebagai `expired sessions removed`.
+Hasil perintah manual: `removed 3 application session(s), 1 developer session(s) and 0 activity row(s)`. Di log server,
+pembersihan yang menghapus sesuatu tercatat sebagai `expired sessions and old activity removed`.
+
+**Activity log.** Setiap permintaan pengguna aplikasi tercatat di tabel `rpx.activity_log` (migrasi `0013`) dan bisa
+dibaca developer di builder: beranda aplikasi → **Aktivitas**. Pembersihan yang sama menghapus catatan yang lebih tua
+dari `RPX_ACTIVITY_DAYS` hari.
+
+| Keperluan | Cara |
+| --- | --- |
+| Menyimpan lebih lama atau lebih singkat | `RPX_ACTIVITY_DAYS` (hari; bawaan 30). Pada Docker: isi di `.env` |
+| Tidak mencatat sama sekali | `RPX_ACTIVITY_DAYS=0` (catatan lama terhapus di pembersihan berikutnya) |
+| Ukuran tabel | `select pg_size_pretty(pg_total_relation_size('rpx.activity_log'));` di psql. Satu baris sekitar 150 byte |
 
 **Sesi tetap hidup selama pengguna bekerja.** Batas "tidak dipakai" (bawaan 1 jam, untuk aplikasi maupun builder) dihitung
 dari **aktivitas terakhir** di halaman: mengetik, mengeklik, atau mengisi form. Halaman mengirim tanda ke server paling
