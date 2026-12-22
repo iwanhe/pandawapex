@@ -1,10 +1,12 @@
 import type pg from 'pg';
 import { DEV_IDLE_MINUTES } from '../builder/session.ts';
+import { activityDays } from './activity.ts';
 
 // Housekeeping that runs inside the engine (and as `rpx session purge`): sessions that can never be used again
-// are deleted, with their session state, collections and debug messages (on delete cascade).
+// are deleted, with their session state, collections and debug messages (on delete cascade); activity older than
+// RPX_ACTIVITY_DAYS (default 30) is deleted too.
 
-export interface PurgeResult { appSessions: number; devSessions: number }
+export interface PurgeResult { appSessions: number; devSessions: number; activity: number }
 
 const BATCH = 5000;
 const LOCK = 'rpx.maintenance';
@@ -33,7 +35,15 @@ export async function purgeSessions(pool: pg.Pool): Promise<PurgeResult | null> 
          }
          const d = await c.query(
             `delete from rpx.dev_sessions where expires_at <= now() or last_seen_at <= now() - make_interval(mins => $1)`, [DEV_IDLE_MINUTES]);
-         return { appSessions, devSessions: d.rowCount ?? 0 };
+         let activity = 0;
+         for (;;) {
+            const r = await c.query(
+               `delete from rpx.activity_log where id in (select id from rpx.activity_log where at < now() - make_interval(days => $1) limit $2)`,
+               [activityDays(), BATCH]);
+            activity += r.rowCount ?? 0;
+            if ((r.rowCount ?? 0) < BATCH) break;
+         }
+         return { appSessions, devSessions: d.rowCount ?? 0, activity };
       } finally {
          await c.query('select pg_advisory_unlock(hashtext($1))', [LOCK]);
       }
@@ -48,7 +58,7 @@ interface Log { info: (obj: object, msg: string) => void; error: (obj: object, m
 export function startMaintenance(pool: pg.Pool, log: Log, everyMinutes = 15): () => void {
    if (!(everyMinutes > 0)) return () => {};
    const run = () => purgeSessions(pool)
-      .then(r => { if (r && (r.appSessions || r.devSessions)) log.info({ purged: r }, 'expired sessions removed'); })
+      .then(r => { if (r && (r.appSessions || r.devSessions || r.activity)) log.info({ purged: r }, 'expired sessions and old activity removed'); })
       .catch(err => log.error({ err }, 'session purge failed'));     // never takes the server down
    const first = setTimeout(run, 10_000);
    const timer = setInterval(run, everyMinutes * 60_000);

@@ -10,8 +10,8 @@ Clean-room: dibangun dari dokumentasi publik dan pengamatan perilaku, tanpa kode
 > visual (wizard dari tabel, Page Designer, akun, ekspor/impor). Baru di checkpoint 5: **format isian id-ID**
 > (`7.250.000`, `13-12-2026`), **upload berkas**, **toolbar developer dan log debug**, dan **laporan tersimpan** di
 > Interactive Report. Semua 30 must-have terpenuhi; feature parity 81.2/100.
-> Sesudahnya: kelompok & total, sorot, ringkasan/grafik di Interactive Report, dan **faceted search**.
-> Belum ada: activity log semua pengguna, terjemahan, drag-drop tata letak ([daftar lengkap](docs/checkpoint-fase5.md#yang-belum-ada)).
+> Sesudahnya: kelompok & total, sorot, ringkasan/grafik di Interactive Report, **faceted search**, dan **activity log**.
+> Belum ada: collections, error handling function per aplikasi, terjemahan, drag-drop tata letak ([daftar lengkap](docs/checkpoint-fase5.md#yang-belum-ada)).
 
 ## Mulai dari sini
 
@@ -102,6 +102,7 @@ Engine dan CLI dikonfigurasi lewat variabel lingkungan. Daftar lengkap dengan pe
 | `RPX_SECRET` | kunci acak ≥ 32 karakter untuk checksum URL dan form | selalu (`start-lokal.cmd` membuatnya otomatis) |
 | `PORT`, `HOST` | port dan alamat dengar (bawaan `8080`, `0.0.0.0`; `start-lokal.cmd` memakai `127.0.0.1`) | port 8080 sudah dipakai |
 | `RPX_PURGE_MINUTES` | selang pembersihan session kedaluwarsa, dalam menit (bawaan `15`; `0` = mati) | jarang perlu diubah |
+| `RPX_ACTIVITY_DAYS` | berapa hari activity log disimpan (bawaan `30`; `0` = tidak dicatat) | jarang perlu diubah |
 | `PGHOME` | folder PostgreSQL, untuk `rpx backup` / `rpx restore` bila `pg_dump` tidak ada di PATH | Windows |
 | `RPX_SECURE_COOKIES` | `1` = cookie hanya lewat HTTPS | di balik HTTPS |
 | `RPX_PUBLIC_URL` | alamat publik, untuk callback SSO | di balik domain / SSO |

@@ -730,3 +730,19 @@ dengan pilihan "tampilkan semua nilai termasuk yang nol".
 Verifikasi: `npm test` 414/414 (+`test/facet.test.ts`, Page Designer di `b5.test.ts`), e2e 198/198 (2 sengaja dilewati;
 +FS-H1, FS-N1 × 2 viewport), typecheck bersih. Screenshot `FS-facets-1440/390.png`. Parity 84.2 (dari 82.9).
 
+## Paket B runtime sesi 1: activity log (2026-12-22), done
+
+| bagian | isi |
+| --- | --- |
+| Tabel | `rpx.activity_log` (migrasi `0013`): aplikasi, waktu, halaman, jenis (`show`, `accept`, `da`, `grid`, `download`), request, pengguna, sidik sesi (sha256 16 karakter), status, durasi, keterangan. Tabel lama dari `0001` (bentuk lain, tidak pernah diisi) diganti bila kosong |
+| Pencatatan | `debugged` di `server.ts` menjadi `tracked`: setiap permintaan halaman, dynamic action, dan simpan grid diukur dan dicatat, juga bila gagal; unduhan CSV/Excel dicatat di rutenya. Kegagalan mencatat tidak pernah menggagalkan permintaan. Perintah laporan/facet bertanda `perintah laporan`. Kesalahan tak terduga mendapat kode referensi di tempat terjadinya (`refOf`), dipakai juga oleh halaman error |
+| Retensi | `RPX_ACTIVITY_DAYS` (bawaan 30, `0` = tidak dicatat); `purgeSessions` juga menghapus catatan lama per 5000 baris; `rpx session purge` melaporkannya |
+| Builder | `/builder/apps/:alias/activity` dan tombol **Aktivitas** di beranda aplikasi: saringan (periode, halaman, pengguna, gagal), empat angka ringkasan (termasuk persentil 95 durasi), per halaman, per pengguna, permintaan terbaru 50 per halaman |
+
+Lebih sulit dari perkiraan: `0001` sudah membuat `rpx.activity_log` dengan kolom `ts`, sehingga `create table if not
+exists` diam-diam melewati tabel baru. Yang belum: login/logout dan login gagal di log; grafik permintaan per waktu;
+unduhan log.
+
+Verifikasi: `npm test` 419/419 (+`test/activity.test.ts`), e2e 200/200 (2 sengaja dilewati; +ACT-H1 × 2 viewport),
+typecheck bersih. Screenshot `ACT-activity-1440/390.png`. Parity 85.6 (dari 84.2).
+

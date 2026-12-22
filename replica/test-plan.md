@@ -667,3 +667,22 @@ tautan **Hapus** per facet semula menempel di kanan atas fieldset dan menutupi a
 daftar nilai. Menu baru **Cari karyawan** membuat tes navigasi yang mencari tautan "Karyawan" menemukan dua tautan; tes
 memakai nama persis.
 
+## Paket B runtime sesi 1: activity log (2026-12-22)
+
+Tes: `test/activity.test.ts` (int, 5), `test/ops.test.ts` (hasil pembersihan), dan `e2e/activity.spec.ts` (ACT-H1;
+desktop + mobile). Contoh: aplikasi emp, builder **Aktivitas**.
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| ACT-R1 | runtime | tampil, perintah laporan, kirim yang ditolak validasi (422), unduhan CSV, halaman terlarang (403) tercatat dengan halaman, jenis, request, pengguna, status, durasi, keterangan | int | ✅ |
+| ACT-P1 | privasi | nilai isian yang diketik tidak ada di log; sesi berupa sidik 16 karakter, bukan nomor sesi | int | ✅ |
+| ACT-E1 | kesalahan | kesalahan tak terduga mendapat satu kode referensi yang sama di log dan di halaman error | int | ✅ |
+| ACT-B1 | builder | ringkasan (permintaan, pengguna, gagal), per halaman, per pengguna, terbaru; saring halaman, pengguna, gagal, periode | int, e2e | ✅ |
+| ACT-B2 | keamanan | tanpa login builder → login; developer workspace lain → 404; saringan tidak sah kembali ke bawaan; isian pengguna ter-escape | int | ✅ |
+| ACT-M1 | pembersihan | catatan lebih tua dari 30 hari terhapus oleh pembersihan; `RPX_ACTIVITY_DAYS=0` tidak mencatat | int | ✅ |
+| ACT-H1 | browser | pengguna membuka halaman, developer melihatnya di Aktivitas, saring halaman lalu Atur ulang; axe | e2e | ✅ |
+
+Run: `npm test` 419/419, e2e 200/200 (2 sengaja dilewati), typecheck bersih. Bug baru: tidak ada. Temuan saat membangun: skema awal `0001` sudah punya `rpx.activity_log`
+dengan bentuk lain yang tidak pernah diisi; migrasi `0013` menggantinya bila kosong (bila berisi, disimpan sebagai
+`activity_log_0001`).
+

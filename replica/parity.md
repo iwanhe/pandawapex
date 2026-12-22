@@ -1,5 +1,9 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Paket B runtime sesi 1 (2026-12-22, activity log):** feature parity **85.6** (dari 84.2), must-have **30/30**.
+> *Activity log* `no` → `yes` (setiap permintaan semua pengguna, halaman Aktivitas di builder). Sisa *should* runtime:
+> collections, error handling function per aplikasi.
+
 > **Paket B sesi 3 (2026-12-22, faceted search):** feature parity **84.2** (dari 82.9), must-have **30/30**.
 > *Faceted search* `no` → `yes` (checkbox, radio, range, search dengan jumlah baris per nilai; menyaring interactive report,
 > classic report, kartu, content row, list, atau grafik). Belum: facet select list/switch/star rating, chip facet di laporan.

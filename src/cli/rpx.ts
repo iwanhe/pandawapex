@@ -103,7 +103,7 @@ async function main(): Promise<number> {
          }
       } else if (cmd === 'session' && sub === 'purge') {
          const r = await purgeSessions(pool);
-         console.log(r ? `removed ${r.appSessions} application session(s) and ${r.devSessions} developer session(s)` : 'another purge is running; nothing done');
+         console.log(r ? `removed ${r.appSessions} application session(s), ${r.devSessions} developer session(s) and ${r.activity} activity row(s)` : 'another purge is running; nothing done');
       } else if (cmd === 'dev' && sub === 'add') {
          await addDeveloper(pool, need(values.ws, '--ws'), need(values.username, '--username'), need(values.password, '--password'),
             { email: values.email, admin: values.admin ?? false });

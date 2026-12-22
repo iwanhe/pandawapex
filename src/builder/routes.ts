@@ -7,6 +7,7 @@ import { HttpError } from '../engine/runtime.ts';
 import { exportSpec, specToYaml } from '../spec/export.ts';
 import { importSpec, parseSpec, SpecError } from '../spec/import.ts';
 import { registerDebug } from './debug.ts';
+import { registerActivity } from './activity.ts';
 import {
    createDevSession, deleteDevSession, DEV_COOKIE, DEV_CSRF_COOKIE, DEV_PATH, DEV_RT_COOKIE, devRtPath, isUuid, loadDevSession, newCsrfToken, setFlash,
    StaleVersion, takeFlash, type DevSession,
@@ -111,6 +112,7 @@ export function registerBuilder(app: FastifyInstance, o: BuilderOptions): void {
 
    registerAccounts(app, { pool, send, dev, passwordLimit: o.loginLimit });
    registerDebug(app, { pool, send, dev });
+   registerActivity(app, { pool, send, dev });
 
    // ---------- data ----------
    async function listApps(s: DevSession, q = ''): Promise<AppRow[]> {
