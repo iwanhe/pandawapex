@@ -202,3 +202,4 @@ git push origin fase5-checkpoint
 | --- | --- |
 | #41 | Wizard **Tambah halaman**: kolom `numeric` di form mendapat `format: number` (diketik `7.250.000`), dari catatan checklist bagian E. Kolom `int` tetap tanpa format. Tidak ada migrasi; berlaku untuk halaman yang dibuat **setelah** pembaruan (halaman lama ubah **Format** di Page Designer) |
 | #42 | Catatan bagian E: report dan grid dari wizard tidak lagi menampilkan kolom nama dan tipe berkas (mis. `foto_nama`, `foto_mime`). Di Page Designer, **Region** pada proses dan validasi serta **Grid master** dipilih dari daftar region halaman, tidak diketik. Tidak ada migrasi; berlaku untuk halaman wizard yang dibuat setelah pembaruan |
+| #43 | **Paket B sesi 1**: **Kelompok & total** di Interactive Report: control break sampai 2 tingkat, agregat (jumlah, rata-rata, minimum, maksimum, banyaknya) per kelompok dan total, ikut laporan tersimpan. Tidak ada migrasi |

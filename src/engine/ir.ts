@@ -14,15 +14,22 @@ import { columnPanel, listReports, reportPanel, reportRights, startState, type S
 // a bind parameter, and column names come from the query's own result (whitelist).
 
 export interface IrFilter { col: string; op: string; val: string | null }
+/** an aggregate the user asked for: shown per group (control break) and for the whole report */
+export interface IrAgg { col: string; fn: string }
 export interface IrState {
    q: string; sort: { col: string; dir: 'asc' | 'desc' } | null; filters: IrFilter[]; page: number;
    /** columns chosen to show (in the spec's order); null = every column that is not hidden */
    cols: string[] | null;
    /** the saved report open (rpx.saved_reports id); null = the primary report */
    report: string | null;
+   /** control break: rows are grouped by these columns, in this order (at most 2) */
+   breaks: string[];
+   /** aggregates (at most 6) */
+   aggs: IrAgg[];
 }
 
-const EMPTY: IrState = { q: '', sort: null, filters: [], page: 1, cols: null, report: null };
+const EMPTY: IrState = { q: '', sort: null, filters: [], page: 1, cols: null, report: null, breaks: [], aggs: [] };
+export const MAX_BREAKS = 2, MAX_AGGS = 6;
 /** a report's search/sort/filters, per page: two pages may use the same static id (e.g. grid_karyawan) */
 export const stateKey = (r: RegionDef) => `__ir_${r.pageNo}_${r.staticId}`;
 /** a fresh report: the region's default sort, nothing else */
@@ -52,6 +59,22 @@ const OPS: Record<string, { label: string; kinds: Kind[]; sql: string; needsValu
 };
 
 export interface Col extends ColumnDef { field: string; kind: Kind }
+
+/** aggregate functions; count counts the values that are not empty */
+export const AGGS: Record<string, { label: string; kinds: Kind[]; sql: (q: string) => string }> = {
+   sum: { label: 'Jumlah', kinds: ['number'], sql: q => `sum(${q}::numeric)` },
+   avg: { label: 'Rata-rata', kinds: ['number'], sql: q => `avg(${q}::numeric)` },
+   min: { label: 'Minimum', kinds: ['number', 'date', 'timestamp'], sql: q => `min(${q})` },
+   max: { label: 'Maksimum', kinds: ['number', 'date', 'timestamp'], sql: q => `max(${q})` },
+   count: { label: 'Banyaknya', kinds: ['text', 'number', 'date', 'timestamp', 'boolean'], sql: q => `count(${q})` },
+};
+/** The breaks and aggregates that still fit the report (a saved report may name a column the developer removed). */
+export function grouping(cols: Col[], st: IrState): { breaks: Col[]; aggs: (IrAgg & { c: Col })[] } {
+   const usable = (n: string) => cols.find(c => c.name === n && !c.hidden);
+   const breaks = [...new Set(st.breaks)].map(usable).filter((c): c is Col => !!c).slice(0, MAX_BREAKS);
+   const aggs = st.aggs.flatMap(a => { const c = usable(a.col); return c && AGGS[a.fn]?.kinds.includes(c.kind) ? [{ ...a, c }] : []; }).slice(0, MAX_AGGS);
+   return { breaks, aggs };
+}
 
 export function readState(ctx: Ctx, r: RegionDef): IrState {
    return storedState(ctx, r) ?? initial(r);
@@ -105,8 +128,8 @@ function validValue(kind: Kind, v: string): boolean {
    return true;
 }
 
-/** Build the wrapped query. Returns SQL + parameters (developer binds first, then report state). */
-export function buildQuery(ctx: Ctx, r: RegionDef, cols: Col[], st: IrState, limit: number | null, offset: number) {
+/** The developer's query with the report's search and filters applied, without order or paging. */
+function filtered(ctx: Ctx, r: RegionDef, cols: Col[], st: IrState) {
    const t = translateBinds((r.source ?? 'select 1').trim().replace(/;\s*$/, ''), 'sql', { castText: true });
    const vals = bindValues(ctx.app, ctx.session);
    const params: unknown[] = t.names.map(n => vals[n] ?? null);
@@ -134,11 +157,37 @@ export function buildQuery(ctx: Ctx, r: RegionDef, cols: Col[], st: IrState, lim
       else if (col.kind === 'boolean') where.push(`${q} ${op.sql} ${bind(/^(true|y|ya|1)$/i.test(v))}::boolean`);
       else where.push(`${q}::text ${op.sql} ${bind(v)}`);
    }
+   return { sql: `select * from (${t.text}) rpx_q${where.length ? ` where ${where.join(' and ')}` : ''}`, params, bind };
+}
+
+/** Build the wrapped query. Returns SQL + parameters (developer binds first, then report state). */
+export function buildQuery(ctx: Ctx, r: RegionDef, cols: Col[], st: IrState, limit: number | null, offset: number) {
+   const { sql: base, params, bind } = filtered(ctx, r, cols, st);
+   // a control break orders by its columns first, so each group's rows come together
+   const order = grouping(cols, st).breaks.map(c => `${quoteField(c.field)} asc nulls last`);
    const sortCol = st.sort && cols.find(c => c.name === st.sort!.col && c.sortable);
-   const order = sortCol ? ` order by ${quoteField(sortCol.field)} ${st.sort!.dir === 'desc' ? 'desc' : 'asc'} nulls last` : '';
-   let sql = `select * from (${t.text}) rpx_q${where.length ? ` where ${where.join(' and ')}` : ''}${order}`;
+   if (sortCol) order.push(`${quoteField(sortCol.field)} ${st.sort!.dir === 'desc' ? 'desc' : 'asc'} nulls last`);
+   let sql = `${base}${order.length ? ` order by ${order.join(', ')}` : ''}`;
    if (limit !== null) sql += ` limit ${bind(limit)} offset ${bind(offset)}`;
    return { sql, params };
+}
+
+/**
+ * The aggregates over every row the search and filters keep (not only the page shown), as text. With a control break
+ * they are per group, for the groups given (each a list of break values, null for an empty one); without, one total.
+ */
+export function aggregateQuery(ctx: Ctx, r: RegionDef, cols: Col[], st: IrState, groups: (string | null)[][] | null) {
+   const { sql: base, params, bind } = filtered(ctx, r, cols, st);
+   const { breaks, aggs } = grouping(cols, st);
+   const sel = aggs.map((a, i) => `(${AGGS[a.fn]!.sql(`q.${quoteField(a.c.field).slice(6)}`)})::text as a${i}`);
+   if (!groups) return { sql: `select ${sel.join(', ')} from (${base}) q`, params };
+   const keys = breaks.map(b => `q.${quoteField(b.field).slice(6)}`);
+   const match = groups.map(g => `(${keys.map((k, i) => `${k}::text is not distinct from ${bind(g[i])}`).join(' and ')})`);
+   return {
+      sql: `select ${keys.map((k, i) => `${k}::text as b${i}`).join(', ')}, ${sel.join(', ')} from (${base}) q
+            where ${match.join(' or ')} group by ${keys.join(', ')}`,
+      params,
+   };
 }
 
 /**
@@ -177,6 +226,30 @@ export function applyParams(r: RegionDef, cols: Col[], st: IrState, q: Record<st
          if (!shown.length) problem = 'Pilih minimal satu kolom untuk ditampilkan.';
          else { s.cols = shown.length === visible.length ? null : shown; changed = true; }
       }
+   }
+   if (get('brk') !== undefined) {
+      const col = cols.find(c => c.name === get('brk') && !c.hidden);
+      if (!col) problem = 'Kolom itu tidak dapat dipakai untuk mengelompokkan.';
+      else if (s.breaks.includes(col.name)) problem = `Laporan sudah dikelompokkan per ${col.label}.`;
+      else if (s.breaks.length >= MAX_BREAKS) problem = `Maksimal ${MAX_BREAKS} tingkat pengelompokan.`;
+      else { s.breaks = [...s.breaks, col.name]; s.page = 1; changed = true; }
+   }
+   if (get('rb') !== undefined) {
+      const i = Number(get('rb'));
+      if (Number.isInteger(i) && i >= 0 && i < s.breaks.length) { s.breaks = s.breaks.filter((_, j) => j !== i); s.page = 1; changed = true; }
+   }
+   if (get('ag') !== undefined) {
+      const col = cols.find(c => c.name === get('ag') && !c.hidden);
+      const fn = AGGS[get('af') ?? ''];
+      if (!col || !fn) problem = 'Pilih kolom dan fungsi agregat.';
+      else if (!fn.kinds.includes(col.kind)) problem = `${fn.label} tidak dapat dihitung untuk kolom ${col.label}${col.kind === 'text' ? ' (bukan angka atau tanggal)' : ''}.`;
+      else if (s.aggs.some(a => a.col === col.name && a.fn === get('af'))) problem = `${fn.label} ${col.label} sudah ditampilkan.`;
+      else if (s.aggs.length >= MAX_AGGS) problem = `Maksimal ${MAX_AGGS} agregat.`;
+      else { s.aggs = [...s.aggs, { col: col.name, fn: get('af')! }]; changed = true; }
+   }
+   if (get('ra') !== undefined) {
+      const i = Number(get('ra'));
+      if (Number.isInteger(i) && i >= 0 && i < s.aggs.length) { s.aggs = s.aggs.filter((_, j) => j !== i); changed = true; }
    }
    if (get('q') !== undefined) { s.q = get('q').slice(0, 200); s.page = 1; changed = true; }
    if (get('sort') !== undefined) {
@@ -224,7 +297,11 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
       ctx.session.state.set(stateKey(r), JSON.stringify(st));
       v.changes[stateKey(r)] = JSON.stringify(st);
    }
-   const visible = shownCols(cols, st);
+   const grp = grouping(cols, st);
+   const breakNames = new Set(grp.breaks.map(b => b.name));
+   // a break column is shown in its group's heading, not as a column
+   const shown = shownCols(cols, st);
+   const visible = grp.breaks.length && shown.some(c => !breakNames.has(c.name)) ? shown.filter(c => !breakNames.has(c.name)) : shown;
 
    const size = r.pageSize;
    const run = async (s: IrState) => {
@@ -264,6 +341,29 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
       return o;
    });
    const hasMore = res.value.rows.length > size;
+   const keyOf = (arr: unknown[]) => grp.breaks.map(b => toText(arr[fieldIdx.get(b.field)!]));
+   const keys = res.value.rows.map(keyOf);
+   const sameKey = (a: (string | null)[] | undefined, b: (string | null)[] | undefined) => !!a && !!b && a.every((x, i) => x === b[i]);
+   // aggregates: per group for the groups that end on this page, and the total on the last page
+   const aggRows = new Map<string, (string | null)[]>();
+   let totals: (string | null)[] | null = null;
+   if (grp.aggs.length) {
+      if (grp.breaks.length) {
+         const ending = keys.slice(0, rows.length).filter((k, i) => !sameKey(k, keys[i + 1]));
+         if (ending.length) {
+            const q = aggregateQuery(ctx, r, cols, st, ending);
+            const a = await inSavepoint(c, () => c.query({ text: q.sql, values: q.params, rowMode: 'array' }));
+            if (a.ok) for (const x of a.value.rows as unknown[][]) aggRows.set(JSON.stringify(x.slice(0, grp.breaks.length)), x.slice(grp.breaks.length).map(toText));
+            else problem = `Agregat tidak dapat dihitung: ${pgMessage(a.error)}`;
+         }
+      }
+      if (!hasMore) {
+         const q = aggregateQuery(ctx, r, cols, st, null);
+         const a = await inSavepoint(c, () => c.query({ text: q.sql, values: q.params, rowMode: 'array' }));
+         if (a.ok) totals = (a.value.rows[0] as unknown[]).map(toText);
+         else problem = `Agregat tidak dapat dihitung: ${pgMessage(a.error)}`;
+      }
+   }
    const linkOk = new Map<string, boolean>();
    for (const col of visible) if (col.link) linkOk.set(col.name, await canOpen(v, col.link.page));
 
@@ -288,6 +388,15 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
    if (st.cols && visible.length < allVisible.length) {
       chips.push(html`<span class="r-chip">Kolom: ${visible.length} dari ${allVisible.length} <a href="${url({ cols: 'all' })}" data-ir-link data-ir-key="chips" aria-label="Tampilkan semua kolom">${icon('x')}</a></span>`);
    }
+   grp.breaks.forEach(b => {
+      const i = st.breaks.indexOf(b.name);
+      chips.push(html`<span class="r-chip">Kelompok: ${b.label} <a href="${url({ rb: String(i) })}" data-ir-link data-ir-key="chips" aria-label="Hapus pengelompokan ${b.label}">${icon('x')}</a></span>`);
+   });
+   grp.aggs.forEach(a => {
+      const i = st.aggs.findIndex(x => x.col === a.col && x.fn === a.fn);
+      const text = `${AGGS[a.fn]!.label} ${a.c.label}`;
+      chips.push(html`<span class="r-chip">${text} <a href="${url({ ra: String(i) })}" data-ir-link data-ir-key="chips" aria-label="Hapus ${text}">${icon('x')}</a></span>`);
+   });
    if (st.q.trim()) chips.push(html`<span class="r-chip">Cari: “${st.q}” <a href="${url({ rf: '-1' })}" data-ir-link data-ir-key="chips" aria-label="Hapus pencarian ${st.q}">${icon('x')}</a></span>`);
    st.filters.forEach((f, i) => {
       const text = `${colLabel(f.col)} ${OPS[f.op]?.label ?? f.op}${f.val !== null ? ` ${f.val}` : ''}`;
@@ -295,6 +404,31 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
    });
 
    const filterable = visible;
+   // Kelompok & total: one form to group by a column, one to add an aggregate
+   const breakFormId = `ir-${r.staticId}-b`, aggFormId = `ir-${r.staticId}-a`;
+   v.extraForms.push(html`<form id="${breakFormId}" method="get" action="${base}#${r.staticId}" data-ir-form="${r.staticId}" data-ir-focus="group"></form>
+      <form id="${aggFormId}" method="get" action="${base}#${r.staticId}" data-ir-form="${r.staticId}" data-ir-focus="group"></form>`);
+   const groupable = allVisible.filter(col => !breakNames.has(col.name));
+   const aggregable = allVisible.filter(col => Object.values(AGGS).some(f => f.kinds.includes(col.kind)));
+   const groupPanel = html`<details class="r-ir-filter">
+        <summary class="r-btn" data-ir-key="group">${icon('list')} Kelompok &amp; total</summary>
+        <div class="r-ir-filter__panel r-ir-panel">
+          <fieldset class="r-fieldset r-ir-panel__part"><legend class="r-label">Kelompokkan baris (control break)</legend>
+            <div class="r-field"><label class="r-label" for="${breakFormId}-c">Kelompokkan per</label>
+              <select class="r-input" id="${breakFormId}-c" name="${P(r, 'brk')}" form="${breakFormId}"${grp.breaks.length >= MAX_BREAKS ? raw(' disabled') : ''}>${groupable.map(col => html`<option value="${col.name}">${col.label}</option>`)}</select></div>
+            ${grp.breaks.length >= MAX_BREAKS ? html`<p class="r-ir-panel__note">Sudah ${MAX_BREAKS} tingkat; hapus satu lewat chip Kelompok untuk mengganti.</p>`
+              : html`<button type="submit" class="r-btn r-btn--primary" form="${breakFormId}">Kelompokkan</button>`}
+          </fieldset>
+          <fieldset class="r-fieldset r-ir-panel__part"><legend class="r-label">Tambah agregat</legend>
+            <div class="r-field"><label class="r-label" for="${aggFormId}-f">Fungsi</label>
+              <select class="r-input" id="${aggFormId}-f" name="${P(r, 'af')}" form="${aggFormId}">${Object.entries(AGGS).map(([k, f]) => html`<option value="${k}">${f.label}</option>`)}</select></div>
+            <div class="r-field"><label class="r-label" for="${aggFormId}-c">Hitung dari</label>
+              <select class="r-input" id="${aggFormId}-c" name="${P(r, 'ag')}" form="${aggFormId}">${aggregable.map(col => html`<option value="${col.name}">${col.label}</option>`)}</select></div>
+            <p class="r-ir-panel__note">Jumlah dan rata-rata untuk angka; minimum dan maksimum untuk angka dan tanggal; banyaknya untuk semua kolom.</p>
+            <button type="submit" class="r-btn r-btn--primary" form="${aggFormId}">Hitung</button>
+          </fieldset>
+        </div>
+      </details>`;
    const toolbar = html`<div class="r-ir-toolbar">
       <label class="r-search"><span class="r-sr-only">Cari di ${r.title ?? 'laporan'}</span>${icon('search')}
         <input class="r-input" type="search" name="${P(r, 'q')}" value="${st.q}" form="${formId}" placeholder="Cari…" data-ir-key="search"></label>
@@ -312,6 +446,7 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
         </div>
       </details>
       ${colChooser.panel}
+      ${groupPanel}
       ${reportUi ? reportUi.panel : ''}
       <div class="r-ir-toolbar__end">
         ${chips.length || st.sort ? html`<a class="r-btn r-btn--ghost" href="${url({ reset: '1' })}" data-ir-link title="${current ? `Kembali ke pengaturan laporan ${current.name}` : 'Kembali ke pengaturan laporan utama'}">Atur ulang</a>` : ''}
@@ -343,17 +478,40 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
       const ic = active ? icon(st.sort!.dir === 'asc' ? 'arrow-up' : 'arrow-down') : html``;
       return html`<th scope="col"${num}${ariaSort}><a class="r-sort" href="${url({ sort: col.name, dir: nextDir })}" data-ir-link data-ir-key="sort-${col.name}">${col.label}${ic}<span class="r-sr-only">, urutkan ${nextDir === 'asc' ? 'naik' : 'turun'}</span></a></th>`;
    });
+   // an aggregate row: each column shows its aggregates with their names; the first cell names the row
+   const aggRow = (label: string, vals: (string | null)[]) => html`<tr class="r-table__agg">${visible.map((col, ci) => {
+      const lines = grp.aggs.flatMap((a, ai) => a.col === col.name
+         ? [html`<span class="r-agg"><span class="r-agg__fn">${AGGS[a.fn]!.label}</span> ${aggValue(vals[ai] ?? null, a.fn, col)}</span>`] : []);
+      const tag = ci === 0 ? 'th' : 'td';
+      const cls = raw(` class="${col.kind === 'number' ? 'r-num ' : ''}r-table__agg-cell"`);
+      const body = html`${ci === 0 ? html`<span class="r-agg__row">${label}</span>` : ''}${lines}`;
+      return tag === 'th' ? html`<th scope="row"${cls}>${body}</th>` : html`<td${cls}>${body}</td>`;
+   })}</tr>`;
+   // one tbody per control-break group (a heading row naming the group, scope rowgroup); one tbody without a break
+   const bodyRow = (row: Record<string, string | null>, i: number) => {
+      const sub = grp.breaks.length && grp.aggs.length && !sameKey(keys[i], keys[i + 1]) ? aggRows.get(JSON.stringify(keys[i])) : undefined;
+      return html`<tr>${visible.map(col => {
+         const val = formatValue(row[col.name], col.format);
+         const cell = col.link && linkOk.get(col.name) ? html`<a class="r-cell-link" href="${targetUrl(ctx, col.link, row)}"${dialogAttrs(ctx, col.link)}>${val}</a>` : html`${val}`;
+         return html`<td${col.kind === 'number' ? raw(' class="r-num"') : ''}>${cell}</td>`;
+      })}</tr>${sub ? aggRow('Subtotal', sub) : ''}`;
+   };
+   const bodies: SafeHtml[][] = [];
+   rows.forEach((row, i) => {
+      if (!grp.breaks.length) { (bodies[0] ??= []).push(bodyRow(row, i)); return; }
+      if (!sameKey(keys[i], keys[i - 1])) {
+         bodies.push([html`<tr class="r-table__break"><th scope="rowgroup" colspan="${visible.length}">${grp.breaks.map((b, j) => html`${j ? ' · ' : ''}${b.label}: ${row[b.name] === null ? '(kosong)' : formatValue(row[b.name], b.format)}`)}</th></tr>`]);
+      }
+      bodies.at(-1)!.push(bodyRow(row, i));
+   });
    return html`${toolbar}
    <p class="r-sr-only" aria-live="polite" data-ir-status>${status}</p>
    <div class="r-table-wrap" tabindex="0" role="group" aria-label="Tabel ${r.title ?? r.staticId}">
      <table class="r-table">
        <caption class="r-sr-only">${r.title ?? r.staticId}</caption>
        <thead><tr>${head}</tr></thead>
-       <tbody>${rows.map(row => html`<tr>${visible.map(col => {
-          const val = formatValue(row[col.name], col.format);
-          const cell = col.link && linkOk.get(col.name) ? html`<a class="r-cell-link" href="${targetUrl(ctx, col.link, row)}"${dialogAttrs(ctx, col.link)}>${val}</a>` : html`${val}`;
-          return html`<td${col.kind === 'number' ? raw(' class="r-num"') : ''}>${cell}</td>`;
-       })}</tr>`)}</tbody>
+       ${bodies.map(g => html`<tbody>${g}</tbody>`)}
+       ${totals ? html`<tfoot>${aggRow('Total', totals)}</tfoot>` : ''}
      </table>
    </div>
    <div class="r-pagination">
@@ -366,6 +524,14 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
 }
 
 const NUM = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
+/** An aggregate as shown: a count is a whole number; an average keeps two decimals; the rest follow the column's format. */
+function aggValue(v: string | null, fn: string, col: Col): string {
+   if (v === null) return '–';
+   if (fn === 'count') return INT.format(Number(v));
+   if (fn === 'avg') return /^-?\d+(\.\d+)?$/.test(v) ? NUM.format(Number(v)) : v;
+   if (col.kind === 'number') return formatValue(v, col.format === 'integer' && fn !== 'sum' ? 'integer' : col.format ?? 'number');
+   return formatValue(v, col.format ?? (col.kind === 'date' ? 'date' : col.kind === 'timestamp' ? 'datetime' : null));
+}
 const INT = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
 /** Display formatting only (sorting, filtering and downloads use the raw value). */
 export function formatValue(v: string | null, format: string | null): string {

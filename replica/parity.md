@@ -1,5 +1,8 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Paket B sesi 1 (2026-12-22, control break dan agregat IR):** feature parity **81.8** (dari 81.2), must-have
+> **30/30**. *IR control break + aggregate + highlight* `no` → `partial` (highlight menyusul bersama tampilan chart/group by).
+
 > **Checkpoint 5 (2026-12-20):** feature parity **81.2**, must-have **30/30**, sensus komponen **85.2%** (tetap: pekerjaan
 > sejak checkpoint 4 menambah perilaku di dalam IR dan IG yang tetap dihitung parsial; *file browse* kini ditandai
 > didukung tetapi tidak muncul di 35 aplikasi contoh). Sisa *should*: control break/agregat IR, faceted search, activity

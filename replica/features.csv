@@ -34,7 +34,7 @@ Dynamic Actions: show/hide/set value/refresh/submit,runtime,should,yes,yes,"DA1:
 Dynamic Action: execute server code (PL/pgSQL) dengan items to submit/return,runtime,should,yes,yes,"DA2: execute_server_code (kode tetap di server, dipanggil lewat POST …/:page/da dengan CSRF + form state bertanda tangan), items_to_submit dicek seperti submit, items_to_return termasuk display only, error menghentikan aksi berikutnya; refresh dengan items_to_submit"
 Page Designer: layout grid drag-drop,builder,should,yes,no,
 IR saved reports (private/public/default),regions,should,yes,yes,"F05: pribadi, publik, laporan utama (developer), default per pengguna, pilih kolom; belum di IG"
-IR control break + aggregate + highlight,regions,should,yes,no,
+IR control break + aggregate + highlight,regions,should,yes,partial,"B1: control break 2 tingkat, agregat jumlah/rata-rata/min/maks/banyaknya per kelompok dan total, ikut laporan tersimpan; highlight belum"
 Faceted search,regions,should,yes,no,
 Cards region,regions,should,yes,partial,"A1: cards dari SQL (judul, subjudul, isi, badge, ikon/inisial, link, 1-4 per baris); belum: gambar/media, aksi per kartu, pencarian"
 File upload item,items,should,yes,yes,"#36: item file ke kolom bytea (+ kolom nama dan MIME), batas ukuran dan tipe, tautan unduh. A2 sesi 4: kotak ""Hapus berkas tersimpan"" (item tidak wajib), wizard membuat item file untuk kolom bytea (kolom <nama>_nama/_mime dikenali). Belum: object storage"
