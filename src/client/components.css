@@ -238,6 +238,24 @@ select.r-input { appearance: none; padding-right: 32px; background-image: var(--
 .r-agg { display: block; }
 .r-agg__fn { font-size: var(--r-text-sm-size); font-weight: 400; color: var(--r-color-text-muted); }
 .r-agg__row { display: block; font-size: var(--r-text-sm-size); color: var(--r-color-text-muted); }
+/* IR highlights: subtle status tints, plus a bar on the row's first cell so the mark survives in high contrast */
+.r-hl--kuning, .r-hl-swatch.r-hl--kuning { background: var(--r-color-warning-subtle); }
+.r-hl--hijau, .r-hl-swatch.r-hl--hijau { background: var(--r-color-success-subtle); }
+.r-hl--merah, .r-hl-swatch.r-hl--merah { background: var(--r-color-danger-subtle); }
+.r-hl--biru, .r-hl-swatch.r-hl--biru { background: var(--r-color-info-subtle); }
+tr.r-hl--kuning > td:first-child { box-shadow: inset 3px 0 0 var(--r-color-warning); }
+tr.r-hl--hijau > td:first-child { box-shadow: inset 3px 0 0 var(--r-color-success); }
+tr.r-hl--merah > td:first-child { box-shadow: inset 3px 0 0 var(--r-color-danger); }
+tr.r-hl--biru > td:first-child { box-shadow: inset 3px 0 0 var(--r-color-info); }
+td.r-hl--kuning { box-shadow: inset 0 -2px 0 var(--r-color-warning); }
+td.r-hl--hijau { box-shadow: inset 0 -2px 0 var(--r-color-success); }
+td.r-hl--merah { box-shadow: inset 0 -2px 0 var(--r-color-danger); }
+td.r-hl--biru { box-shadow: inset 0 -2px 0 var(--r-color-info); }
+.r-hl-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--r-color-border-strong); }
+/* IR summary view (group by as a table or chart) */
+.r-ir-summary { display: grid; gap: var(--r-space-3); justify-items: start; padding: var(--r-space-5); }
+.r-ir-summary > .r-chart, .r-ir-summary > .r-table-wrap { justify-self: stretch; }
+.r-ir-summary__title { font-size: var(--r-text-base-size); font-weight: 600; margin: 0; }
 .r-table--compact th, .r-table--compact td { padding: var(--r-space-2) var(--r-space-4); }
 .r-sort { all: unset; display: inline-flex; align-items: center; gap: var(--r-space-2); cursor: pointer; border-radius: var(--r-radius-sm); }
 .r-sort:hover { color: var(--r-color-text); }

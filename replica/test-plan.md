@@ -620,3 +620,25 @@ judul kelompok semula `th scope="colgroup"` sehingga terbaca sebagai judul kolom
 dengan `th scope="rowgroup"`. Tiga pilihan berlabel "Kolom" di satu halaman membuat label tidak unik; label di panel baru
 dibedakan.
 
+## Paket B sesi 2: sorot dan ringkasan di Interactive Report (2026-12-22)
+
+Tes: `test/ir-highlight.test.ts` (int, 4), `test/m4.test.ts` (filter angka seperti dibaca), dan `e2e/ir-highlight.spec.ts`
+(IR-H1, IR-H2; desktop + mobile).
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| IR-H1 | runtime | sorot baris Gaji ≥ `10.000.000` (diketik seperti dibaca) dengan keyboard: baris berwarna, teks *Disorot: …* untuk pembaca layar, chip berwarna; axe | int, e2e | ✅ |
+| IR-H3 | runtime | sorot sel kolom Jabatan (teks *berisi*); sorotan pertama yang menang; hapus lewat chip | int | ✅ |
+| IR-H4 | validasi | nilai sorotan bukan angka, warna tak dikenal: ditolak dengan alasan | int | ✅ |
+| IR-H5 | unduhan | CSV tidak memuat kolom bantu sorotan | int | ✅ |
+| IR-S1 | runtime | ringkasan tabel Jumlah Gaji per Departemen: urut menurut kelompok, angka berformat, mengikuti filter, menggantikan baris; Kembali ke baris laporan | int, e2e | ✅ |
+| IR-S2 | runtime | grafik batang Banyaknya baris (terbesar dulu, tabel alternatif), grafik lingkaran Rata-rata per Status (label untuk pembaca layar); axe | int, e2e | ✅ |
+| IR-H2 | validasi | grafik dari minimum tanggal, jumlah dari kolom teks, jumlah tanpa kolom: ditolak dengan alasan | int, e2e | ✅ |
+| IR-S3 | laporan | sorotan dan ringkasan ikut laporan pribadi; Atur ulang membuka lagi grafiknya | int | ✅ |
+| F05-F1 | runtime | filter angka menerima `10.000.000`; chip menampilkan `Gaji (Rp) ≥ 10.000.000` | int, e2e | ✅ |
+
+Run: `npm test` 404/404, e2e 194/194 (2 sengaja dilewati), typecheck bersih. Bug baru: tidak ada. Temuan saat membangun:
+id form panel ringkasan (`ir-<region>-s`) bentrok dengan form simpan laporan, sehingga **Tampilkan** sempat mengirim
+form simpan laporan; semua form panel IR kini punya id unik. Filter tidak menerima angka berformat id-ID; kini memakai
+pengurai yang sama dengan form.
+

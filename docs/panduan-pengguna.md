@@ -642,6 +642,62 @@ dengan subtotalnya.
 **Unduhan.** CSV dan Excel diurutkan per kelompok yang sama dan tetap berisi kolom yang dipakai mengelompokkan; baris
 subtotal dan total tidak ikut diunduh.
 
+### Sorot dan ringkasan (highlight, group by, chart)
+
+Dua tombol lain di toolbar interactive report. Padanannya di APEX: *Actions → Format → Highlight* dan *Actions → Group
+By / Chart*. Seperti **Kelompok & total**, tidak perlu diatur di spec.
+
+#### Sorot baris atau sel
+
+**Sorot** mewarnai baris (atau satu sel) yang memenuhi syarat, misalnya gaji 10 juta ke atas.
+
+1. Klik **Sorot**.
+2. Isi **Kondisi pada** (kolom), **Syarat** (=, ≠, <, ≤, >, ≥, berisi, kosong, tidak kosong), dan **Bandingkan dengan**.
+   Angka boleh diketik seperti dibaca (`10.000.000`), tanggal `HH-BB-TTTT`.
+3. Pilih **Warna** (kuning, hijau, merah, biru) dan **Warnai**: *Seluruh baris* atau *Sel di kolom itu saja*.
+4. Klik **Sorot** (atau Enter).
+
+Hasilnya:
+
+- baris yang memenuhi syarat berwarna dengan garis tegas di tepi kiri; sorot sel memberi warna dan garis bawah pada
+  selnya saja;
+- warna bukan satu-satunya tanda: pembaca layar mendengar *Disorot: Gaji (Rp) ≥ 10.000.000* pada baris atau sel itu;
+- bila satu baris memenuhi beberapa sorotan, yang dibuat **lebih dulu** yang dipakai;
+- paling banyak 6 sorotan; setiap sorotan tampil sebagai chip berwarna (**Sorot baris: Gaji (Rp) ≥ 10.000.000**), klik
+  silangnya untuk menghapus;
+- unduhan CSV/Excel tidak berwarna.
+
+Nilai yang tidak cocok dengan kolomnya ditolak dengan alasan, mis. *Nilai sorotan Gaji (Rp) harus angka.* Filter juga
+kini menerima angka seperti dibaca (`10.000.000`), dan chip filter menampilkannya dengan titik ribuan.
+
+#### Ringkasan: tabel atau grafik per kelompok
+
+**Ringkasan** mengganti baris laporan dengan satu nilai per kelompok, misalnya *Jumlah Gaji per Departemen*.
+
+1. Klik **Ringkasan**.
+2. **Ringkas per**: kolom pengelompok (mis. *Departemen*).
+3. **Ukuran**: Banyaknya, Jumlah, Rata-rata, Minimum, atau Maksimum.
+4. **Yang dihitung**: kolom yang diukur. Untuk **Banyaknya**, pilih *(baris, untuk Banyaknya)* untuk menghitung baris.
+5. **Tampilkan sebagai**: *Tabel*, *Grafik batang*, atau *Grafik lingkaran*. Klik **Tampilkan**.
+
+| Bentuk | Urutan | Catatan |
+| --- | --- | --- |
+| Tabel | menurut kolom pengelompok | semua ukuran, termasuk minimum/maksimum tanggal |
+| Grafik batang | nilai terbesar di atas | hanya ukuran berupa angka |
+| Grafik lingkaran | nilai terbesar dulu; lebih dari 8 kelompok digabung jadi **Lainnya** | hanya ukuran berupa angka |
+
+Hal yang perlu diketahui:
+
+- Dihitung dari **semua baris yang lolos pencarian dan filter**. Ubah filter saat ringkasan terbuka, ringkasannya ikut
+  berubah.
+- Paling banyak 50 kelompok ditampilkan; sisanya disebut di bawah grafik.
+- Grafik punya **Tampilkan sebagai tabel** untuk angka persisnya; arahkan kursor ke batang untuk melihat nilainya.
+- **Kembali ke baris laporan** (atau silang pada chip **Ringkasan**) mengembalikan baris laporan.
+- Unduhan CSV/Excel tetap berisi baris laporan, bukan ringkasan.
+
+**Menyimpan.** Sorotan dan ringkasan ikut disimpan di **Laporan**. Laporan utama yang dibuka sebagai grafik membuat semua
+pengguna langsung melihat grafik itu.
+
 ### Interactive Grid (edit langsung di tabel)
 
 Interactive Grid menampilkan isi **satu tabel** yang bisa diubah langsung di selnya, tanpa membuka form per baris.
@@ -1489,6 +1545,8 @@ pengguna aplikasi (atau tombol SSO bila aplikasi memakai SSO).
 - **Atur ulang** mengembalikan tampilan awal. Pencarian, urutan, dan filter diingat selama sesi.
 - **Kelompok & total** mengelompokkan baris per kolom dan menampilkan jumlah, rata-rata, minimum, maksimum, atau
   banyaknya (lihat [Kelompok dan total](#kelompok-dan-total-control-break-agregat)).
+- **Sorot** mewarnai baris atau sel yang memenuhi syarat; **Ringkasan** menampilkan satu nilai per kelompok sebagai tabel
+  atau grafik (lihat [Sorot dan ringkasan](#sorot-dan-ringkasan-highlight-group-by-chart)).
 - **CSV** dan **Excel** mengunduh data sesuai filter dan urutan di layar.
 
 **Form**

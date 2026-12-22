@@ -690,3 +690,22 @@ di unduhan.
 Verifikasi: `npm test` 400/400 (+`test/ir-break.test.ts`), e2e 190/190 (2 sengaja dilewati; +IR-B1, IR-B2 × 2
 viewport), typecheck bersih. Screenshot `IR-break-1440/390.png`. Parity 81.8 (dari 81.2).
 
+## Paket B sesi 2: sorot dan ringkasan di Interactive Report (2026-12-22), done
+
+| bagian | isi |
+| --- | --- |
+| Sorot | `IrState.highlights` (`{ col, op, val, color, scope }`, maks 6). Syarat memakai operator filter (`condSql`, dipisah dari `filtered`); `buildQuery(..., { highlights: true })` menambah kolom boolean `rpx_h<i>` hanya untuk layar (unduhan tetap kolom developer). Baris `tr.r-hl--<warna>` dengan garis tepi, sel `td.r-hl--<warna>` dengan garis bawah; teks *Disorot: …* untuk pembaca layar; sorotan pertama yang menang. Warna = token `*-subtle` status (kuning/hijau/merah/biru) |
+| Ringkasan | `IrState.summary` (`{ by, fn, of, as }`). `summaryQuery`: satu kolom pengelompok, satu ukuran (count rows, atau AGGS atas kolom), maks 50 kelompok; tabel urut kelompok, grafik urut nilai. Grafik memakai `chartFigure` dari region chart (dipisah dari `renderChart`): batang atau lingkaran SVG tanpa skrip, dengan tabel alternatif. Grafik hanya untuk ukuran angka |
+| Panel | **Sorot** (Kondisi pada, Syarat, Bandingkan dengan, Warna, Warnai) dan **Ringkasan** (Ringkas per, Ukuran, Yang dihitung, Tampilkan sebagai). Label unik terhadap panel Filter. Chip untuk setiap sorotan (dengan contoh warna) dan ringkasan. Parameter `hc/ho/hv/hk/hs`, `rh`; `sb/sf/so/sa`, `rs` |
+| Filter | `checkCondition` dipakai filter dan sorotan; angka boleh diketik `10.000.000` (`numberFromId` dari form); chip memakai `conditionText` (angka dan tanggal seperti dibaca) |
+| Laporan | `ReportSettings` membawa `highlights` dan `summary`, diperiksa ulang saat dibaca |
+
+Lebih sulit dari perkiraan: form panel ringkasan semula ber-id `ir-<region>-s`, sama dengan form simpan laporan, sehingga
+tombol **Tampilkan** mengirim form simpan laporan ("Isi nama laporan…"). Semua form panel IR kini ber-id unik
+(`-brk`, `-agg`, `-hl`, `-sum`). Tes e2e dibuat tidak bergantung pada data yang diubah tes lain (urut gaji menurun;
+jumlah kelompok minimal).
+Yang belum: pivot, beberapa ukuran sekaligus di ringkasan, sorot di Interactive Grid.
+
+Verifikasi: `npm test` 404/404 (+`test/ir-highlight.test.ts`), e2e 194/194 (2 sengaja dilewati; +IR-H1, IR-H2 × 2
+viewport), typecheck bersih. Screenshot `IR-highlight-1440/390.png`, `IR-summary-1440/390.png`. Parity 82.9 (dari 81.8).
+

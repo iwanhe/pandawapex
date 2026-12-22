@@ -34,7 +34,7 @@ Dynamic Actions: show/hide/set value/refresh/submit,runtime,should,yes,yes,"DA1:
 Dynamic Action: execute server code (PL/pgSQL) dengan items to submit/return,runtime,should,yes,yes,"DA2: execute_server_code (kode tetap di server, dipanggil lewat POST …/:page/da dengan CSRF + form state bertanda tangan), items_to_submit dicek seperti submit, items_to_return termasuk display only, error menghentikan aksi berikutnya; refresh dengan items_to_submit"
 Page Designer: layout grid drag-drop,builder,should,yes,no,
 IR saved reports (private/public/default),regions,should,yes,yes,"F05: pribadi, publik, laporan utama (developer), default per pengguna, pilih kolom; belum di IG"
-IR control break + aggregate + highlight,regions,should,yes,partial,"B1: control break 2 tingkat, agregat jumlah/rata-rata/min/maks/banyaknya per kelompok dan total, ikut laporan tersimpan; highlight belum"
+IR control break + aggregate + highlight,regions,should,yes,yes,"B1: control break 2 tingkat, agregat jumlah/rata-rata/min/maks/banyaknya per kelompok dan total; B2: highlight baris/sel (4 warna, syarat seperti filter, teks untuk pembaca layar); semuanya ikut laporan tersimpan"
 Faceted search,regions,should,yes,no,
 Cards region,regions,should,yes,partial,"A1: cards dari SQL (judul, subjudul, isi, badge, ikon/inisial, link, 1-4 per baris); belum: gambar/media, aksi per kartu, pencarian"
 File upload item,items,should,yes,yes,"#36: item file ke kolom bytea (+ kolom nama dan MIME), batas ukuran dan tipe, tautan unduh. A2 sesi 4: kotak ""Hapus berkas tersimpan"" (item tidak wajib), wizard membuat item file untuk kolom bytea (kolom <nama>_nama/_mime dikenali). Belum: object storage"
@@ -48,7 +48,7 @@ Error handling function + pesan ramah,runtime,should,yes,partial,M1: halaman err
 Theme/template engine sendiri (page/region/report/button),ui,should,yes,partial,M1: template page/region/login/error di kode (design system rpx); belum bisa dipilih/diubah per app
 Translations berbasis text message,ui,should,yes,no,fitur 26.1; ID/EN untuk subsidiary
 Charts region,regions,could,yes,partial,"Pilot DEMO: bar & pie sebagai SVG dari server (tanpa library), tabel alternatif; jenis lain belum"
-IR chart view / group by / pivot,regions,could,yes,no,
+IR chart view / group by / pivot,regions,could,yes,partial,"B2: Ringkasan = group by satu kolom dengan satu ukuran (banyaknya/jumlah/rata-rata/min/maks) sebagai tabel, grafik batang, atau lingkaran, ikut filter dan laporan tersimpan; belum: beberapa ukuran sekaligus, pivot"
 Master-detail IG,regions,could,yes,yes,"A2 sesi 3: region interactive_grid dengan master {region, column}; pilihan baris master tersimpan di sesi, detail kembali ke halaman 1 saat master berganti; baris baru detail otomatis milik baris master; ubah/hapus baris master lain ditolak 409; wizard membuat master-detail dari foreign key"
 SQL Workshop: SQL Commands,sql workshop,could,yes,no,S17
 SQL Workshop: Object Browser,sql workshop,could,yes,no,S18

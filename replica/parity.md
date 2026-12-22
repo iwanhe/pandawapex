@@ -1,5 +1,9 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Paket B sesi 2 (2026-12-22, sorot dan ringkasan IR):** feature parity **82.9** (dari 81.8), must-have **30/30**.
+> *IR control break + aggregate + highlight* `partial` → `yes`; *IR chart view / group by / pivot* `no` → `partial`
+> (ringkasan satu ukuran sebagai tabel/batang/lingkaran; belum pivot dan beberapa ukuran sekaligus).
+
 > **Paket B sesi 1 (2026-12-22, control break dan agregat IR):** feature parity **81.8** (dari 81.2), must-have
 > **30/30**. *IR control break + aggregate + highlight* `no` → `partial` (highlight menyusul bersama tampilan chart/group by).
 

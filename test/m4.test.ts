@@ -31,7 +31,11 @@ describe('interactive report', () => {
       await b.open(`${env.base}/1?daftar__reset=1`);
       let r = await b.open(`${env.base}/1?daftar__fc=GAJI&daftar__fo=ge&daftar__fv=10000000`);
       assert.equal(rowsOf(r.body), 3);
-      assert.match(r.body, /Gaji \(Rp\) ≥ 10000000/);
+      assert.match(r.body, /Gaji \(Rp\) ≥ 10\.000\.000/, 'the chip shows the number the way it is read');
+      // the value may also be typed the way it is shown
+      r = await b.open(`${env.base}/1?daftar__rf=0`);
+      r = await b.open(`${env.base}/1?daftar__fc=GAJI&daftar__fo=ge&daftar__fv=10.000.000`);
+      assert.equal(rowsOf(r.body), 3);
       r = await b.open(`${env.base}/1?daftar__fc=TGL_MASUK&daftar__fo=lt&daftar__fv=01-01-2015`);
       assert.equal(rowsOf(r.body), 1, 'only Bambang (2012) is >= 10 jt and joined before 2015');
       r = await b.open(`${env.base}/1?daftar__rf=1`);
