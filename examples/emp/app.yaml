@@ -48,6 +48,7 @@ lovs:
 
 navigation:
   - { label: Karyawan, icon: users, page: 1 }
+  - { label: Cari karyawan, icon: search, page: 8 }
   - { label: Ringkasan, icon: layout-grid, page: 5 }
   - { label: Mutasi, icon: pencil, page: 4, authorization: pengelola_sdm }
   - { label: Edit cepat, icon: table, page: 6, authorization: pengelola_sdm }
@@ -512,3 +513,57 @@ pages:
         type: sql_not_exists
         expression: "select 1 from departemen where lower(nama) = lower(:NAMA) and deptno is distinct from :DEPTNO::int"
         error_msg: Nama departemen ini sudah dipakai.
+
+  # Faceted search: pilihan di kiri menyaring laporan di kanan; angka di sebelah setiap nilai = baris yang tersisa.
+  - page: 8
+    alias: cari
+    name: Cari karyawan
+    regions:
+      - static_id: saring
+        title: Saring
+        type: faceted_search
+        col_span: 3
+        filtered_region: hasil_cari
+        facets:
+          - { name: P8_CARI, label: Cari nama atau jabatan, type: search, columns: [NAMA, JABATAN] }
+          - { name: P8_DEPARTEMEN, label: Departemen, type: checkbox, column: DEPARTEMEN }
+          - { name: P8_STATUS, label: Status, type: radio, column: STATUS }
+          - name: P8_GAJI
+            label: Gaji (Rp)
+            type: range
+            column: GAJI
+            format: integer
+            ranges:
+              - { label: Di bawah 7 juta, to: "7000000" }
+              - { label: 7–10 juta, from: "7000000", to: "10000000" }
+              - { label: 10 juta ke atas, from: "10000000" }
+          - name: P8_MASUK
+            label: Tanggal masuk
+            type: range
+            column: TGL_MASUK
+            data_type: date
+            ranges:
+              - { label: Sebelum 2016, to: "2016-01-01" }
+              - { label: 2016–2020, from: "2016-01-01", to: "2021-01-01" }
+              - { label: 2021 dan sesudahnya, from: "2021-01-01" }
+      - static_id: hasil_cari
+        title: Karyawan
+        type: interactive_report
+        col_span: 9
+        new_row: false
+        page_size: 10
+        sort: { column: NAMA, dir: asc }
+        source:
+          sql: |
+            select k.empno, k.nama, k.jabatan, d.nama as departemen, k.tgl_masuk, k.gaji
+                 , case when k.aktif then 'Aktif' else 'Nonaktif' end as status
+            from karyawan k
+            left join departemen d on d.deptno = k.deptno
+        columns:
+          - { name: EMPNO, label: "No.", is_pk: true, data_type: number, link: { page: 2, items: { P2_EMPNO: "#EMPNO#" }, clear_cache: "2" } }
+          - { name: NAMA, label: Nama }
+          - { name: JABATAN, label: Jabatan }
+          - { name: DEPARTEMEN, label: Departemen }
+          - { name: TGL_MASUK, label: Tanggal masuk, data_type: date, format: date }
+          - { name: GAJI, label: Gaji (Rp), data_type: number, format: integer }
+          - { name: STATUS, label: Status }

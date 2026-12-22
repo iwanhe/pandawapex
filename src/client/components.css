@@ -401,6 +401,26 @@ a.r-list__row:focus-visible { outline-offset: -2px; }
 .r-facet legend { font-weight: 600; margin-bottom: var(--r-space-3); }
 .r-facet .r-choice { justify-content: space-between; width: 100%; padding: var(--r-space-2) 0; }
 .r-facet__count { margin-left: auto; font-size: var(--r-text-xs-size); color: var(--r-color-text-muted); }
+/* faceted search region: facet groups, counts, the "show more" list, from/to boxes */
+.r-facets__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--r-space-4); }
+.r-facets__total { margin: 0; font-weight: 600; }
+.r-facets__total:focus { outline: none; }
+.r-facets__total:focus-visible { outline: 2px solid var(--r-color-focus); outline-offset: 2px; }
+.r-facet { min-width: 0; }
+.r-facet legend, .r-facet__label { display: block; font-weight: 600; margin-bottom: var(--r-space-3); padding: 0; }
+.r-facet__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--r-space-4); }
+.r-facet > .r-facet__clear { display: inline-block; margin-top: var(--r-space-2); }
+.r-facet__clear { font-size: var(--r-text-sm-size); color: var(--r-color-accent); }
+.r-facet__options { display: flex; flex-direction: column; }
+.r-facet__option { min-height: 32px; }
+.r-facet__text { min-width: 0; overflow-wrap: anywhere; }
+.r-facet__more > summary { cursor: pointer; padding: var(--r-space-2) 0; color: var(--r-color-accent); font-size: var(--r-text-sm-size); }
+.r-facet__more > summary:focus-visible { outline: 2px solid var(--r-color-focus); outline-offset: 2px; }
+.r-facet__none { margin: 0; color: var(--r-color-text-muted); font-size: var(--r-text-sm-size); }
+.r-facet__range { display: grid; grid-template-columns: 1fr 1fr; gap: var(--r-space-3); margin-top: var(--r-space-3); }
+.r-facet__range .r-field { margin: 0; }
+.r-facets__apply { align-self: flex-start; }
+.r-facets .r-help { margin: 0 0 var(--r-space-3); }
 
 /* ---------- login page template ---------- */
 .r-login { min-height: 100vh; display: grid; place-items: center; padding: var(--r-space-6); background: var(--r-color-bg); }

@@ -1,3 +1,4 @@
+import { facetedSql, type FacetDef } from './facet-sql.ts';
 import type pg from 'pg';
 
 // In-memory application definition, loaded from rpx.* and cached per spec_hash.
@@ -68,6 +69,8 @@ export interface RegionDef {
    master: { region: string; column: string } | null;
    /** interactive_report: who may save private and public reports (same rules as grid operations) */
    reportSaving: { private: GridOpRule; public: GridOpRule };
+   /** faceted_search: the region it filters, its facets, and that region's own query (the facets' counts read it) */
+   filteredRegion: string | null; facets: FacetDef[]; facetBase: string | null;
 }
 export type GridOp = 'insert' | 'update' | 'delete';
 /** allowed = offered at all; authzId = and only for users this scheme allows */
@@ -254,6 +257,15 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
          gridOps: gridOps(r.attributes?.operations),
          reportSaving: reportSaving(r.attributes?.saved_reports),
          master: r.attributes?.master ?? null,
+         filteredRegion: r.attributes?.faceted?.filtered_region ?? null,
+         facets: (r.attributes?.faceted?.facets ?? []).map((f: any): FacetDef => ({
+            name: f.name, label: f.label ?? f.name, type: f.type, column: f.column ?? null, columns: f.columns ?? [],
+            dataType: f.data_type === 'date' ? 'date' : 'number', ranges: f.ranges ?? [], manual: f.manual ?? true,
+            lov: typeof f.lov === 'string' ? sharedByName.get(f.lov)?.lov ?? null
+               : f.lov ? { key: `facet:${r.static_id}.${f.name}`, static: f.lov.static, sql: f.lov.sql } : null,
+            order: f.order === 'count' ? 'count' : 'label', maxValues: f.max_values ?? 10, format: f.format ?? null, help: f.help ?? null,
+         })),
+         facetBase: null,
          columns: colsQ.filter(c => c.region_id === r.id).map(c => ({
             name: c.name, label: c.label, dataType: c.data_type, isPk: c.is_pk, hidden: c.hidden, link: c.link,
             searchable: c.searchable, sortable: c.sortable, format: c.format_mask,
@@ -263,6 +275,13 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
          buttons: buttons.filter(b => b.regionId === r.id),
          condition: r.condition, authzId: r.authz_scheme_id,
       }));
+      // a faceted search filters its region by wrapping that region's query once: the facet values are binds
+      for (const fs of regions.filter(x => x.type === 'faceted_search' && x.filteredRegion)) {
+         const t = regions.find(x => x.staticId === fs.filteredRegion);
+         if (!t?.source) continue;
+         fs.facetBase = t.source;
+         t.source = facetedSql(t.source, fs.facets);
+      }
       const page: PageDef = {
          id: p.id, no: p.page_no, alias: p.alias, name: p.name, title: p.title, requiresAuth: p.requires_auth,
          breadcrumbParent: p.attributes?.breadcrumb_parent ?? null, regions, items, buttons,

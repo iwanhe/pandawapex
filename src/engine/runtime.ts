@@ -7,6 +7,7 @@ import { Evaluator, runComputations } from './guard.ts';
 import { formatValue, renderInteractiveReport } from './ir.ts';
 import { renderChart } from './chart.ts';
 import { renderCollection } from './collection.ts';
+import { applyFacets, renderFacets } from './facets.ts';
 import { isGridRowProcess, renderGrid } from './grid.ts';
 import { absentMeansEmpty, checkValue, itemsHtml, postedValue, REMOVE_FILE, shownText, typeChecks, uploadProblem } from './items.ts';
 import { attrIf, html, raw, type SafeHtml } from './html.ts';
@@ -241,6 +242,8 @@ export async function renderPage(ctx: Ctx, page: PageDef, rs: RenderState): Prom
          if (await ev.allows(r)) shown.set(r.staticId, r);
          else dbg?.log(`region ${r.staticId}`, 'tidak tampil (otorisasi atau kondisi)');
       }
+      // facet values sent with this request apply before any region is drawn (the report and the counts read them)
+      await applyFacets(v, shown);
       // regions shown as tabs live inside their selector, not on the grid
       const inTabs = new Set(page.regions.filter(r => r.selector && r.selector.mode === 'tabs').flatMap(r => r.selector!.regions));
       for (const r of page.regions) {
@@ -480,6 +483,8 @@ async function renderRegion(v: View, r: RegionDef, inTabs = false): Promise<Safe
    } else if (r.type === 'interactive_grid') {
       body = await renderGrid(v, r);
       flush = true;
+   } else if (r.type === 'faceted_search') {
+      body = await renderFacets(v, r);
    } else if (r.type === 'dynamic_content') {
       const content = await dynamicContent(v, r);
       body = r.items.length ? html`${content}<div class="r-form">${await itemsHtml(v, r.items)}</div>` : content;

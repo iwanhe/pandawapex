@@ -299,7 +299,7 @@ describe('page designer (B5)', () => {
       const s = await spec();
       assert.equal(s.name, 'Data Karyawan KCSI');
       assert.deepEqual(s.substitutions, { COMPANY: 'KCSI', KOTA: 'Kudus' });
-      assert.equal(s.pages.length, 7, 'pages are untouched');
+      assert.equal(s.pages.length, 8, 'pages are untouched');
       const bad = await dev.post('/builder/apps/emp/properties', { ...formFields((await dev.get('/builder/apps/emp/properties')).body), 'f.home_page': '404' });
       assert.equal(bad.statusCode, 422);
       assert.match(bad.body, /Perubahan tidak dapat disimpan/);
@@ -385,6 +385,20 @@ describe('page designer (B5)', () => {
       assert.doesNotMatch(m.body, /<option value="grid_tim"/, 'a grid is not its own master');
       const saved = await edit(6, `process:${proc}`, { 'f.region': 'grid_karyawan' });
       assert.equal(saved.statusCode, 303, saved.body.slice(0, 800));
+   });
+
+   test('B3: a faceted search picks the region it filters from the page; facets are YAML; a wrong facet is refused', async () => {
+      const regs = (await spec()).pages.find(x => x.page === 8)!.regions!;
+      const fs = regs.findIndex(r => r.static_id === 'saring');
+      const r = await dev.get(`${P(8)}?node=region:${fs}`);
+      assert.match(r.body, /<option value="faceted_search" selected>faceted_search<\/option>/);
+      assert.match(r.body, /name="f\.filtered_region"[^>]*><option value="">\(tidak ada\)<\/option><option value="hasil_cari" selected>hasil_cari \(/);
+      assert.doesNotMatch(r.body, /<option value="saring"/, 'a faceted search does not filter itself');
+      assert.match(r.body, /<textarea[^>]*name="f\.facets"[^>]*>- name: P8_CARI/);
+      assert.match(r.body, /Region yang disaring/);
+      const bad = await edit(8, `region:${fs}`, { 'f.facets': '[{ name: P8_X, type: checkbox }]' });
+      assert.equal(bad.statusCode, 422);
+      assert.match(bad.body, /facet P8_X: a checkbox facet needs column/);
    });
 
    test('A2 sesi 1: a grid column shows how its cell is edited; a select without a list is refused', async () => {

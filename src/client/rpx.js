@@ -186,6 +186,65 @@
   });
 
   // ---------------------------------------------------------------------------
+  // Faceted search: ticking a value (or pressing Terapkan / Enter in a box) reloads the facets and the region they
+  // filter, without reloading the page. The server applies the values and redirects to the clean page URL.
+  // ---------------------------------------------------------------------------
+  const facetLoad = async (url, fsId, targetId) => {
+    const fs = document.getElementById(fsId);
+    const target = document.getElementById(targetId);
+    if (!fs) { window.location.href = url; return; }
+    // where the keyboard was, to put it back on the same control in the new markup
+    const a = document.activeElement;
+    const was = a && fs.contains(a) ? { id: a.id, name: a.getAttribute('name'), value: a.value } : null;
+    for (const el of [fs, target]) if (el) el.setAttribute('aria-busy', 'true');
+    try {
+      const res = await fetch(url, { credentials: 'same-origin' });
+      if (sessionEnded(res)) return;
+      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      const freshFs = doc.getElementById(fsId);
+      const freshTarget = target ? doc.getElementById(targetId) : null;
+      if (!res.ok || !freshFs || (target && !freshTarget)) throw new Error('reload');
+      fs.replaceWith(freshFs);
+      if (target) target.replaceWith(freshTarget);
+      document.dispatchEvent(new Event('rpx:region-replaced'));
+      // a value by its name and value (the list may have changed order), any other control by its id
+      let back = was && was.name ? [...freshFs.querySelectorAll('input[data-facet]')].find(x => x.getAttribute('name') === was.name && x.value === was.value) || null : null;
+      if (!back && was && was.id) back = document.getElementById(was.id);
+      const to = back || freshFs.querySelector('[data-facets-status]');
+      if (to) { if (!back) to.setAttribute('tabindex', '-1'); to.focus(); }
+      const st = freshFs.querySelector('[data-facets-status]');
+      if (st) announce(st.textContent);
+    } catch { window.location.href = url; }
+  };
+  document.addEventListener('submit', (e) => {
+    const f = e.target;
+    if (!f.matches('form[data-facets]')) return;
+    e.preventDefault();
+    const url = new URL(f.getAttribute('action') || window.location.href, window.location.href);
+    url.hash = '';
+    for (const [k, val] of new FormData(f)) url.searchParams.append(k, String(val));
+    facetLoad(url.href, f.getAttribute('data-facets'), f.getAttribute('data-facets-target'));
+  });
+  document.addEventListener('change', (e) => {
+    const el = e.target;
+    if (!el.matches || !el.matches('input[data-facet]')) return;
+    const f = el.form;
+    if (!f || !f.matches('form[data-facets]')) return;
+    // a fixed range replaces what was typed in the from/to boxes of the same facet
+    if (el.type === 'radio') for (const m of document.querySelectorAll('input[data-facet-manual]')) if (m.getAttribute('data-facet-manual') === el.getAttribute('data-facet')) m.value = '';
+    if (f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+  });
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-facets-link]');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+    const fs = a.closest('section.r-region');
+    const form = fs && document.querySelector('form[data-facets="' + fs.id + '"]');
+    if (!form) return;
+    e.preventDefault();
+    facetLoad(a.href, fs.id, form.getAttribute('data-facets-target'));
+  });
+
+  // ---------------------------------------------------------------------------
   // Items. Cascading lists: when a parent item changes, the server re-renders the child field
   // (GET .../field/:item with the parents' current values) and the child's value is cleared.
   // Popup LOV: a search dialog over GET .../lov/:item?q=&p=; it stores the return value and shows the display value.

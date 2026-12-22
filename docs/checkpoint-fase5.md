@@ -204,3 +204,5 @@ git push origin fase5-checkpoint
 | #42 | Catatan bagian E: report dan grid dari wizard tidak lagi menampilkan kolom nama dan tipe berkas (mis. `foto_nama`, `foto_mime`). Di Page Designer, **Region** pada proses dan validasi serta **Grid master** dipilih dari daftar region halaman, tidak diketik. Tidak ada migrasi; berlaku untuk halaman wizard yang dibuat setelah pembaruan |
 | #43 | **Paket B sesi 1**: **Kelompok & total** di Interactive Report: control break sampai 2 tingkat, agregat (jumlah, rata-rata, minimum, maksimum, banyaknya) per kelompok dan total, ikut laporan tersimpan. Tidak ada migrasi |
 | #44 | **Paket B sesi 2**: **Sorot** (warnai baris atau sel yang memenuhi syarat) dan **Ringkasan** (satu nilai per kelompok sebagai tabel, grafik batang, atau lingkaran) di Interactive Report; filter menerima angka seperti dibaca (`10.000.000`). Tidak ada migrasi |
+| #45 | **Paket B sesi 3**: **faceted search**. Region `faceted_search` di samping laporan: facet checkbox, radio, rentang (pilihan tetap atau isian dari-sampai), dan cari teks, dengan jumlah baris per nilai. Contoh emp halaman 8 **Cari karyawan**. Tidak ada migrasi |
+

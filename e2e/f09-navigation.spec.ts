@@ -63,7 +63,7 @@ test.describe('F09 navigation & session state', () => {
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await toggle.click();
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      await expect(page.getByRole('navigation', { name: 'Navigasi utama' }).getByRole('link', { name: 'Karyawan' })).toBeInViewport();
+      await expect(page.getByRole('navigation', { name: 'Navigasi utama' }).getByRole('link', { name: 'Karyawan', exact: true })).toBeInViewport();
       await page.keyboard.press('Escape');
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await expect(toggle).toBeFocused();

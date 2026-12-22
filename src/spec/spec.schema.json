@@ -132,10 +132,26 @@
           "additionalProperties": false,
           "description": "file item: the upload is stored in source.column (bytea); optionally the file name and MIME type in other columns of the same table",
           "properties": {
-            "filename_column": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "description": "column (text) for the uploaded file name; also shown as the download link" },
-            "mime_column": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "description": "column (text) for the MIME type the browser sent" },
-            "max_size_kb": { "type": "integer", "minimum": 1, "maximum": 20480, "description": "largest file accepted, in KB (default 2048 = 2 MB; at most 20 MB)" },
-            "accept": { "type": "string", "description": "accepted types, as in the HTML accept attribute: .pdf,.png or image/*" }
+            "filename_column": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+              "description": "column (text) for the uploaded file name; also shown as the download link"
+            },
+            "mime_column": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+              "description": "column (text) for the MIME type the browser sent"
+            },
+            "max_size_kb": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20480,
+              "description": "largest file accepted, in KB (default 2048 = 2 MB; at most 20 MB)"
+            },
+            "accept": {
+              "type": "string",
+              "description": "accepted types, as in the HTML accept attribute: .pdf,.png or image/*"
+            }
           }
         },
         "help": {
@@ -397,7 +413,8 @@
             "cards",
             "region_selector",
             "dynamic_content",
-            "interactive_grid"
+            "interactive_grid",
+            "faceted_search"
           ]
         },
         "template": {
@@ -592,6 +609,19 @@
             "public": {
               "$ref": "#/definitions/gridOperation"
             }
+          }
+        },
+        "filtered_region": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,59}$",
+          "description": "faceted_search: static_id of the region on this page whose rows the facets filter (interactive_report, classic_report, cards, content_row, list from SQL, chart)"
+        },
+        "facets": {
+          "type": "array",
+          "minItems": 1,
+          "description": "faceted_search: the facets, in the order shown",
+          "items": {
+            "$ref": "#/definitions/facet"
           }
         }
       }
@@ -1267,6 +1297,114 @@
         },
         "condition": {
           "$ref": "#/definitions/condition"
+        }
+      }
+    },
+    "facet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "type"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^P[0-9]+_[A-Z0-9_]+$",
+          "description": "like an item name (P8_F_DEPARTEMEN): the facet's value is kept in session state under this name and can be read as a bind"
+        },
+        "label": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "checkbox",
+            "radio",
+            "range",
+            "search"
+          ],
+          "description": "checkbox = several values; radio = one value; range = from-to (number or date); search = text in the columns named"
+        },
+        "column": {
+          "type": "string",
+          "description": "checkbox, radio, range: the column of the filtered region's query"
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "description": "search: the columns searched"
+        },
+        "data_type": {
+          "enum": [
+            "number",
+            "date"
+          ],
+          "description": "range: number (default) or date"
+        },
+        "ranges": {
+          "type": "array",
+          "minItems": 1,
+          "description": "range: fixed choices, from <= value < to (leave out from or to for an open end)",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "manual": {
+          "type": "boolean",
+          "description": "range: also offer from/to boxes to type into (default true; from <= value <= to)"
+        },
+        "lov": {
+          "oneOf": [
+            {
+              "$ref": "#/definitions/lov"
+            },
+            {
+              "$ref": "#/definitions/lovName"
+            }
+          ],
+          "description": "checkbox, radio: display values for the column's values"
+        },
+        "order": {
+          "enum": [
+            "label",
+            "count"
+          ],
+          "description": "checkbox, radio: order of the values (default label)"
+        },
+        "max_values": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "checkbox, radio: values shown before 'Tampilkan semua' (default 10)"
+        },
+        "format": {
+          "enum": [
+            "number",
+            "integer",
+            "date"
+          ],
+          "description": "how values are shown"
+        },
+        "help": {
+          "type": "string"
         }
       }
     }

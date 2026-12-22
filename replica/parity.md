@@ -1,5 +1,9 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Paket B sesi 3 (2026-12-22, faceted search):** feature parity **84.2** (dari 82.9), must-have **30/30**.
+> *Faceted search* `no` → `yes` (checkbox, radio, range, search dengan jumlah baris per nilai; menyaring interactive report,
+> classic report, kartu, content row, list, atau grafik). Belum: facet select list/switch/star rating, chip facet di laporan.
+
 > **Paket B sesi 2 (2026-12-22, sorot dan ringkasan IR):** feature parity **82.9** (dari 81.8), must-have **30/30**.
 > *IR control break + aggregate + highlight* `partial` → `yes`; *IR chart view / group by / pivot* `no` → `partial`
 > (ringkasan satu ukuran sebagai tabel/batang/lingkaran; belum pivot dan beberapa ukuran sekaligus).
