@@ -10,8 +10,9 @@ Clean-room: dibangun dari dokumentasi publik dan pengamatan perilaku, tanpa kode
 > visual (wizard dari tabel, Page Designer, akun, ekspor/impor). Baru di checkpoint 5: **format isian id-ID**
 > (`7.250.000`, `13-12-2026`), **upload berkas**, **toolbar developer dan log debug**, dan **laporan tersimpan** di
 > Interactive Report. Semua 30 must-have terpenuhi; feature parity 81.2/100.
-> Sesudahnya: kelompok & total, sorot, ringkasan/grafik di Interactive Report, **faceted search**, dan **activity log**.
-> Belum ada: collections, error handling function per aplikasi, terjemahan, drag-drop tata letak ([daftar lengkap](docs/checkpoint-fase5.md#yang-belum-ada)).
+> Sesudahnya: kelompok & total, sorot, ringkasan/grafik di Interactive Report, **faceted search**, **activity log**, dan
+> **collections** (`rpx_rt.collection_*`, padanan APEX_COLLECTION).
+> Belum ada: error handling function per aplikasi, terjemahan, drag-drop tata letak ([daftar lengkap](docs/checkpoint-fase5.md#yang-belum-ada)).
 
 ## Mulai dari sini
 
@@ -122,6 +123,7 @@ SSO (Microsoft Entra ID / Google Workspace / IdP OIDC lain): lihat [replica/back
 - **Form wajib punya primary key** (tidak ada ROWID di PostgreSQL). Tandai item PK dengan `source: { column: ..., pk: true }`.
 - **Proses `form_dml`**: tombol bernama `DELETE` atau `HAPUS` menghapus baris. Tombol lain menyisipkan baris bila PK kosong, atau memperbarui bila PK terisi.
 - **Kode PL/pgSQL** ditulis sebagai isi blok (boleh dengan `declare ... begin ... end;`). Baca item dengan `:P1_X`, tulis dengan `perform rpx_rt.set_item('P1_X', nilai)`.
+- **Collection** (padanan APEX_COLLECTION): `rpx_rt.collection_create('KERANJANG')`, `rpx_rt.collection_add('KERANJANG', jsonb_build_object(...))`, baca dengan `select ... from rpx_rt.collections where collection_name = 'KERANJANG'`. Per sesi; lihat [panduan](docs/panduan-pengguna.md#collections-daftar-sementara-per-sesi).
 - Nama item `P{halaman}_NAMA`, huruf besar, unik per aplikasi. `rpx app check file.yaml` memvalidasi tanpa database.
 - **Otorisasi**: definisikan sekali di `authorization:` (mis. `type: group_member, source: SDM`), lalu pasang dengan `authorization: <nama>` di page, region, item, tombol, atau entri menu. Link dan tombol ke page yang tidak boleh dibuka otomatis disembunyikan. Grup berasal dari `rpx user add --group` atau klaim grup SSO.
 - **Computations**: app (`on_new_session`, `after_authentication`, `before_header`) dan page (`before_header` setelah form init, `after_submit` sebelum validasi). Tipe `plpgsql_fn` adalah isi fungsi dengan `return ...;`.

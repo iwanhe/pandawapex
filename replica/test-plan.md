@@ -686,3 +686,24 @@ Run: `npm test` 419/419, e2e 200/200 (2 sengaja dilewati), typecheck bersih. Bug
 dengan bentuk lain yang tidak pernah diisi; migrasi `0013` menggantinya bila kosong (bila berisi, disimpan sebagai
 `activity_log_0001`).
 
+
+## Paket B runtime sesi 2: collections (2026-12-22)
+
+Tes: `test/collections.test.ts` (int, 8), jumlah halaman contoh di `test/spec.test.ts`, `test/b4.test.ts`,
+`test/b5.test.ts` (emp kini 9 halaman), dan `e2e/collections.spec.ts` (COL-H1; desktop + mobile). Contoh: emp halaman 9
+**Usulan gaji**.
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| COL-A1 | API | buat, tambah (jsonb dan `c001`..), baca lewat view, ubah seluruhnya, ubah satu atribut, hapus anggota, kosongkan, hapus; nama tanpa beda huruf; `seq_id` lanjut dari nomor tertinggi | int | ✅ |
+| COL-A2 | API | pesan jelas: sudah ada, belum ada, nama tidak sah, bukan objek, lebih dari 64 KB, lebih dari 50 nilai, anggota tidak ada, atribut kosong | int | ✅ |
+| COL-A3 | keamanan | `collection_create_from_query` berjalan sebagai role workspace: tabel aplikasi bisa, `rpx.app_users` ditolak | int | ✅ |
+| COL-S1 | keamanan | sesi lain tidak melihat collection (view dan fungsi); tanpa sesi atau sesi palsu ditolak; tabel `rpx.collection*` tidak bisa dibaca/ditulis role workspace; sesi dihapus → collection hilang | int | ✅ |
+| COL-B1 | regresi | BUG-016: `set_item` dengan `null` hanya mengosongkan item itu | int | ✅ |
+| COL-H2 | runtime | emp hal. 9: tambah dua usulan (`7,5` diterima), tambah karyawan yang sama mengganti usulannya, jumlah dan total benar, hapus satu, ajukan → tabel `usulan_gaji`, daftar kosong; ajukan kosong ditolak; validasi persen; daftar pengguna lain terpisah | int | ✅ |
+| COL-H3 | sesi | keluar menghapus collection; `tamu` tidak boleh membuka halaman 9 (403) | int | ✅ |
+| COL-D1 | toolbar | **Session** menampilkan collection, jumlah, dan isi anggota | int | ✅ |
+| COL-H1 | browser | pilih karyawan lewat popup LOV dengan keyboard, tambah, ganti, ajukan semua, ajukan kosong ditolak; axe | e2e | ✅ |
+
+Run: `npm test` 427/427, e2e 202/202 (2 sengaja dilewati), typecheck bersih. Bug baru: BUG-015 (S1, terbuka, sudah ada sebelum PR ini) dan BUG-016 (S3,
+diperbaiki dengan tes).

@@ -18,6 +18,8 @@ Hanya yang sudah direproduksi. Run: 2026-11-13, Chrome (system) 1440px & 390px, 
 | BUG-012 | S3 | Region atau item dengan lebar kolom 1, 2, 5, 7, 10, atau 11 menyusut jadi satu kolom grid | fixed in PR #29 |
 | BUG-013 | S3 | Wizard Tambah halaman: jenis Kartu dengan Query SQL tidak memunculkan kotak query | fixed in PR #35 |
 | BUG-014 | S3 | Pilihan baris grid master (dan pencarian/halaman grid) terbawa ke halaman lain yang memakai static ID sama | fixed in PR #36 |
+| BUG-015 | S1 | Kode PL/pgSQL developer bisa `reset role` dan berjalan sebagai user login server (superuser) | **open** |
+| BUG-016 | S3 | `rpx_rt.set_item('P1_X', null)` mengosongkan semua item yang diubah di blok yang sama | fixed in PR #47 |
 
 Tidak ada S1/S2 yang terbuka.
 
@@ -257,6 +259,47 @@ Actual: halaman B langsung memilih Keuangan; pencarian, urutan, dan halaman grid
 Evidence: browser bawaan Claude desktop; `test/grid-master.test.ts` "the same static ids on another page keep their own selection".
 Suspected cause: kunci state sesi hanya memakai static ID (`__gsel_<sid>`, `__ir_<sid>`), padahal static ID unik per halaman, bukan per aplikasi.
 Status: fixed in PR #36. Kunci kini `__gsel_<halaman>_<sid>`, `__gmaster_<halaman>_<sid>`, `__ir_<halaman>_<sid>`.
+
+### BUG-015: Kode PL/pgSQL developer bisa keluar dari role workspace
+
+- Severity: S1 (lubang keamanan: developer satu workspace bisa membaca dan mengubah data workspace lain, hash kata sandi
+  semua akun, dan, karena server login sebagai `postgres`, menjalankan perintah OS lewat `COPY ... TO PROGRAM`)
+- Flow / case: keamanan kode developer / ditemukan saat merancang collections (Paket B runtime sesi 2)
+- Screen: semua kode PL/pgSQL halaman (proses, validasi fungsi, dynamic action *execute server code*, dynamic content)
+- Build: `89d7f43`
+
+Steps
+1. Di database uji, sebagai user login server: `create role tmp_a nologin; begin; set local role tmp_a;`
+2. `do $$ begin reset role; raise notice '%', current_user; end $$;`
+
+Expected: kode tetap berjalan sebagai `tmp_a` (role workspace), atau `reset role` ditolak.
+Actual: `NOTICE: after reset: postgres`. Kode selanjutnya berjalan sebagai user login server.
+Evidence: psql di lingkungan sesi Claude, 2026-12-22.
+Suspected cause: engine memakai satu pool koneksi yang login sebagai user server (di laptop dan Docker: `postgres`), lalu
+`set local role ws_<workspace>` sebelum kode developer. `SET ROLE` di PostgreSQL selalu bisa dibatalkan dengan
+`RESET ROLE` atau `SET ROLE NONE` oleh kode yang berjalan di koneksi itu.
+Perbaikan yang diusulkan: kode developer berjalan di koneksi yang login langsung sebagai role workspace (role `ws_*`
+mendapat `LOGIN` dan kata sandi acak yang disimpan engine), sehingga `reset role` kembali ke role workspace itu sendiri;
+server tidak lagi login sebagai superuser. Dikerjakan sebagai PR tersendiri.
+Sementara: hanya beri akun developer kepada orang yang dipercaya penuh; jangan pakai instalasi ini untuk banyak tim.
+Status: open.
+
+### BUG-016: `set_item` dengan nilai null mengosongkan semua item blok itu
+
+- Severity: S3 (perubahan item lain di blok yang sama hilang diam-diam; jalan lain: isi `''` bukan `null`)
+- Flow / case: proses PL/pgSQL / ditemukan saat membangun contoh emp halaman 9
+- Screen: semua kode PL/pgSQL yang memanggil `rpx_rt.set_item`
+- Build: `89d7f43`
+
+Steps
+1. Proses PL/pgSQL: `perform rpx_rt.set_item('P9_EMPNO', null); perform rpx_rt.set_item('P9_PERSEN', null);`
+2. Kirim halaman.
+
+Expected: kedua item kosong.
+Actual: kedua item tetap berisi nilai lama; item lain yang diisi `set_item` di blok yang sama juga tidak tersimpan.
+Evidence: `test/collections.test.ts` "BUG-016: set_item with null empties that item only".
+Suspected cause: `jsonb_set` bersifat *strict*: dengan nilai `null` hasilnya `null`, sehingga seluruh peta item menjadi kosong.
+Status: fixed in PR #47 (migrasi `0014`): nilai `null` menjadi JSON `null`, hanya item itu yang dikosongkan.
 
 ## To check (belum direproduksi sebagai bug)
 

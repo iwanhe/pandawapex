@@ -10,7 +10,7 @@ import { migrate } from './commands.ts';
 // another server loses every grant to ws_<workspace> and rpx_engine; the roles file closes that gap.
 
 /** Session data is not worth keeping and holds secrets (CSRF tokens, checksum salts). The tables are restored empty. */
-const NO_DATA = ['rpx.sessions', 'rpx.session_state', 'rpx.collections', 'rpx.debug_messages', 'rpx.dev_sessions'];
+const NO_DATA = ['rpx.sessions', 'rpx.session_state', 'rpx.collections', 'rpx.collection_members', 'rpx.debug_messages', 'rpx.dev_sessions'];
 const DB_NAME = /^[a-z_][a-z0-9_]{0,62}$/;
 
 export interface BackupResult { dump: string; roles: string; bytes: number; removed: string[] }

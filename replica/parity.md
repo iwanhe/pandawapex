@@ -1,5 +1,10 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Paket B runtime sesi 2 (2026-12-22, collections):** feature parity **87.0** (dari 85.6), must-have **30/30**.
+> *Collections* `no` → `yes` (per sesi, `rpx_rt.collection_*`, view `rpx_rt.collections`). Sisa *should* runtime: error
+> handling function per aplikasi. Temuan keamanan BUG-015 (S1, terbuka) belum memengaruhi angka parity, tetapi harus
+> ditutup sebelum dipakai banyak tim.
+
 > **Paket B runtime sesi 1 (2026-12-22, activity log):** feature parity **85.6** (dari 84.2), must-have **30/30**.
 > *Activity log* `no` → `yes` (setiap permintaan semua pengguna, halaman Aktivitas di builder). Sisa *should* runtime:
 > collections, error handling function per aplikasi.

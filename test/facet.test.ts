@@ -186,18 +186,18 @@ describe('faceted search: other regions and options', () => {
    before(async () => {
       const { readFileSync } = await import('node:fs');
       const emp = readFileSync(new URL('../examples/emp/app.yaml', import.meta.url), 'utf8');
-      // page 9: a classic report filtered by department number shown with the shared LOV, most rows first, 2 at once
+      // page 19: a classic report filtered by department number shown with the shared LOV, most rows first, 2 at once
       env2 = await setup(`${emp}
-  - page: 9
+  - page: 19
     name: Per departemen
     regions:
       - static_id: fs
         type: faceted_search
-        filtered_region: daftar9
+        filtered_region: daftar19
         col_span: 4
         facets:
-          - { name: P9_DEPT, label: Departemen, type: checkbox, column: deptno, lov: DEPARTEMEN, order: count, max_values: 2 }
-      - static_id: daftar9
+          - { name: P19_DEPT, label: Departemen, type: checkbox, column: deptno, lov: DEPARTEMEN, order: count, max_values: 2 }
+      - static_id: daftar19
         type: classic_report
         col_span: 8
         new_row: false
@@ -210,16 +210,16 @@ describe('faceted search: other regions and options', () => {
    test('display values from the LOV, ordered by count, extra values behind "Tampilkan N lainnya"; a classic report follows', async () => {
       const b = new Browser(env2);
       await b.login('iwan');
-      const p = await b.open(`${env2.base}/9`);
+      const p = await b.open(`${env2.base}/19`);
       assert.equal(p.statusCode, 200, p.body.slice(0, 500));
-      const shown = [...p.body.matchAll(/name="fs__P9_DEPT" value="(\d+)"[^>]*>\s*<span class="r-facet__text">([^<]+)<\/span>\s*<span class="r-facet__count">(\d+)/g)].map(m => [m[2], Number(m[3])]);
+      const shown = [...p.body.matchAll(/name="fs__P19_DEPT" value="(\d+)"[^>]*>\s*<span class="r-facet__text">([^<]+)<\/span>\s*<span class="r-facet__count">(\d+)/g)].map(m => [m[2], Number(m[3])]);
       assert.equal(shown.length, 4);
       assert.deepEqual(shown.map(x => x[1]), [2, 2, 2, 1], 'most rows first');
       assert.ok(shown.every(x => !/^\d+$/.test(String(x[0]))), 'names from the LOV, not numbers');
       assert.match(p.body, /<summary>Tampilkan 2 lainnya<\/summary>/);
-      const keu = /name="fs__P9_DEPT" value="(\d+)"[^>]*>\s*<span class="r-facet__text">Keuangan</.exec(p.body)![1];
-      const f = await b.open(`${env2.base}/9?fs__go=1&fs__P9_DEPT=${keu}`);
-      const rows = [...f.body.slice(f.body.indexOf('id="daftar9"')).matchAll(/<tr><td>([^<]+)<\/td>/g)].map(m => m[1]);
+      const keu = /name="fs__P19_DEPT" value="(\d+)"[^>]*>\s*<span class="r-facet__text">Keuangan</.exec(p.body)![1];
+      const f = await b.open(`${env2.base}/19?fs__go=1&fs__P19_DEPT=${keu}`);
+      const rows = [...f.body.slice(f.body.indexOf('id="daftar19"')).matchAll(/<tr><td>([^<]+)<\/td>/g)].map(m => m[1]);
       assert.deepEqual(rows, ['Maria Ulfa', 'Rina Kartikasari']);
       assert.match(f.body, /<p class="r-facets__total" data-facets-status>2 hasil<\/p>/);
    });

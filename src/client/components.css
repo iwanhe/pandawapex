@@ -662,6 +662,8 @@ body:has(.r-devbar) .r-main { padding-bottom: calc(2 * var(--r-control-h-md) + v
 .r-devbar .r-btn[aria-pressed="true"] { color: var(--r-color-text); background: var(--r-color-warning-subtle); }
 .r-devpage { max-width: 72rem; margin: 0 auto; padding: var(--r-space-6) var(--r-space-4); }
 .r-devpage code, .r-debug__msg { word-break: break-word; }
+.r-devpage__sub { font-size: var(--r-text-md-size); line-height: var(--r-text-md-line); font-weight: var(--r-text-md-weight); margin: var(--r-space-4) 0 var(--r-space-2); }
+.r-devpage__sub:first-child { margin-top: 0; }
 .r-debug__msg { margin: 0; white-space: pre-wrap; font-family: var(--r-font-mono); font-size: var(--r-text-sm-size); }
 /* builder: activity of an application */
 .r-act__error { max-width: 40ch; overflow-wrap: anywhere; color: var(--r-color-text-muted); font-size: var(--r-text-sm-size); }

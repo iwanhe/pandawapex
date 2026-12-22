@@ -589,6 +589,14 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const keys = [...session.state.keys()];
       const visible = keys.filter(k => !k.startsWith('__'));
       const owner = (k: string) => appDef.itemsByName.get(k)?.page;
+      const cols = await opts.pool.query<{ name: string; count: number; members: { seq: number; data: string }[] | null }>(
+         `select c.collection_name as name
+               , (select count(*)::int from rpx.collection_members m where m.session_id = c.session_id and m.collection_name = c.collection_name) as count
+               , (select json_agg(json_build_object('seq', f.seq_id, 'data', f.data::text) order by f.seq_id)
+                    from (select seq_id, data from rpx.collection_members m
+                           where m.session_id = c.session_id and m.collection_name = c.collection_name
+                           order by seq_id limit 20) f) as members
+            from rpx.collections c where c.session_id = $1 order by c.collection_name`, [session.id]);
       reply.header('Cache-Control', 'no-store');
       return html(reply, sessionStatePage({
          appName: appDef.name, pageNo: page.no, backHref: `${appBase(appDef)}/${page.no}`,
@@ -599,6 +607,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
             { title: 'Item aplikasi dan lainnya', rows: rows(visible.filter(k => typeof owner(k) !== 'number')) },
          ],
          internal: keys.length - visible.length,
+         collections: cols.rows.map(r => ({ name: r.name, count: r.count, members: r.members ?? [] })),
       }).value);
    });
 
