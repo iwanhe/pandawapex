@@ -1,5 +1,9 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Paket B runtime sesi 3 (2026-12-23, penanganan error):** feature parity **87.7** (dari 87.0), must-have **30/30**.
+> *Error handling function + pesan ramah* `partial` → `yes`. Semua *should* runtime selesai; sisa *should*: terjemahan,
+> theme per aplikasi, drag-drop Page Designer, kunci halaman, kartu dan content row lengkap.
+
 > **BUG-015 ditutup (2026-12-22, PR #48):** kode developer login sebagai role workspace. Parity tetap **87.0**,
 > must-have **30/30**; tidak ada lagi S1/S2 terbuka.
 

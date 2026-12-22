@@ -784,3 +784,21 @@ jadi tes pembaruan kata sandi hanya memeriksa penolakan bila server memang memer
 
 Verifikasi: `npm test` 432/432 (+`test/workspace-login.test.ts`, 5; `test/deploy.test.ts` engine sebagai `rpx_engine`
 tetap lulus), e2e 202/202 (2 sengaja dilewati), typecheck bersih. Tidak ada perubahan tampilan.
+
+## Paket B runtime sesi 3: penanganan error per aplikasi, versi alamat aset (2026-12-23), done
+
+| bagian | isi |
+| --- | --- |
+| Spec | `error_handling:` di tingkat aplikasi: `constraints` (nama constraint → pesan), `function` (badan fungsi PL/pgSQL yang mengembalikan pesan atau null), `hide_database_messages`. Disimpan di `rpx.applications.error_handling` (migrasi `0016`); ekspor bolak-balik; Properti aplikasi menampilkannya sebagai YAML dengan bantuan |
+| Engine | `errors.ts` `userMessage()`: constraint → fungsi → bawaan/kode referensi. Fungsi menerima kesalahan lewat `rpx_rt.error()` (jsonb: code, message, detail, hint, constraint, table, column, schema, component, page, request) dan berjalan di savepoint yang selalu dibatalkan (batas 3 detik). Dipakai di proses halaman (setelah rollback, transaksi tersendiri), simpan grid dan proses per baris (di savepoint baris), dan dynamic action *execute server code* |
+| Tampilan | pesan tertangani: judul **Data belum tersimpan.** (atau `error_msg` proses), isi pesan dari spec. `hide_database_messages`: kode referensi 8 karakter, pesan asli ke log server dan log debug; `raise exception` (P0001) tetap tampil |
+| Contoh emp | `departemen_nama_key`, `karyawan_gaji_check`, dan fungsi untuk semua foreign key (23503), mis. menghapus departemen yang masih punya karyawan di grid halaman 7 |
+| Aset | `rpx.js` dan CSS dirujuk dengan `?v=<hash isi>` (dihitung saat server mulai) dan disajikan `immutable`; tanpa versi tetap 1 jam. Setelah memperbarui, browser mengambil berkas baru sendiri: Ctrl+F5 tidak perlu lagi |
+
+Lebih sulit dari perkiraan: proses halaman gagal di tengah transaksi, sehingga transaksi itu tidak bisa dipakai lagi untuk
+menjalankan fungsi penanganan error; fungsi dijalankan sesudah rollback dalam transaksi baru yang juga dibatalkan.
+Pengaturan `set_config` di dalam savepoint ikut kembali saat savepoint dibatalkan, jadi `rpx.error` dan batas waktu 3
+detik tidak bocor ke kode berikutnya. Yang belum: penanganan error untuk kesalahan saat region dimuat (laporan gagal dimuat).
+
+Verifikasi: `npm test` 439/439 (+`test/error-handling.test.ts` 6, `test/assets.test.ts` 1; asersi pesan constraint di
+`test/grid.test.ts` kini pesan dari spec), e2e 202/202 (2 sengaja dilewati), typecheck bersih. Parity 87.7 (dari 87.0).

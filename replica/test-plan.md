@@ -722,3 +722,20 @@ Tes: `test/workspace-login.test.ts` (int, 5); seluruh suite integrasi dan e2e be
 | DEP-1 | deploy | engine sebagai `rpx_engine` (bukan superuser) tetap menjalankan builder dan runtime: role workspace login dengan kata sandi dari `ws create` | int | ✅ |
 
 Run: `npm test` 432/432, e2e 202/202 (2 sengaja dilewati), typecheck bersih. Bug baru: tidak ada.
+
+## Paket B runtime sesi 3: penanganan error, versi alamat aset (2026-12-23)
+
+Tes: `test/error-handling.test.ts` (int, 6), `test/assets.test.ts` (int, 1). Contoh: `error_handling` aplikasi emp dan
+halaman uji 20 yang memicu setiap jenis kesalahan.
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| EH-C1 | constraint | pelanggaran unik `departemen_nama_key` di proses → judul *Data belum tersimpan.*, isi pesan dari spec, pesan database tidak tampil | int | ✅ |
+| EH-F1 | fungsi | foreign key (23503) → pesan dari fungsi; data tidak berubah | int | ✅ |
+| EH-D1 | bawaan | `raise exception` dan `division by zero` tanpa penanganan → judul proses dan pesan asli | int | ✅ |
+| EH-A1 | jalur lain | dynamic action *execute server code* dan hapus departemen lewat grid halaman 7 → pesan yang sama | int | ✅ |
+| EH-S1 | spec | ekspor memuat `error_handling` apa adanya; nama constraint tidak sah ditolak | int | ✅ |
+| EH-H1 | sembunyikan | `hide_database_messages`: kode referensi 8 karakter, pesan asli tidak tampil; `raise exception` tetap tampil; fungsi yang gagal → pesan bawaan, perubahannya tidak tersimpan | int | ✅ |
+| AS-1 | aset | halaman runtime dan builder merujuk `rpx.js`/CSS dengan `?v=<hash isi>`; versi = immutable, tanpa versi = 1 jam | int | ✅ |
+
+Run: `npm test` 439/439, e2e 202/202 (2 sengaja dilewati), typecheck bersih. Bug baru: tidak ada.

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { attrIf, html, raw, type SafeHtml } from './html.ts';
@@ -40,6 +41,19 @@ export interface ShellArgs {
    toolbar?: SafeHtml;
 }
 
+// A version on the address of each script and style sheet (a hash of its content when the server starts), so a browser
+// fetches the new file after an update by itself: no Ctrl+F5. The server serves versioned addresses as immutable.
+const CLIENT_DIR = join(import.meta.dirname, '../client');
+const assetVersions = new Map<string, string>();
+export function assetUrl(name: string): string {
+   let v = assetVersions.get(name);
+   if (!v) {
+      v = createHash('sha256').update(readFileSync(join(CLIENT_DIR, name))).digest('hex').slice(0, 10);
+      assetVersions.set(name, v);
+   }
+   return `/static/${name}?v=${v}`;
+}
+
 export function document(title: string, body: SafeHtml, bodyClass = ''): SafeHtml {
    return html`<!DOCTYPE html>
 <html lang="id">
@@ -48,10 +62,10 @@ export function document(title: string, body: SafeHtml, bodyClass = ''): SafeHtm
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/static/fonts.css">
-<link rel="stylesheet" href="/static/tokens.css">
-<link rel="stylesheet" href="/static/components.css">
-<script src="/static/rpx.js" defer></script>
+<link rel="stylesheet" href="${assetUrl('fonts.css')}">
+<link rel="stylesheet" href="${assetUrl('tokens.css')}">
+<link rel="stylesheet" href="${assetUrl('components.css')}">
+<script src="${assetUrl('rpx.js')}" defer></script>
 </head>
 <body${bodyClass ? raw(` class="${bodyClass}"`) : ''}>
 ${body}

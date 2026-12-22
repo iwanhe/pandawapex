@@ -57,6 +57,7 @@ const LABELS: Record<string, string> = {
    version: 'Versi', parsing_schema: 'Skema parsing', home_page: 'Halaman beranda', timezone: 'Zona waktu', substitutions: 'Substitution strings',
    authentication: 'Autentikasi', navigation: 'Menu navigasi', authorization_scheme: 'Otorisasi aplikasi', application_items: 'Application items',
    computations: 'Computations aplikasi', lovs: 'Daftar pilihan bersama (LOV)', dynamic_actions: 'Dynamic actions',
+   error_handling: 'Penanganan error',
    'display.title': 'Tampilan: judul', 'display.subtitle': 'Tampilan: subjudul', 'display.body': 'Tampilan: isi',
    'display.badge': 'Tampilan: badge', 'display.meta': 'Tampilan: keterangan kecil', 'display.icon': 'Tampilan: ikon',
    'display.initials': 'Tampilan: inisial', 'display.link': 'Tampilan: link', 'display.per_row': 'Kartu per baris',
@@ -69,6 +70,7 @@ const LABELS: Record<string, string> = {
 };
 // help in the builder's language; the schema's own descriptions are written for spec authors
 const HELP: Record<string, string> = {
+   error_handling: 'Pesan yang dibaca pengguna saat proses, simpan grid, atau kode dynamic action ditolak database. constraints: nama constraint → pesan. function: kode PL/pgSQL yang membaca rpx_rt.error() (code, message, constraint, table, component, page) dan mengembalikan pesan, atau null. hide_database_messages: true = pesan database diganti kode referensi. Contoh di Panduan Pengguna, bagian Penanganan error.',
    dynamic_actions: 'Aksi yang berjalan di browser saat item berubah, tombol diklik atau halaman dibuka (show/hide, enable/disable, set_value, clear, refresh, confirm, submit_page, execute_server_code). Contoh dan daftar lengkapnya ada di Panduan Pengguna, bagian Dynamic actions.',
    cascade: 'Daftar item induk, mis. [P4_DEPTNO]. Bila induk berubah, pilihan item ini dimuat ulang dan nilainya dikosongkan.',
    null_display: 'Teks pilihan kosong pada select atau popup LOV.',

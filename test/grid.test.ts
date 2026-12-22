@@ -161,7 +161,7 @@ describe('interactive grid: render and save (emp page 6)', () => {
       assert.equal(r.statusCode, 422);
       const out = JSON.parse(r.body);
       assert.deepEqual(out.problems.map((x: { row: string; col: string | null }) => [x.row, x.col]), [['n1', null]]);
-      assert.match(out.problems[0].message, /karyawan_gaji_check/);
+      assert.equal(out.problems[0].message, 'Gaji harus lebih dari 0.', 'the emp error handling names the constraint in words');
       assert.equal((await db('select nama from demo_app.karyawan where empno = $1', [Number(JSON.parse(rows[0].pk)[0])]))[0].nama, name0);
    });
 

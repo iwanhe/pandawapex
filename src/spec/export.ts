@@ -232,6 +232,10 @@ export async function exportSpec(c: pg.PoolClient | pg.Pool, workspace: string, 
       application_items: items.filter(i => i.item_type === 'app_item').map(i => clean({ name: i.name, protection: unless(i.protection, 'restricted') })),
       computations: computations.filter(x => x.page_id === null).map(x => computation(x, 'on_new_session')),
       lovs: shared,
+      error_handling: app.error_handling && Object.keys(app.error_handling).length ? clean({
+         constraints: app.error_handling.constraints && Object.keys(app.error_handling.constraints).length ? app.error_handling.constraints : undefined,
+         function: app.error_handling.function, hide_database_messages: app.error_handling.hide_database_messages || undefined,
+      }) : undefined,
       navigation: navTree(null),
       pages: pages.map(page),
    } as AppSpec);

@@ -1656,6 +1656,87 @@ Belum ada: `MOVE_MEMBER_UP/DOWN`, `RESEQUENCE_COLLECTION`, `SORT_MEMBERS`, dan c
 
 Uji otomatisnya ada di `test/collections.test.ts` dan `e2e/collections.spec.ts`.
 
+### Penanganan error (error handling)
+
+Saat proses, simpan grid, atau kode dynamic action ditolak database, pengguna biasanya membaca pesan teknis seperti
+*duplicate key value violates unique constraint "departemen_nama_key"*. Dengan **penanganan error**, Anda menentukan
+pesan yang lebih jelas, sekali untuk seluruh aplikasi. Padanannya di APEX adalah *Error Handling Function*.
+
+Penanganan error berlaku untuk:
+
+- proses PL/pgSQL dan proses form (simpan, ubah, hapus);
+- simpan Interactive Grid, termasuk proses per baris;
+- dynamic action *execute server code*.
+
+Kesalahan validasi tidak termasuk, karena pesannya sudah Anda tulis sendiri di validasi.
+
+**Langkah 1. Buka Properti aplikasi.** Beranda aplikasi → **Properti aplikasi** → isian **Penanganan error** (YAML).
+Bisa juga langsung di file spec, dengan kunci `error_handling:` di tingkat aplikasi.
+
+**Langkah 2. Pesan per constraint (cara paling mudah).** Tulis nama constraint dan pesannya. Nama constraint ada di pesan
+asli (di antara tanda kutip), atau di psql dengan `\d nama_tabel`.
+
+```yaml
+error_handling:
+  constraints:
+    departemen_nama_key: Nama departemen sudah dipakai. Pakai nama lain.
+    karyawan_gaji_check: Gaji harus lebih dari 0.
+```
+
+**Langkah 3. Fungsi untuk aturan umum (opsional).** Kode PL/pgSQL yang membaca `rpx_rt.error()` lalu mengembalikan pesan,
+atau `null` untuk memakai pesan bawaan. Contoh dari aplikasi emp: semua pelanggaran foreign key (data masih dipakai) di
+halaman mana pun mendapat satu pesan.
+
+```yaml
+error_handling:
+  function: |
+    if rpx_rt.error() ->> 'code' = '23503' then
+       return 'Data ini masih dipakai oleh data lain, jadi belum bisa dihapus atau diubah.';
+    end if;
+    return null;
+```
+
+Isi `rpx_rt.error()` (jsonb):
+
+| Kunci | Isi | Contoh |
+| --- | --- | --- |
+| `code` | kode SQLSTATE PostgreSQL | `23505` (unik), `23503` (foreign key), `23514` (check), `23502` (not null), `P0001` (`raise exception`) |
+| `message`, `detail`, `hint` | pesan asli database | `duplicate key value violates…` |
+| `constraint`, `table`, `column`, `schema` | yang dilanggar, bila ada | `departemen_nama_key`, `departemen` |
+| `component` | asal kesalahan | `process simpan_data`, `grid grid_karyawan`, `dynamic action posisi_karyawan` |
+| `page`, `request` | nomor halaman dan tombol | `2`, `SIMPAN` |
+
+**Langkah 4. Sembunyikan pesan database (untuk produksi, opsional).**
+
+```yaml
+error_handling:
+  hide_database_messages: true
+```
+
+Pesan database yang tidak tertangani langkah 2–3 diganti dengan *Data tidak dapat diproses. Sampaikan kode referensi
+1A2B3C4D kepada pengelola aplikasi.* Pesan aslinya tercatat di log server dan di log debug dengan kode yang sama, jadi
+developer bisa mencarinya. Pesan yang Anda tulis sendiri dengan `raise exception 'Stok tidak cukup.'` tetap tampil apa
+adanya.
+
+Urutannya: pesan constraint dulu, lalu fungsi, lalu pesan bawaan (atau kode referensi). Di halaman, judul pesan menjadi
+**Data belum tersimpan.**, atau **Pesan error** proses itu bila diisi, dan isinya pesan dari penanganan error.
+
+Hal yang perlu diketahui:
+
+- Fungsi berjalan sebagai role workspace setelah transaksi yang gagal dibatalkan, dengan batas waktu 3 detik. Apa pun
+  yang diubahnya tidak disimpan, jadi fungsi hanya untuk membaca dan menyusun pesan.
+- Bila fungsi itu sendiri gagal, pesan bawaan yang dipakai, dan kegagalannya tercatat di log server dan log debug.
+- Nyalakan debug (toolbar developer) untuk melihat pesan asli di balik setiap pesan yang diganti.
+
+| APEX | pandawapex |
+| --- | --- |
+| Application Attributes > Error Handling Function | `error_handling.function` |
+| `apex_error.t_error` (`p_error.ora_sqlcode`, `p_error.message`, …) | `rpx_rt.error() ->> 'code'`, `->> 'message'`, … |
+| `apex_error.extract_constraint_name` + tabel pesan | `error_handling.constraints` |
+| `p_error.is_internal_error` → pesan umum | `hide_database_messages: true` |
+
+Uji otomatisnya ada di `test/error-handling.test.ts`.
+
 ### Aktivitas aplikasi (activity log)
 
 Builder mencatat **setiap permintaan semua pengguna aplikasi**: halaman yang dibuka atau dikirim, dynamic action, simpan
@@ -1859,6 +1940,7 @@ Butuh `DATABASE_URL` (user PostgreSQL superuser/owner). Backup dan restore dijel
 - **Form wajib punya primary key**; PostgreSQL tidak punya ROWID.
 - **Kode PL/pgSQL**: baca item dengan `:P1_X`, tulis dengan `perform rpx_rt.set_item('P1_X', nilai)`.
 - **Hak kode**: semua SQL dan PL/pgSQL halaman berjalan sebagai role workspace (`ws_<workspace>`), seperti *parsing schema* di APEX. `reset role` atau `set role` tidak bisa mengubahnya; tabel di skema lain perlu `grant` ke role itu.
+- **Error Handling Function** → `error_handling:` di spec (lihat [Penanganan error](#penanganan-error-error-handling)).
 - **APEX_COLLECTION** → `rpx_rt.collection_*` dan view `rpx_rt.collections` (lihat [Collections](#collections-daftar-sementara-per-sesi)).
 - **Substitusi** `&ITEM.` selalu di-escape; `&ITEM!RAW.` hanya untuk HTML yang dipercaya.
 - **Pola porting** Oracle → PostgreSQL (package, variabel package, `APP_USER`, trigger audit, `merge`, `raise_application_error`)

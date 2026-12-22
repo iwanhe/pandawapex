@@ -1612,6 +1612,34 @@
       "additionalProperties": {
         "$ref": "#/definitions/lov"
       }
+    },
+    "error_handling": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "how database errors from processes, grid saves and dynamic action server code are shown to users",
+      "properties": {
+        "constraints": {
+          "type": "object",
+          "description": "constraint name → message shown when that constraint is violated",
+          "propertyNames": {
+            "pattern": "^[a-z_][a-z0-9_$]{0,62}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "function": {
+          "type": "string",
+          "minLength": 1,
+          "description": "PL/pgSQL function body: read rpx_rt.error() (jsonb), return the message for the user, or null for the default"
+        },
+        "hide_database_messages": {
+          "type": "boolean",
+          "description": "unhandled database errors show a reference code instead of the database message"
+        }
+      }
     }
   }
 }

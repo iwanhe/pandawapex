@@ -46,6 +46,18 @@ lovs:
       - { display: Gudang, return: GDG }
       - { display: K3, return: K3 }
 
+# Pesan untuk kesalahan database dari proses, simpan grid, dan kode dynamic action (padanan Error Handling Function).
+error_handling:
+  constraints:
+    departemen_nama_key: Nama departemen sudah dipakai. Pakai nama lain.
+    karyawan_gaji_check: Gaji harus lebih dari 0.
+  function: |
+    -- data yang masih dirujuk data lain (foreign key), di halaman mana pun
+    if rpx_rt.error() ->> 'code' = '23503' then
+       return 'Data ini masih dipakai oleh data lain, jadi belum bisa dihapus atau diubah.';
+    end if;
+    return null;   -- selain itu: pesan bawaan
+
 navigation:
   - { label: Karyawan, icon: users, page: 1 }
   - { label: Cari karyawan, icon: search, page: 8 }
