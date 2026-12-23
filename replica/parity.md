@@ -1,5 +1,9 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Paket B tampilan sesi 4 (2026-12-23, theme per aplikasi):** feature parity **90.4** (dari 89.7), must-have **30/30**.
+> *Theme/template engine sendiri* `partial` → `yes`: warna utama, mode terang/gelap/ikuti perangkat, kepadatan, sudut,
+> navigasi, logo, dengan pemeriksaan kontras. Sisa *should*: drag-drop Page Designer, kunci halaman.
+
 > **Paket B tampilan sesi 3 (2026-12-23, teks bawaan dalam bahasa Inggris):** feature parity **89.7** (dari 89.0),
 > must-have **30/30**. *Translations* `partial` → `yes`: tombol, toolbar laporan, pesan bawaan, login, halaman error, dan
 > teks browser ikut bahasa halaman. Sisa *should*: theme per aplikasi, drag-drop Page Designer, kunci halaman.

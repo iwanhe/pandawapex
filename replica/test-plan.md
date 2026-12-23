@@ -807,3 +807,27 @@ Tes: `test/ui-text.test.ts` (unit + int, 10) dan `e2e/i18n.spec.ts` (I18N-H3 bar
 | I18N-H3 | browser | grid EN: Add row, Save, Delete/Undo delete, label editor `Position, row n`, pertanyaan perubahan belum disimpan, status `1 row saved (1 changed).`; axe | e2e | ✅ |
 
 Run: `npm test` 470/470, e2e 212/212 (2 sengaja dilewati), typecheck bersih. Bug baru: tidak ada.
+
+## Paket B tampilan sesi 4: theme per aplikasi (2026-12-23)
+
+Tes: `test/theme.test.ts` (unit + int, 15) dan `e2e/theme.spec.ts` (THEME-H1, THEME-H2; desktop + mobile).
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| TH-C1 | warna | kontras WCAG dan campuran warna benar | unit | ✅ |
+| TH-C2 | palet gelap | teks, teks redup, warna status di atas latar, permukaan, dan tint-nya ≥ 4,5:1; garis isian ≥ 3:1 | unit | ✅ |
+| TH-C3 | pemeriksaan | warna utama kurang kontras ditolak dengan saran warna terdekat yang lolos (dan saran itu lolos); mode gelap tidak memeriksa warna terang; `accent_dark` diperiksa di latar gelap | unit | ✅ |
+| TH-C4 | logo | PNG/JPEG/WebP dari isinya; tipe tidak cocok, SVG, lebih dari 64 KB ditolak | unit | ✅ |
+| TH-S1 | stylesheet | terang: warna utama dan turunannya, rapat, tanpa sudut, navigasi terang, selektor pratinjau; gelap dan auto (media query); tanpa theme tidak ada tautan; versi berubah | unit | ✅ |
+| TH-P1 | spec | contoh emp diterima; warna pucat dan mode tak dikenal ditolak | unit | ✅ |
+| TH-R1 | runtime | login, halaman, dialog menautkan stylesheet berversi; isinya token warna; immutable bila versi cocok; logo di header dan login | int | ✅ |
+| TH-R2 | runtime | aplikasi tanpa theme: tidak ada tautan, login memakai ikon | int | ✅ |
+| TH-B1 | builder | halaman Tampilan: isian dari spec, laporan kontras, stylesheet pratinjau terlingkup, isian tak sah diabaikan, laporan kurang untuk warna pucat; tanpa login dialihkan | int | ✅ |
+| TH-B2 | builder | simpan semua pilihan; nilai bawaan tidak ditulis ke spec | int | ✅ |
+| TH-B3 | builder | bukan warna, kontras kurang, versi lama 409, tanpa CSRF 403; isian tetap | int | ✅ |
+| TH-B4 | builder | unggah logo PNG (multipart), SVG dan berkas besar ditolak, hapus logo, kembalikan bawaan | int | ✅ |
+| THEME-H1 | browser | pratinjau berubah saat mengetik warna dan memilih mode dengan keyboard; simpan; aplikasi gelap dengan logo; axe halaman builder dan aplikasi gelap | e2e | ✅ |
+| THEME-H2 | browser | mode ikuti perangkat: terang lalu gelap (emulasi), axe di mode gelap | e2e | ✅ |
+
+Run: `npm test` 485/485, e2e 216/216 (2 sengaja dilewati), typecheck bersih. Bug baru: tidak ada. Temuan saat membangun: contoh tombol
+di pratinjau ikut terbaca sebagai tombol sungguhan (dua tombol **Simpan**); pratinjau kini `inert`.

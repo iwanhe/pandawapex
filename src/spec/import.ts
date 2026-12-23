@@ -4,6 +4,7 @@ import { Ajv } from 'ajv';
 import YAML from 'yaml';
 import type pg from 'pg';
 import schema from './spec.schema.json' with { type: 'json' };
+import { checkTheme, type ThemeSpec } from '../engine/theme.ts';
 
 export const ENGINE_VERSION = '0.1.0';
 
@@ -134,6 +135,7 @@ export interface AppSpec {
    lovs?: Record<string, LovSpec>;
    error_handling?: { constraints?: Record<string, string>; function?: string; hide_database_messages?: boolean };
    languages?: { primary: string; available?: string[] };
+   theme?: ThemeSpec;
    translations?: Record<string, Record<string, string>>;
    text_messages?: Record<string, Record<string, string>>;
 }
@@ -249,6 +251,7 @@ function i18nOf(spec: AppSpec): Record<string, unknown> {
 function checkSemantics(spec: AppSpec): void {
    const p: string[] = [];
    checkLanguages(spec, p);
+   p.push(...checkTheme(spec.theme));
    const pages = new Map<number, PageSpec>();
    const itemPage = new Map<string, number>();
    for (const page of spec.pages) {
@@ -663,16 +666,16 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
    if (!sch.rowCount) throw new SpecError([`schema "${spec.parsing_schema}" is not assigned to workspace "${workspace}"`]);
 
    const app = await c.query(
-      `insert into rpx.applications (workspace_id, alias, name, version, parsing_schema, home_page_no, substitutions, globalization, spec_hash, error_handling, i18n)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      `insert into rpx.applications (workspace_id, alias, name, version, parsing_schema, home_page_no, substitutions, globalization, spec_hash, error_handling, i18n, theme)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        on conflict (workspace_id, alias) do update
           set name = excluded.name, version = excluded.version, parsing_schema = excluded.parsing_schema
             , home_page_no = excluded.home_page_no, substitutions = excluded.substitutions
             , globalization = excluded.globalization, spec_hash = excluded.spec_hash, error_handling = excluded.error_handling
-            , i18n = excluded.i18n
+            , i18n = excluded.i18n, theme = excluded.theme
        returning id, (xmax <> 0) as replaced`,
       [wsId, spec.app, spec.name, spec.version ?? '1.0', spec.parsing_schema, spec.home_page ?? spec.pages[0].page,
-       spec.substitutions ?? {}, { timezone: spec.timezone ?? 'Asia/Jakarta' }, hash, spec.error_handling ?? {}, i18nOf(spec)]);
+       spec.substitutions ?? {}, { timezone: spec.timezone ?? 'Asia/Jakarta' }, hash, spec.error_handling ?? {}, i18nOf(spec), spec.theme ?? {}]);
    const appId: string = app.rows[0].id;
 
    // wipe the previous definition (sessions and their state survive)

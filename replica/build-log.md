@@ -863,3 +863,21 @@ permintaan. Tes katalog memeriksa setiap `T('...')` (juga kedua sisi `T(x ? 'a' 
 
 Verifikasi: `npm test` 470/470 (+`test/ui-text.test.ts` 10), e2e 212/212 (2 sengaja dilewati; +I18N-H3 × 2 viewport),
 typecheck bersih. Screenshot `I18N-en-1440/390.png` diperbarui. Parity 89.7 (dari 89.0).
+
+## Paket B tampilan sesi 4: theme per aplikasi (2026-12-23), done
+
+| bagian | isi |
+| --- | --- |
+| Spec | `theme:` (`accent`, `accent_dark`, `mode` light/dark/auto, `density`, `radius`, `navigation`, `logo` {image data URI, alt}); disimpan di `rpx.applications.theme` (migrasi `0018`); ekspor bolak-balik. Pemeriksaan impor: warna utama terbaca 4,5:1 di atas putih, di atas tint-nya, dan sebagai latar teks tombol (mode gelap: di atas latar gelap); bila tidak, pesan menyebut kontrasnya dan warna terdekat yang lolos. Logo dikenali dari isinya (PNG/JPEG/WebP, tipe harus cocok, ≤ 64 KB), SVG ditolak |
+| Engine | `theme.ts`: hitung kontras WCAG, campuran warna, turunan warna utama (hover, tint, teks tombol), palet gelap lengkap untuk semua token, kepadatan rapat, sudut, navigasi terang. Satu stylesheet per aplikasi `GET /r/<ws>/<app>/theme.css?v=<versi>` (immutable bila versinya cocok), ditautkan semua halaman aplikasi, dialog, login, dan error lewat konteks permintaan (seperti bahasa). Mode `auto` memakai `@media (prefers-color-scheme: dark)`; `color-scheme` diatur agar kontrol bawaan browser ikut gelap. Komponen tidak berubah, CSP tetap tanpa gaya sebaris |
+| Header | logo di kiri nama aplikasi (`r-header__logo`) dan di halaman login; teks alternatifnya ikut terjemahan. Teks "Lompat ke konten" dan label navigasi utama kini ikut bahasa |
+| Builder | halaman **Tampilan** (beranda aplikasi): warna (kotak teks + pemilih warna), mode, navigasi, kepadatan, sudut, logo (unggah, hapus, teks alternatif), laporan kontras; pratinjau `inert` di samping yang mengikuti isian sebelum disimpan (stylesheet pratinjau dengan selektor `.r-theme-preview` dari server, laporan kontras diambil ulang). Simpan lewat impor (versi dicek, isian tetap bila ditolak). `theme` tidak tampil di Properti aplikasi |
+| Contoh emp | `accent: "#0f766e"`, `mode: auto`, logo contoh (gambar buatan sendiri 96×96) |
+
+Lebih sulit dari perkiraan: CSP `style-src 'self'` melarang gaya sebaris, jadi pratinjau tidak bisa mengubah variabel CSS
+langsung dari HTML; tautan stylesheet pratinjau diganti oleh `rpx.js` dan server menghasilkan token untuk kotak pratinjau
+saja. Formulir multipart (logo) belum punya isi saat pemeriksaan CSRF builder, jadi bagiannya dibaca dulu (dibatasi 64 KB +
+1 byte) sebelum sesi diperiksa. Yang belum: template options per region/tombol, CSS tambahan per aplikasi.
+
+Verifikasi: `npm test` 485/485 (+`test/theme.test.ts` 15), e2e 216/216 (2 sengaja dilewati; +THEME-H1, THEME-H2 × 2 viewport, axe di mode gelap
+bersih), typecheck bersih. Screenshot `THEME-builder`, `THEME-app-dark`, `THEME-auto-dark` (1440/390). Parity 90.4 (dari 89.7).

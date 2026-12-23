@@ -1796,6 +1796,72 @@
           "maxLength": 4000
         }
       }
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "look of the application: main color, light/dark mode, density, corner radius, navigation color, logo (only design tokens change)",
+      "properties": {
+        "accent": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "main color (buttons, links, focus) as #rrggbb; must read 4.5:1 on white"
+        },
+        "accent_dark": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "main color in dark mode as #rrggbb; derived from accent when absent"
+        },
+        "mode": {
+          "enum": [
+            "light",
+            "dark",
+            "auto"
+          ],
+          "description": "light, dark, or auto (follows the device setting)"
+        },
+        "density": {
+          "enum": [
+            "comfortable",
+            "compact"
+          ]
+        },
+        "radius": {
+          "enum": [
+            "none",
+            "small",
+            "medium",
+            "large"
+          ]
+        },
+        "navigation": {
+          "enum": [
+            "dark",
+            "light"
+          ],
+          "description": "color of the header and side navigation"
+        },
+        "logo": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "image"
+          ],
+          "properties": {
+            "image": {
+              "type": "string",
+              "pattern": "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$",
+              "maxLength": 90000,
+              "description": "PNG, JPEG or WebP as a data: URI, at most 64 KB"
+            },
+            "alt": {
+              "type": "string",
+              "maxLength": 120,
+              "description": "text for screen readers; empty when the application name is next to it"
+            }
+          }
+        }
+      }
     }
   }
 }

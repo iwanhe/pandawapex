@@ -15,7 +15,7 @@ import { EN } from './ui-text-en.ts';
 // A developer can reword a built-in text for one application, in a language other than the primary one, with an entry
 // in its translations under the built-in text: translations.en: { "Atur ulang": "Clear" }.
 
-interface UiStore { lang: string; own: Record<string, string> }
+interface UiStore { lang: string; own: Record<string, string>; theme?: string | null }
 const als = new AsyncLocalStorage<UiStore>();
 
 const CATALOGS: Record<string, Record<string, string>> = { en: EN };
@@ -34,6 +34,15 @@ export function setUiLang(lang: string, own: Record<string, string> | undefined)
 /** run fn with built-in texts in a language (tests, and code outside a request) */
 export function withUiLang<R>(lang: string, fn: () => R, own: Record<string, string> = {}): R {
    return als.run({ lang, own }, fn);
+}
+
+/** the address of the application's theme stylesheet for this request (null: no theme) */
+export function setUiTheme(href: string | null): void {
+   const s = als.getStore();
+   if (s) s.theme = href;
+}
+export function uiTheme(): string | null {
+   return als.getStore()?.theme ?? null;
 }
 
 export function uiLang(): string {

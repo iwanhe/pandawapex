@@ -1360,6 +1360,72 @@
   document.addEventListener('rpx:region-replaced', () => initTabs(false));
   initTabs(true);
 
+  // builder → Tampilan: the preview follows the form before it is saved (stylesheet and contrast figures from the server)
+  const themeForm = document.querySelector('form[data-theme-form]');
+  if (themeForm) {
+    const css = document.getElementById('theme-preview-css');
+    const report = document.getElementById('theme-report');
+    const keys = ['accent', 'accent_dark', 'mode', 'navigation', 'density', 'radius', 'view'];
+    let timer = 0;
+    const query = () => {
+      const data = new FormData(themeForm);
+      const q = new URLSearchParams();
+      for (const k of keys) q.set(k, String(data.get(k) ?? '').trim());
+      return q.toString();
+    };
+    const viewRadios = themeForm.querySelectorAll('[data-theme-view]');
+    // the preview's light/dark choice only matters for "follow the device"; otherwise it shows the chosen mode
+    const syncView = () => {
+      const mode = new FormData(themeForm).get('mode');
+      for (const r of viewRadios) {
+        r.disabled = mode !== 'auto';
+        if (mode !== 'auto') r.checked = r.value === mode;
+      }
+    };
+    const update = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(async () => {
+        const q = query();
+        if (css) css.href = css.dataset.base + '?' + q;
+        if (!report) return;
+        try {
+          const res = await fetch(themeForm.dataset.themeForm + '?' + q, { credentials: 'same-origin' });
+          if (res.ok) report.innerHTML = await res.text();
+        } catch { /* the figures update on save */ }
+      }, 250);
+    };
+    themeForm.addEventListener('input', e => {
+      const t = e.target;
+      if (t.matches('[data-theme-pick]')) {
+        const box = document.getElementById(t.dataset.themePick);
+        if (box) box.value = t.value;
+      } else if (t.matches('[data-theme-hex]') && /^#[0-9a-fA-F]{6}$/.test(t.value.trim())) {
+        const pick = themeForm.querySelector('[data-theme-pick="' + t.id + '"]');
+        if (pick) pick.value = t.value.trim().toLowerCase();
+      }
+      if (!t.matches('[data-theme-logo]')) update();
+    });
+    themeForm.addEventListener('change', e => {
+      const t = e.target;
+      if (t.matches('[data-theme-logo]')) {
+        const file = t.files && t.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.addEventListener('load', () => {
+          for (const id of ['th-logo-img', 'th-preview-logo']) {
+            const img = document.getElementById(id);
+            if (img) { img.src = String(reader.result); img.hidden = false; }
+          }
+        });
+        reader.readAsDataURL(file);
+        return;
+      }
+      if (t.name === 'mode') syncView();
+      update();
+    });
+    syncView();
+  }
+
   // move focus to the error summary after a failed submit
   const summary = document.querySelector('[data-error-summary]');
   if (summary) summary.focus();

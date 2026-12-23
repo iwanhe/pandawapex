@@ -466,7 +466,7 @@ export function designerView(dev: DevSession, flash: Flash | null, d: DesignerDa
 }
 
 function appPropsView(dev: DevSession, flash: Flash | null, app: { alias: string; name: string }, version: string, st: EditorState): SafeHtml {
-   const fields = fieldsFor(ROOT, ['app', 'pages']);
+   const fields = fieldsFor(ROOT, ['app', 'pages', 'theme']);
    const body = html`<form class="r-region" method="post" action="${appUrl(app.alias)}/properties" novalidate aria-labelledby="props-title">
   <input type="hidden" name="__csrf" value="${dev.csrf}"><input type="hidden" name="version" value="${version}">
   <div class="r-region__header"><h2 class="r-region__title" id="props-title">Properti aplikasi</h2></div>
@@ -711,7 +711,7 @@ export function registerDesigner(app: FastifyInstance, ctx: DesignerContext): vo
    });
 
    // ---------- S13 application properties ----------
-   const propFields = () => fieldsFor(ROOT, ['app', 'pages']);
+   const propFields = () => fieldsFor(ROOT, ['app', 'pages', 'theme']);
 
    app.get('/builder/apps/:alias/properties', async (req, reply) => {
       const s = await ctx.dev(req, reply);

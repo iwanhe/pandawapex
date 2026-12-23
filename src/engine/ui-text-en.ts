@@ -332,6 +332,8 @@ export const EN: Record<string, string> = {
    'Terjadi kesalahan': 'Something went wrong',
    'Permintaan tidak dapat diproses. Sebutkan kode referensi %0 saat melapor.': 'The request could not be processed. Mention reference code %0 when you report it.',
    'Keluar': 'Sign out',
+   'Lompat ke konten': 'Skip to content',
+   'Navigasi utama': 'Main navigation',
    'Tampilkan atau sembunyikan navigasi': 'Show or hide navigation',
    'atau dengan akun aplikasi': 'or with an application account',
    'Masuk': 'Sign in',

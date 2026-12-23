@@ -70,6 +70,9 @@
   --r-motion-base: 180ms;
   --r-motion-ease: cubic-bezier(.2,.8,.2,1);
   --r-header-h: 48px;
+  --r-logo-h: 28px;
+  --r-logo-h-login: 40px;
+  --r-logo-w-max: 160px;
   --r-nav-w: 240px;
   --r-nav-w-collapsed: 56px;
   --r-content-pad: 24px;
