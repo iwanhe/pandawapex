@@ -334,7 +334,7 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
          issuer: a.auth_attrs.issuer, clientId: a.auth_attrs.client_id, clientSecretEnv: a.auth_attrs.client_secret_env,
          scopes: a.auth_attrs.scopes ?? 'openid profile email', usernameClaim: a.auth_attrs.username_claim ?? 'preferred_username',
          groupsClaim: a.auth_attrs.groups_claim ?? null, allowedDomains: a.auth_attrs.allowed_domains ?? [],
-         provision: a.auth_attrs.provision ?? true, buttonLabel: a.auth_attrs.button_label ?? 'Masuk dengan akun organisasi',
+         provision: a.auth_attrs.provision ?? true, buttonLabel: a.auth_attrs.button_label ?? '',
          allowBuiltin: a.auth_attrs.allow_builtin ?? false,
       } : null,
       sessionTimeoutSec: a.st, idleTimeoutSec: a.it,

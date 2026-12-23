@@ -18,7 +18,8 @@ test('I18N-H1 switch to English and back with the keyboard; the choice is kept; 
    await expect(page).toHaveURL(new RegExp(`${APP}/10$`));
    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
    await expect(page.getByRole('heading', { name: 'Employee directory', level: 1 })).toBeVisible();
-   await expect(page.getByRole('searchbox', { name: 'Cari di Employee directory' })).toBeVisible();
+   await expect(page.getByRole('searchbox', { name: 'Search Employee directory' })).toBeVisible();
+   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
    await expect(langs.getByRole('link', { name: 'EN' })).toHaveAttribute('aria-current', 'true');
    expect(await axe(page), 'english page a11y').toEqual([]);
    await page.screenshot({ path: join(SHOTS, `I18N-en-${wide ? 1440 : 390}.png`), fullPage: true });
@@ -44,6 +45,37 @@ test('I18N-H2 a browser asking for English gets the login page in English', asyn
    } finally {
       await ctx.close();
    }
+});
+
+test('I18N-H3 built-in texts in English: grid toolbar, row buttons, save status, the unsaved-changes question', async ({ page, db }) => {
+   const nama = `Grid EN ${test.info().project.name}-${Date.now().toString(36)}`;
+   await db.query(`insert into ${E2E.schema}.karyawan (nama, gaji, jabatan) values ($1, 1000000, 'Awal')`, [nama]);
+   await login(page, E2E.user, E2E.password, `${APP}/6`);
+   await page.getByRole('navigation', { name: 'Bahasa / Language' }).getByRole('link', { name: 'EN' }).click();
+   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+   await page.getByRole('searchbox', { name: 'Search Employees' }).fill(nama);
+   await page.getByRole('button', { name: 'Search', exact: true }).click();
+   const grid = page.getByRole('grid', { name: 'Employees' });
+   await expect(grid.getByRole('row')).toHaveCount(2);
+   await expect(page.getByRole('button', { name: 'Add row' })).toBeVisible();
+   const save = page.getByRole('button', { name: 'Save', exact: true });
+   await expect(save).toBeDisabled();
+   const del = grid.getByRole('button', { name: /^Delete row / });
+   await del.click();
+   await expect(grid.getByRole('button', { name: /^Undo deleting row / })).toHaveText('Undo delete');
+   await grid.getByRole('button', { name: /^Undo deleting row / }).click();
+   // a change, then leaving: the question is in English
+   await grid.getByRole('gridcell', { name: 'Awal' }).dblclick();
+   await page.getByRole('textbox', { name: /^Position, row \d+$/ }).fill('Analyst');
+   await page.keyboard.press('Enter');
+   let asked = '';
+   page.once('dialog', d => { asked = d.message(); void d.dismiss(); });
+   await page.getByRole('button', { name: 'Search', exact: true }).click();
+   expect(asked).toBe('The grid has unsaved changes that will be lost. Continue?');
+   await save.click();
+   await expect(page.getByRole('status').filter({ hasText: '1 row saved (1 changed).' })).toBeVisible();
+   expect((await db.query(`select jabatan from ${E2E.schema}.karyawan where nama = $1`, [nama])).rows[0].jabatan).toBe('Analyst');
+   expect(await axe(page), 'english grid a11y').toEqual([]);
 });
 
 test('I18N-B1 builder: Terjemahan lists the texts with their English, progress shown; axe', async ({ page }, info) => {

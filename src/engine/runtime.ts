@@ -19,6 +19,7 @@ import { alert, devToolbar, dialogDocument, icon, shell, type LangLink } from '.
 import { langName } from './i18n.ts';
 import { userMessage } from './errors.ts';
 import { inSavepoint, pgMessage, runFunctionBody, runSql, substitute, syncItems, userCtx, values, type Ctx } from './usercode.ts';
+import { T } from './ui-text.ts';
 
 export type { Ctx } from './usercode.ts';
 export { substitute } from './usercode.ts';
@@ -110,7 +111,7 @@ function formState(ctx: Ctx, page: PageDef, rendered: Rendered): string {
 }
 
 function readFormState(ctx: Ctx, page: PageDef, body: Record<string, string>): Rendered {
-   const bad = () => new HttpError(403, 'Checksum tidak cocok', 'Nilai tersembunyi di formulir ini diubah. Muat ulang halaman lalu coba lagi.');
+   const bad = () => new HttpError(403, T('Checksum tidak cocok'), T('Nilai tersembunyi di formulir ini diubah. Muat ulang halaman lalu coba lagi.'));
    const [payload, sig] = String(body.__ps ?? '').split('.');
    let names: { i: string[]; b: string[]; d?: string[] };
    try {
@@ -146,19 +147,19 @@ export interface RenderState {
 /** Apply URL arguments (clear cache + item values) after checking the checksum. */
 export async function applyUrlArgs(ctx: Ctx, page: PageDef, query: Record<string, string>): Promise<void> {
    const clear = query.clear ?? '';
-   if (clear && !/^[0-9]+(,[0-9]+)*$/.test(clear)) throw new HttpError(400, 'Permintaan tidak valid', 'Parameter clear tidak valid.');
+   if (clear && !/^[0-9]+(,[0-9]+)*$/.test(clear)) throw new HttpError(400, T('Permintaan tidak valid'), T('Parameter clear tidak valid.'));
    const items: Record<string, string> = {};
    for (const [k, v] of Object.entries(query)) {
       if (!/^[A-Z][A-Z0-9_]*$/.test(k)) continue;
       const def = ctx.app.itemsByName.get(k);
-      if (!def) throw new HttpError(400, 'Permintaan tidak valid', `Item ${k} tidak dikenal.`);
-      if (def.item.protection === 'restricted') throw new HttpError(403, 'Akses ditolak', `Item ${k} tidak boleh diisi dari URL.`);
+      if (!def) throw new HttpError(400, T('Permintaan tidak valid'), T('Item %0 tidak dikenal.', k));
+      if (def.item.protection === 'restricted') throw new HttpError(403, T('Akses ditolak'), T('Item %0 tidak boleh diisi dari URL.', k));
       items[k] = v;
    }
    const needsChecksum = Object.keys(items).some(k => ctx.app.itemsByName.get(k)!.item.protection !== 'unrestricted');
    if (needsChecksum && !verify(ctx.secret, ctx.session.salt, urlMessage(page.no, items, clear), query.cs)) {
-      throw new HttpError(403, 'Checksum tidak cocok',
-         'Tautan ini diubah atau berasal dari sesi lain. Buka kembali halaman lewat menu aplikasi.');
+      throw new HttpError(403, T('Checksum tidak cocok'),
+         T('Tautan ini diubah atau berasal dari sesi lain. Buka kembali halaman lewat menu aplikasi.'));
    }
    if (clear) await clearPages(ctx.pool, ctx.session, ctx.app, clear.split(',').map(Number));
    await saveState(ctx.pool, ctx.session, items);
@@ -207,7 +208,7 @@ export async function renderPage(ctx: Ctx, page: PageDef, rs: RenderState): Prom
 
       // 1. authorization: application scheme, then page scheme
       const denial = await ev.pageDenial(page);
-      if (denial) { dbg?.log('authorization', `Akses ditolak: ${denial.errorMsg}`); throw new HttpError(403, 'Akses ditolak', denial.errorMsg); }
+      if (denial) { dbg?.log('authorization', `Akses ditolak: ${denial.errorMsg}`); throw new HttpError(403, T('Akses ditolak'), denial.errorMsg); }
 
       // 2. once per session: application computations
       const st = ctx.session.state;
@@ -227,7 +228,7 @@ export async function renderPage(ctx: Ctx, page: PageDef, rs: RenderState): Prom
             const t0 = dbg?.elapsed ?? 0;
             const r = await inSavepoint(c, () => formInit(c, ctx, page, p));
             dbg?.log(`process ${p.name}`, `form_init ${r.ok ? `selesai: ${Object.keys(r.value.values).join(', ') || 'baris baru'}` : `gagal: ${pgMessage(r.error)}`} (${((dbg?.elapsed ?? 0) - t0).toFixed(1)} ms)`);
-            if (!r.ok) { problems.push(`Data tidak dapat dimuat: ${pgMessage(r.error)}`); continue; }
+            if (!r.ok) { problems.push(T('Data tidak dapat dimuat: %0', pgMessage(r.error))); continue; }
             for (const [k, val] of Object.entries(r.value.values)) { stateChanges[k] = val; st.set(k, val); }
             if (r.value.version) (rs.rowVersions ??= {})[r.value.staticId] = r.value.version;
          }
@@ -284,10 +285,10 @@ export async function renderPage(ctx: Ctx, page: PageDef, rs: RenderState): Prom
 
    const msgs: SafeHtml[] = [];
    if (flash) msgs.push(alert('success', flash));
-   for (const p of problems) msgs.push(alert('danger', 'Terjadi masalah saat menyiapkan halaman.', html`<p>${p}</p>`));
+   for (const p of problems) msgs.push(alert('danger', T('Terjadi masalah saat menyiapkan halaman.'), html`<p>${p}</p>`));
    if (rs.processError) msgs.push(alert('danger', rs.processError.title, html`<p>${rs.processError.detail}</p>`));
    if (rs.errors?.length) {
-      msgs.push(alert('danger', `${rs.errors.length} kesalahan perlu diperbaiki`,
+      msgs.push(alert('danger', T(rs.errors.length === 1 ? '%0 kesalahan perlu diperbaiki||1' : '%0 kesalahan perlu diperbaiki', rs.errors.length),
          html`<ul>${rs.errors.map(e => e.item ? html`<li><a href="#${e.item}">${e.message}</a></li>` : html`<li>${e.message}</li>`)}</ul>`,
          raw(' tabindex="-1" data-error-summary')));
    }
@@ -391,7 +392,7 @@ export class LostUpdateError extends Error {}
 export async function storedFile(ctx: Ctx, page: PageDef, itemName: string): Promise<{ data: Buffer; filename: string; mime: string }> {
    const it = page.items.find(i => i.name === itemName && i.type === 'file' && i.column);
    const region = it && page.regions.find(r => r.id === it.regionId && r.type === 'form' && r.source);
-   if (!it || !region) throw new HttpError(404, 'Berkas tidak ditemukan', 'Item ini tidak menyimpan berkas.');
+   if (!it || !region) throw new HttpError(404, T('Berkas tidak ditemukan'), T('Item ini tidak menyimpan berkas.'));
    const pks = formColumns(region).filter(i => i.pk);
    const pkVals = pks.map(i => ctx.session.state.get(i.name) ?? null);
    const c = await connectUserCode(ctx.pool, ctx.app.dbRole);
@@ -401,16 +402,16 @@ export async function storedFile(ctx: Ctx, page: PageDef, itemName: string): Pro
       await c.query('begin');
       await enterUserCode(c, userCtx(ctx));
       const denial = await ev.pageDenial(page);
-      if (denial) throw new HttpError(403, 'Akses ditolak', denial.errorMsg);
-      if (!(await ev.allows(region)) || !(await ev.allows(it))) throw new HttpError(403, 'Akses ditolak', 'Anda tidak berhak membuka berkas ini.');
-      if (!pks.length || pkVals.some(x => x === null)) throw new HttpError(404, 'Berkas tidak ditemukan', 'Belum ada data yang dibuka di formulir ini.');
+      if (denial) throw new HttpError(403, T('Akses ditolak'), denial.errorMsg);
+      if (!(await ev.allows(region)) || !(await ev.allows(it))) throw new HttpError(403, T('Akses ditolak'), T('Anda tidak berhak membuka berkas ini.'));
+      if (!pks.length || pkVals.some(x => x === null)) throw new HttpError(404, T('Berkas tidak ditemukan'), T('Belum ada data yang dibuka di formulir ini.'));
       const f = it.file!;
       const r = await c.query(
          `select ${quoteIdent(it.column!)}, ${f.nameColumn ? `${quoteIdent(f.nameColumn)}::text` : 'null'}, ${f.mimeColumn ? `${quoteIdent(f.mimeColumn)}::text` : 'null'}
             from ${quoteQualified(region.source!)} where ${pks.map((i, n) => `${quoteIdent(i.column!)} = $${n + 1}`).join(' and ')}`,
          pkVals);
       const row = r.rows[0] ? Object.values(r.rows[0]) as [Buffer | null, string | null, string | null] : null;
-      if (!row?.[0]) throw new HttpError(404, 'Berkas tidak ditemukan', 'Data ini belum menyimpan berkas.');
+      if (!row?.[0]) throw new HttpError(404, T('Berkas tidak ditemukan'), T('Data ini belum menyimpan berkas.'));
       return { data: row[0], filename: row[1] || `${it.name.toLowerCase()}`, mime: row[2] || 'application/octet-stream' };
    } finally {
       await c.query('rollback').catch(() => {});
@@ -428,7 +429,7 @@ async function formInit(c: pg.PoolClient, ctx: Ctx, page: PageDef, p: ProcessDef
    const out: Record<string, string | null> = {};
    if (pkVals.some(x => x === null)) return { values: out, version: null, staticId: region.staticId };   // new record
    const row = await readRow(c, region, pkVals, false);
-   if (!row) throw new Error('Data yang diminta tidak ditemukan (mungkin sudah dihapus).');
+   if (!row) throw new Error(T('Data yang diminta tidak ditemukan (mungkin sudah dihapus).'));
    cols.forEach((it, n) => { out[it.name] = it.type === 'file' ? fileLabel(row[n]) : row[n]; });
    return { values: out, version: versionToken(ctx, page, region, row), staticId: region.staticId };
 }
@@ -446,7 +447,7 @@ async function renderSelector(v: View, sel: RegionDef, shown: Map<string, Region
    const s = sel.selector!;
    const members = s.regions.map(id => shown.get(id)).filter((r): r is RegionDef => !!r);
    if (!members.length) return null;
-   const label = sel.title ?? 'Bagian halaman';
+   const label = sel.title ?? T('Bagian halaman');
    if (s.mode === 'scroll') {
       return html`<nav class="r-jump" id="${sel.staticId}" aria-label="${label}" data-selector="scroll">
         <ul class="r-jump__list">${members.map(m => html`<li><a class="r-jump__link" href="#${m.staticId}">${m.title ?? m.staticId}</a></li>`)}</ul>
@@ -470,7 +471,7 @@ async function renderSelector(v: View, sel: RegionDef, shown: Map<string, Region
 async function dynamicContent(v: View, r: RegionDef): Promise<SafeHtml> {
    const c = v.ev.c;
    const res = await inSavepoint(c, () => runFunctionBody(c, v.ctx, r.source ?? "return '';", 'text'));
-   if (!res.ok) return alert('danger', 'Isi region gagal dimuat.', html`<p class="r-mono">${pgMessage(res.error)}</p>`);
+   if (!res.ok) return alert('danger', T('Isi region gagal dimuat.'), html`<p class="r-mono">${pgMessage(res.error)}</p>`);
    const out = res.value as string | null;
    if (out && out.trim()) return html`<div class="r-dynamic">${raw(out)}</div>`;
    return r.emptyText ? html`<p class="r-region__empty">${r.emptyText}</p>` : html``;
@@ -543,7 +544,7 @@ async function classicReport(v: View, r: RegionDef): Promise<SafeHtml> {
    const res = await inSavepoint(c, () => runSql(c, ctx, r.source ?? 'select 1', [size + 1, (pageNo - 1) * size],
       (sql, n) => `select * from (${sql}) rpx_q limit $${n} offset $${n + 1}`));
    if (!res.ok) {
-      return html`${searchBar}<div class="r-region__body">${alert('danger', 'Laporan gagal dimuat.', html`<p class="r-mono">${pgMessage(res.error)}</p>`)}</div>`;
+      return html`${searchBar}<div class="r-region__body">${alert('danger', T('Laporan gagal dimuat.'), html`<p class="r-mono">${pgMessage(res.error)}</p>`)}</div>`;
    }
    const result = res.value;
    const fields = result.fields.map(f => f.name.toUpperCase());
@@ -563,11 +564,11 @@ async function classicReport(v: View, r: RegionDef): Promise<SafeHtml> {
    if (!rows.length) {
       const filtered = pageNo > 1 || r.items.some(i => (ctx.session.state.get(i.name) ?? null) !== null);
       return html`${searchBar}<div class="r-empty">${icon('inbox')}
-         <p class="r-empty__title">${filtered ? 'Tidak ada data yang cocok' : 'Belum ada data'}</p>
-         <p>${r.emptyText ?? (filtered ? 'Ubah kata kunci pencarian untuk melihat data lain.' : 'Data akan tampil di sini setelah ditambahkan.')}</p></div>`;
+         <p class="r-empty__title">${filtered ? T('Tidak ada data yang cocok') : T('Belum ada data')}</p>
+         <p>${r.emptyText ?? (filtered ? T('Ubah kata kunci pencarian untuk melihat data lain.') : T('Data akan tampil di sini setelah ditambahkan.'))}</p></div>`;
    }
    return html`${searchBar}
-   <div class="r-table-wrap" tabindex="0" role="group" aria-label="Tabel ${r.title ?? r.staticId}">
+   <div class="r-table-wrap" tabindex="0" role="group" aria-label="${T('Tabel %0', r.title ?? r.staticId)}">
      <table class="r-table">
        <caption class="r-sr-only">${r.title ?? r.staticId}</caption>
        <thead><tr>${cols.map(col => html`<th scope="col"${col.dataType === 'number' ? raw(' class="r-num"') : ''}>${col.label}</th>`)}</tr></thead>
@@ -582,16 +583,16 @@ async function classicReport(v: View, r: RegionDef): Promise<SafeHtml> {
 }
 
 /** "Baris 6–10" with previous / next links (nothing when everything fits on one page). */
-export function pagination(v: View, r: RegionDef, pageNo: number, count: number, hasMore: boolean, noun = 'Baris'): SafeHtml {
+export function pagination(v: View, r: RegionDef, pageNo: number, count: number, hasMore: boolean, noun = T('Baris')): SafeHtml {
    if (pageNo === 1 && !hasMore) return html``;
    const first = (pageNo - 1) * r.pageSize + 1;
    const last = first + count - 1;
    const nav = (n: number) => pageUrl(v.ctx, v.page.no, {}, '', { [`p_${r.staticId}`]: String(n) }) + `#${r.staticId}`;
    return html`<div class="r-pagination">
-     <span>${noun} ${first}–${last}${hasMore ? '' : html` dari ${last}`}</span>
-     <nav class="r-pagination__nav" aria-label="Halaman ${r.title ?? ''}">
-       ${pageNo > 1 ? html`<a class="r-btn r-btn--sm r-btn--icon" href="${nav(pageNo - 1)}" aria-label="Halaman sebelumnya">${icon('chevron-left')}</a>` : html`<span class="r-btn r-btn--sm r-btn--icon" aria-disabled="true">${icon('chevron-left')}</span>`}
-       ${hasMore ? html`<a class="r-btn r-btn--sm r-btn--icon" href="${nav(pageNo + 1)}" aria-label="Halaman berikutnya">${icon('chevron-right')}</a>` : html`<span class="r-btn r-btn--sm r-btn--icon" aria-disabled="true">${icon('chevron-right')}</span>`}
+     <span>${hasMore ? T('%0 %1–%2', noun, first, last) : T('%0 %1–%2 dari %2', noun, first, last)}</span>
+     <nav class="r-pagination__nav" aria-label="${T('Halaman %0', r.title ?? '')}">
+       ${pageNo > 1 ? html`<a class="r-btn r-btn--sm r-btn--icon" href="${nav(pageNo - 1)}" aria-label="${T('Halaman sebelumnya')}">${icon('chevron-left')}</a>` : html`<span class="r-btn r-btn--sm r-btn--icon" aria-disabled="true">${icon('chevron-left')}</span>`}
+       ${hasMore ? html`<a class="r-btn r-btn--sm r-btn--icon" href="${nav(pageNo + 1)}" aria-label="${T('Halaman berikutnya')}">${icon('chevron-right')}</a>` : html`<span class="r-btn r-btn--sm r-btn--icon" aria-disabled="true">${icon('chevron-right')}</span>`}
      </nav>
    </div>`;
 }
@@ -659,7 +660,7 @@ export async function callDynamicAction(ctx: Ctx, page: PageDef, body: Record<st
    const action: DaActionDef | undefined = da ? [...da.actions, ...da.else][Number(str('a'))] : undefined;
    if (!da || !rendered.das?.has(da.name) || !action
        || !(action.action === 'execute_server_code' || (action.action === 'refresh' && action.items_to_submit?.length))) {
-      return { status: 400, body: { error: 'Aksi ini tidak tersedia di halaman. Muat ulang halaman lalu coba lagi.' } };
+      return { status: 400, body: { error: T('Aksi ini tidak tersedia di halaman. Muat ulang halaman lalu coba lagi.') } };
    }
 
    // 1. items to submit -> session state, checked like a page submit
@@ -682,9 +683,9 @@ export async function callDynamicAction(ctx: Ctx, page: PageDef, body: Record<st
       await c.query('begin');
       await enterUserCode(c, userCtx(ctx));
       const denial = await ev.pageDenial(page);
-      if (denial) throw new HttpError(403, 'Akses ditolak', denial.errorMsg);
+      if (denial) throw new HttpError(403, T('Akses ditolak'), denial.errorMsg);
       const btn = da.button ? page.buttons.find(b => b.name === da.button) : undefined;
-      if (btn && !(await ev.authorized(btn.authzId))) throw new HttpError(403, 'Akses ditolak', 'Anda tidak berhak menjalankan aksi ini.');
+      if (btn && !(await ev.authorized(btn.authzId))) throw new HttpError(403, T('Akses ditolak'), T('Anda tidak berhak menjalankan aksi ini.'));
       for (const [name, v] of Object.entries(posted)) {
          const problem = await checkValue(c, ctx, page.items.find(i => i.name === name)!, v);
          if (problem) { result = { status: 422, body: { error: problem.message, item: problem.item } }; break; }
@@ -750,13 +751,13 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
    // 1. the signed form state: which items/buttons were rendered + protected hidden values unchanged
    const rendered = readFormState(ctx, page, body);
    if (request && !rendered.buttons.has(request)) {
-      throw new HttpError(400, 'Permintaan tidak valid', 'Tombol yang dikirim tidak tersedia di halaman ini.');
+      throw new HttpError(400, T('Permintaan tidak valid'), T('Tombol yang dikirim tidak tersedia di halaman ini.'));
    }
 
    // 2. each rendered form is processed once (double click without JS, browser resend, replay)
    if (!(await consumeSubmitToken(ctx.pool, ctx.session, page.no, body.__sid))) {
-      throw new HttpError(409, 'Formulir sudah dikirim',
-         'Formulir ini sudah dikirim sebelumnya, jadi tidak diproses lagi. Buka halaman kembali untuk mengirim perubahan baru.');
+      throw new HttpError(409, T('Formulir sudah dikirim'),
+         T('Formulir ini sudah dikirim sebelumnya, jadi tidak diproses lagi. Buka halaman kembali untuk mengirim perubahan baru.'));
    }
 
    // 3. posted values -> session state: only items that were rendered; restricted & display-only are ignored
@@ -802,9 +803,9 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
          await c.query('begin');
          await enterUserCode(c, userCtx(ctx));
          const denial = await ev.pageDenial(page);
-         if (denial) throw new HttpError(403, 'Akses ditolak', denial.errorMsg);
+         if (denial) throw new HttpError(403, T('Akses ditolak'), denial.errorMsg);
          const btn = page.buttons.find(b => b.name === request);
-         if (btn && !(await ev.authorized(btn.authzId))) throw new HttpError(403, 'Akses ditolak', 'Anda tidak berhak menjalankan aksi ini.');
+         if (btn && !(await ev.authorized(btn.authzId))) throw new HttpError(403, T('Akses ditolak'), T('Anda tidak berhak menjalankan aksi ini.'));
          const comps = await runComputations(ev, page.computations.filter(x => x.point === 'after_submit'));
          if (Object.keys(comps.changes).length) await saveState(ctx.pool, ctx.session, comps.changes);
          for (const m of comps.errors) errors.push({ item: null, message: m });
@@ -853,8 +854,8 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
             if (p.successMsg) messages.push(p.successMsg);
          } catch (e) {
             failed = e instanceof LostUpdateError
-               ? { title: 'Data diubah pengguna lain', detail: e.message }
-               : { title: p.errorMsg ?? `Proses "${p.name}" gagal.`, detail: pgMessage(e) };
+               ? { title: T('Data diubah pengguna lain'), detail: e.message }
+               : { title: p.errorMsg ?? T('Proses "%0" gagal.', p.name), detail: pgMessage(e) };
             if (!(e instanceof LostUpdateError)) processFailure = { error: e, process: p };
             dbg?.log(`process ${p.name}`, `gagal, semua perubahan dibatalkan: ${failed.detail}`);
             break;
@@ -879,7 +880,7 @@ export async function acceptPage(ctx: Ctx, page: PageDef, body: Record<string, s
             await enterUserCode(c, userCtx(ctx));
             const m = await userMessage(c, ctx, pf.error, { page: page.no, component: `process ${pf.process.name}`, request });
             await c.query('rollback');
-            if (m.by !== 'database' && m.by !== 'other') failed = { title: pf.process.errorMsg ?? 'Data belum tersimpan.', detail: m.text };
+            if (m.by !== 'database' && m.by !== 'other') failed = { title: pf.process.errorMsg ?? T('Data belum tersimpan.'), detail: m.text };
          }
       } else await c.query('commit');
    } catch (e) {
@@ -915,10 +916,10 @@ async function validate(ev: Evaluator, page: PageDef, request: string, rendered:
          if (!rendered.items.has(it.name)) continue;
          const x = val(it.name);
          if (it.required && it.type !== 'hidden' && it.type !== 'display_only' && x === null) {
-            errors.push({ item: it.name, message: `${it.label ?? it.name} wajib diisi.` });
+            errors.push({ item: it.name, message: T('%0 wajib diisi.', it.label ?? it.name) });
          } else if (it.maxLength !== null && x !== null && [...x].length > it.maxLength) {
             // the browser's maxlength is only a hint (and counts UTF-16 units); the server counts characters
-            errors.push({ item: it.name, message: `${it.label ?? it.name} maksimal ${it.maxLength} karakter.` });
+            errors.push({ item: it.name, message: T('%0 maksimal %1 karakter.', it.label ?? it.name, it.maxLength) });
          } else if (it.type !== 'hidden' && it.type !== 'display_only') {
             // type of the value, and list items only accept values from their list
             const problem = await checkValue(c, ctx, it, x);
@@ -1027,17 +1028,16 @@ async function runProcess(c: pg.PoolClient, ctx: Ctx, page: PageDef, p: ProcessD
    if (pkVals.every(x => x !== null)) {
       // update / delete of an existing row: lock it and compare with the version the user saw
       const current = await readRow(c, region, pkVals, true);
-      if (!current) throw new Error('Data sudah tidak ada (mungkin dihapus pengguna lain).');
+      if (!current) throw new Error(T('Data sudah tidak ada (mungkin dihapus pengguna lain).'));
       if (!versionMatches(ctx, page, region, body[`__rv_${region.staticId}`], current)) {
-         throw new LostUpdateError('Data ini diubah pengguna lain sejak Anda membukanya, jadi perubahan Anda tidak disimpan. '
-            + 'Buka ulang data dari daftar untuk melihat versi terbaru, lalu ulangi perubahan Anda.');
+         throw new LostUpdateError(T('Data ini diubah pengguna lain sejak Anda membukanya, jadi perubahan Anda tidak disimpan. Buka ulang data dari daftar untuk melihat versi terbaru, lalu ulangi perubahan Anda.'));
       }
    }
 
    if (isDelete(request)) {
-      if (pkVals.some(x => x === null)) throw new Error('Tidak ada data yang dipilih untuk dihapus.');
+      if (pkVals.some(x => x === null)) throw new Error(T('Tidak ada data yang dipilih untuk dihapus.'));
       const r = await c.query(`delete from ${table} where ${where}`, pkVals);
-      if (!r.rowCount) throw new Error('Data sudah tidak ada (mungkin dihapus pengguna lain).');
+      if (!r.rowCount) throw new Error(T('Data sudah tidak ada (mungkin dihapus pengguna lain).'));
       return {};
    }
    if (pkVals.some(x => x === null)) {
@@ -1055,6 +1055,6 @@ async function runProcess(c: pg.PoolClient, ctx: Ctx, page: PageDef, p: ProcessD
    if (!assign.length) return {};
    const sets = assign.map((a, n) => `${quoteIdent(a.column)} = $${pks.length + n + 1}`).join(', ');
    const r = await c.query(`update ${table} set ${sets} where ${where}`, [...pkVals, ...assign.map(a => a.value)]);
-   if (!r.rowCount) throw new Error('Data sudah tidak ada (mungkin dihapus pengguna lain).');
+   if (!r.rowCount) throw new Error(T('Data sudah tidak ada (mungkin dihapus pengguna lain).'));
    return {};
 }

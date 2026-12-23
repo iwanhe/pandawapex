@@ -7,6 +7,7 @@ import type { ItemDef, PageDef } from './model.ts';
 import { appBase, HttpError, type View } from './runtime.ts';
 import { icon } from './templates.ts';
 import { inSavepoint, pgMessage, runSql, userCtx, type Ctx, type Upload } from './usercode.ts';
+import { T } from './ui-text.ts';
 
 // Page items (M3): rendering per item type, lists of values (inline, shared, SQL, popup search),
 // cascading lists, and the server-side checks on submitted values.
@@ -34,7 +35,7 @@ async function shape(c: pg.PoolClient, ctx: Ctx, it: ItemDef): Promise<{ d: stri
    if (!s) {
       const res = await runSql(c, ctx, it.lov!.sql!, [], q => `select * from (${q}) l limit 0`);
       const f = res.fields.map(x => x.name);
-      if (!f.length) throw new Error('Daftar pilihan tidak mengembalikan kolom.');
+      if (!f.length) throw new Error(T('Daftar pilihan tidak mengembalikan kolom.'));
       s = { d: `l.${quoteIdent(f[0])}`, r: `l.${quoteIdent(f[1] ?? f[0])}` };
       if (shapes.size > 2000) shapes.clear();
       shapes.set(key, s);
@@ -166,9 +167,9 @@ const isTimestamp = (v: string) => {
 const isNumeric = (v: string) => /^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(v.trim());
 
 export const typeChecks = {
-   is_numeric: (v: string, label: string) => (isNumeric(v) ? null : `${label} harus berupa angka (pakai titik untuk desimal).`),
-   is_date: (v: string, label: string) => (isDate(v) ? null : `${label} harus berupa tanggal yang valid (TTTT-BB-HH).`),
-   is_timestamp: (v: string, label: string) => (isTimestamp(v) ? null : `${label} harus berupa tanggal dan jam yang valid.`),
+   is_numeric: (v: string, label: string) => (isNumeric(v) ? null : T('%0 harus berupa angka (pakai titik untuk desimal).', label)),
+   is_date: (v: string, label: string) => (isDate(v) ? null : T('%0 harus berupa tanggal yang valid (TTTT-BB-HH).', label)),
+   is_timestamp: (v: string, label: string) => (isTimestamp(v) ? null : T('%0 harus berupa tanggal dan jam yang valid.', label)),
 };
 
 /**
@@ -178,27 +179,27 @@ export const typeChecks = {
 export async function checkValue(c: pg.PoolClient, ctx: Ctx, it: ItemDef, v: string | null): Promise<Problem | null> {
    const label = nameOf(it);
    const fail = (message: string | null) => (message ? { item: it.name, message } : null);
-   if (it.type === 'checkbox' && it.required && v !== it.onValue) return fail(`${label} wajib dicentang.`);
+   if (it.type === 'checkbox' && it.required && v !== it.onValue) return fail(T('%0 wajib dicentang.', label));
    if (v === null) return null;
    switch (it.type) {
       case 'number':
          if (it.format === 'number' || it.format === 'integer') {
-            if (!isNumeric(v)) return fail(`${label} harus berupa angka, mis. ${it.format === 'integer' ? '7.250.000' : '7.250.000 atau 1.234,5'}.`);
-            if (it.format === 'integer' && !/^[+-]?\d+(\.0*)?$/.test(v.trim())) return fail(`${label} harus bilangan bulat, tanpa desimal.`);
+            if (!isNumeric(v)) return fail(it.format === 'integer' ? T('%0 harus berupa angka, mis. 7.250.000.', label) : T('%0 harus berupa angka, mis. 7.250.000 atau 1.234,5.', label));
+            if (it.format === 'integer' && !/^[+-]?\d+(\.0*)?$/.test(v.trim())) return fail(T('%0 harus bilangan bulat, tanpa desimal.', label));
             return null;
          }
          return fail(typeChecks.is_numeric(v, label));
       case 'date':
-         return fail(it.format === 'date' && !isDate(v) ? `${label} harus berupa tanggal yang valid (HH-BB-TTTT).` : typeChecks.is_date(v, label));
+         return fail(it.format === 'date' && !isDate(v) ? T('%0 harus berupa tanggal yang valid (HH-BB-TTTT).', label) : typeChecks.is_date(v, label));
       case 'datetime':
-         return fail(it.format === 'datetime' && !isTimestamp(v) ? `${label} harus berupa tanggal dan jam yang valid (HH-BB-TTTT JJ:MM).` : typeChecks.is_timestamp(v, label));
+         return fail(it.format === 'datetime' && !isTimestamp(v) ? T('%0 harus berupa tanggal dan jam yang valid (HH-BB-TTTT JJ:MM).', label) : typeChecks.is_timestamp(v, label));
       case 'checkbox': case 'switch':
-         return v === it.onValue || v === it.offValue ? null : fail(`${label}: nilai tidak valid.`);
+         return v === it.onValue || v === it.offValue ? null : fail(T('%0: nilai tidak valid.', label));
    }
    if (!LOV_TYPES.has(it.type)) return null;
    const missing = await lovMissing(c, ctx, it, it.type === 'checkbox_group' ? splitValues(v) : [v]);
-   if (missing instanceof Error) return fail(`${label}: daftar pilihan gagal dimuat (${pgMessage(missing)}).`);
-   return missing.length ? fail(`${label}: pilihan "${missing.join(', ')}" tidak ada di daftar.`) : null;
+   if (missing instanceof Error) return fail(T('%0: daftar pilihan gagal dimuat (%1).', label, pgMessage(missing)));
+   return missing.length ? fail(T('%0: pilihan "%1" tidak ada di daftar.', label, missing.join(', '))) : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -269,18 +270,18 @@ export async function fieldHtml(v: View, it: ItemDef, bar = false): Promise<Safe
    const group = (control: SafeHtml) =>
       html`<fieldset class="r-field r-fieldset${col}" data-item="${it.name}"${cascade}${aria}>${legend(it)}${control}${extras}</fieldset>`;
    const lovFailed = (e: Error) =>
-      html`<div class="r-field${col}" data-item="${it.name}"${cascade}>${label(it)}<span class="r-error-text">${icon('circle-x')} Daftar pilihan gagal dimuat: ${pgMessage(e)}</span></div>`;
+      html`<div class="r-field${col}" data-item="${it.name}"${cascade}>${label(it)}<span class="r-error-text">${icon('circle-x')} ${T('Daftar pilihan gagal dimuat: %0', pgMessage(e))}</span></div>`;
 
    switch (it.type) {
       case 'file': {
          // a file box cannot show the stored file: a link under it does; a stored file also satisfies "required"
          const f = it.file!;
          const req = it.required && stored === null;
-         const note = stored === null ? html`<span class="r-help r-file__note">Maksimal ${sizeText(f.maxKb)}.</span>`
-            : html`<span class="r-help r-file__note">Berkas tersimpan: <a href="${fileUrl(ctx, v.page, it)}" download>${stored}</a>. Pilih berkas lain untuk menggantinya (maksimal ${sizeText(f.maxKb)}).</span>`;
+         const note = stored === null ? html`<span class="r-help r-file__note">${T('Maksimal %0.', sizeText(f.maxKb))}</span>`
+            : html`<span class="r-help r-file__note">${T('Berkas tersimpan:')} <a href="${fileUrl(ctx, v.page, it)}" download>${stored}</a>. ${T('Pilih berkas lain untuk menggantinya (maksimal %0).', sizeText(f.maxKb))}</span>`;
          // a stored file of an item that may be empty can be removed without choosing another (__hapus_<ITEM>)
          const remove = stored !== null && !it.required
-            ? html`<label class="r-choice r-file__remove"><input type="checkbox" name="${REMOVE_FILE}${it.name}" value="Y"> <span>Hapus berkas tersimpan</span></label>`
+            ? html`<label class="r-choice r-file__remove"><input type="checkbox" name="${REMOVE_FILE}${it.name}" value="Y"> <span>${T('Hapus berkas tersimpan')}</span></label>`
             : html``;
          return field(label(it), html`<input class="r-input r-input--file" type="file" id="${it.name}" name="${it.name}"${attrIf('required', req)}${aria}${f.accept ? html` accept="${f.accept}"` : ''} data-max-kb="${f.maxKb}">${note}${remove}`);
       }
@@ -310,7 +311,7 @@ export async function fieldHtml(v: View, it: ItemDef, bar = false): Promise<Safe
          // the first option carries the item id, so "#ITEM" links from the error summary land on the group
          return group(html`<div class="r-choice-group${it.inline ? ' r-choice-group--inline' : ''}">
             ${opts.map((o, n) => html`<label class="r-choice"><input type="${type}" name="${it.name}" id="${n ? `${it.name}_${n + 1}` : it.name}" value="${o.ret}"${attrIf('checked', chosen.has(o.ret))}${attrIf('required', it.required && type === 'radio')}${err ? raw(' aria-invalid="true"') : ''}> <span>${o.display}</span></label>`)}
-            ${opts.length ? '' : html`<span class="r-help">Tidak ada pilihan.</span>`}
+            ${opts.length ? '' : html`<span class="r-help">${T('Tidak ada pilihan.')}</span>`}
          </div>`);
       }
       case 'checkbox':
@@ -323,18 +324,18 @@ export async function fieldHtml(v: View, it: ItemDef, bar = false): Promise<Safe
          // the visible box shows the display value; the hidden input carries the return value
          return field(label(it), html`<div class="r-input-group r-popup-lov" data-popup-lov="${lovUrl(ctx, v.page, it, 'lov')}" data-lov-title="${nameOf(it)}"${it.cascade.length ? html` data-lov-parents="${it.cascade.join(' ')}"` : ''}>
             <input type="hidden" name="${it.name}" id="${it.name}_value" value="${val}">
-            <input type="text" class="r-input" id="${it.name}" value="${display}" readonly aria-haspopup="dialog"${it.placeholder ? html` placeholder="${it.placeholder}"` : html` placeholder="Pilih…"`}${attrIf('aria-required="true"', it.required)}${aria} data-lov-display>
-            ${it.required ? '' : html`<button type="button" class="r-btn r-btn--icon" data-lov-clear aria-label="Kosongkan ${nameOf(it)}"${stored === null ? raw(' hidden') : ''}>${icon('x')}</button>`}
-            <button type="button" class="r-btn r-btn--icon" data-lov-open aria-label="Pilih ${nameOf(it)} dari daftar">${icon('search')}</button>
+            <input type="text" class="r-input" id="${it.name}" value="${display}" readonly aria-haspopup="dialog"${it.placeholder ? html` placeholder="${it.placeholder}"` : html` placeholder="${T('Pilih…')}"`}${attrIf('aria-required="true"', it.required)}${aria} data-lov-display>
+            ${it.required ? '' : html`<button type="button" class="r-btn r-btn--icon" data-lov-clear aria-label="${T('Kosongkan %0', nameOf(it))}"${stored === null ? raw(' hidden') : ''}>${icon('x')}</button>`}
+            <button type="button" class="r-btn r-btn--icon" data-lov-open aria-label="${T('Pilih %0 dari daftar', nameOf(it))}">${icon('search')}</button>
          </div>`);
       }
       case 'datetime':
-         if (it.format === 'datetime') return field(label(it), typedInput(it, common, inputText(it, stored), 'HH-BB-TTTT JJ:MM', 'numeric'));
+         if (it.format === 'datetime') return field(label(it), typedInput(it, common, inputText(it, stored), T('HH-BB-TTTT JJ:MM'), 'numeric'));
          return field(label(it), html`<input class="r-input" type="datetime-local"${common} value="${stored === null ? '' : toLocalInput(stored)}">`);
       default: {
          // with a format the user types what he reads: "7.250.000", "13-12-2026" (rpx.js tidies it on leaving the field)
          if (it.format && (it.type === 'number' || it.type === 'date')) {
-            return field(label(it), typedInput(it, common, inputText(it, stored), it.type === 'date' ? 'HH-BB-TTTT' : it.placeholder, it.type === 'date' ? 'numeric' : 'decimal'));
+            return field(label(it), typedInput(it, common, inputText(it, stored), it.type === 'date' ? T('HH-BB-TTTT') : it.placeholder, it.type === 'date' ? 'numeric' : 'decimal'));
          }
          const type = it.type === 'date' ? 'date' : it.type === 'password' ? 'password' : 'text';
          const numeric = it.type === 'number';
@@ -349,9 +350,9 @@ export const sizeText = (kb: number) => kb % 1024 === 0 ? `${kb / 1024} MB` : `$
 /** why an uploaded file cannot be taken for this item (too large, a type it does not accept), or null */
 export function uploadProblem(it: ItemDef, up: Upload): string | null {
    const f = it.file!;
-   if (up.truncated || up.data.length > f.maxKb * 1024) return `${nameOf(it)} terlalu besar: maksimal ${sizeText(f.maxKb)}.`;
-   if (up.data.length === 0) return `${nameOf(it)}: berkas yang dipilih kosong.`;
-   if (f.accept && !accepts(f.accept, up)) return `${nameOf(it)} harus berupa berkas ${f.accept.split(',').map(s => s.trim()).join(', ')}.`;
+   if (up.truncated || up.data.length > f.maxKb * 1024) return T('%0 terlalu besar: maksimal %1.', nameOf(it), sizeText(f.maxKb));
+   if (up.data.length === 0) return T('%0: berkas yang dipilih kosong.', nameOf(it));
+   if (f.accept && !accepts(f.accept, up)) return T('%0 harus berupa berkas %1.', nameOf(it), f.accept.split(',').map(s => s.trim()).join(', '));
    return null;
 }
 /** HTML accept rules: ".pdf" matches the file name, "image/*" and "image/png" the type the browser sent */
@@ -384,7 +385,7 @@ async function readOnlyText(c: pg.PoolClient, ctx: Ctx, it: ItemDef, v: string |
    if (v === null) return '';
    switch (it.type) {
       case 'password': return '••••••';
-      case 'checkbox': case 'switch': return v === it.onValue ? 'Ya' : 'Tidak';
+      case 'checkbox': case 'switch': return v === it.onValue ? T('Ya') : T('Tidak');
       case 'date': return formatValue(v, 'date');
       case 'datetime': return formatValue(v, 'datetime');
       case 'select': case 'radio': case 'popup_lov': return lovDisplay(c, ctx, it, v);
@@ -430,7 +431,7 @@ export async function itemEndpoint(ctx: Ctx, page: PageDef, itemName: string, wh
                                    query: Record<string, unknown>): Promise<string> {
    const it = page.items.find(x => x.name === itemName);
    if (!it || !LOV_TYPES.has(it.type) || (what === 'lov' && it.type !== 'popup_lov')) {
-      throw new HttpError(404, 'Item tidak ditemukan', 'Item ini tidak memiliki daftar pilihan di halaman ini.');
+      throw new HttpError(404, T('Item tidak ditemukan'), T('Item ini tidak memiliki daftar pilihan di halaman ini.'));
    }
    applyParents(ctx, page, it, query);
    if (what === 'field') ctx.session.state.set(it.name, null);   // a new list: the old choice no longer applies
@@ -442,8 +443,8 @@ export async function itemEndpoint(ctx: Ctx, page: PageDef, itemName: string, wh
       await c.query('begin');
       await enterUserCode(c, userCtx(ctx));
       const denial = await ev.pageDenial(page);
-      if (denial) throw new HttpError(403, 'Akses ditolak', denial.errorMsg);
-      if (!(await ev.allows(it))) throw new HttpError(403, 'Akses ditolak', 'Anda tidak berhak memakai item ini.');
+      if (denial) throw new HttpError(403, T('Akses ditolak'), denial.errorMsg);
+      if (!(await ev.allows(it))) throw new HttpError(403, T('Akses ditolak'), T('Anda tidak berhak memakai item ini.'));
       if (what === 'field') {
          const v: View = {
             ctx, page, ev, rs: { runBeforeHeader: false }, rendered: { items: new Set(), buttons: new Set() },
@@ -466,15 +467,15 @@ export async function itemEndpoint(ctx: Ctx, page: PageDef, itemName: string, wh
 
 async function popupList(c: pg.PoolClient, ctx: Ctx, it: ItemDef, q: string, pageNo: number): Promise<SafeHtml> {
    const r = await lovSearch(c, ctx, it, q, pageNo);
-   if (r instanceof Error) return html`<p class="r-error-text" data-lov-status>${icon('circle-x')} Daftar pilihan gagal dimuat: ${pgMessage(r)}</p>`;
+   if (r instanceof Error) return html`<p class="r-error-text" data-lov-status>${icon('circle-x')} ${T('Daftar pilihan gagal dimuat: %0', pgMessage(r))}</p>`;
    const first = (pageNo - 1) * POPUP_PAGE_SIZE;
    const status = r.options.length || pageNo > 1
-      ? `${first + r.options.length}${r.more ? '+' : ''} pilihan${q ? ` cocok dengan "${q}"` : ''}`
-      : `Tidak ada pilihan${q ? ` yang cocok dengan "${q}"` : ''}.`;
+      ? (q ? T('%0 pilihan cocok dengan "%1"', `${first + r.options.length}${r.more ? '+' : ''}`, q) : T('%0 pilihan', `${first + r.options.length}${r.more ? '+' : ''}`))
+      : (q ? T('Tidak ada pilihan yang cocok dengan "%0".', q) : T('Tidak ada pilihan.'));
    const options = r.options.map((o, n) => html`<li role="option" id="r-lov-opt-${first + n}" aria-selected="false" data-return="${o.ret}" data-display="${o.display}"><span>${highlightText(o.display, q)}</span></li>`);
    return html`${r.options.length
          ? html`<ul class="r-lov-list" role="listbox" id="r-lov-list" aria-label="Pilihan ${nameOf(it)}">${options}</ul>`
          : pageNo > 1 ? '' : html`<p class="r-lov-empty">${status}</p>`}
-   ${r.more ? html`<button type="button" class="r-btn r-btn--sm r-btn--ghost r-lov-more" data-lov-page="${pageNo + 1}">Muat lebih banyak</button>` : ''}
+   ${r.more ? html`<button type="button" class="r-btn r-btn--sm r-btn--ghost r-lov-more" data-lov-page="${pageNo + 1}">${T('Muat lebih banyak')}</button>` : ''}
    <p class="r-sr-only" data-lov-status>${status}</p>`;
 }

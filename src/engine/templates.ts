@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { attrIf, html, raw, type SafeHtml } from './html.ts';
 import type { AppDef, NavDef, PageDef } from './model.ts';
+import { clientTexts, T, uiLang } from './ui-text.ts';
 
 // Page and component templates built on the design-system primitives (src/client/components.css).
 // All copy here is original; labels default to Bahasa Indonesia.
@@ -65,7 +66,11 @@ export function assetUrl(name: string): string {
    return `/static/${name}?v=${v}`;
 }
 
-export function document(title: string, body: SafeHtml, bodyClass = '', lang = 'id'): SafeHtml {
+export function document(title: string, body: SafeHtml, bodyClass = '', lang?: string): SafeHtml {
+   lang ??= uiLang() || 'id';
+   // the browser script's own texts in this page's language (not executed: CSP allows it)
+   const texts = clientTexts();
+   const ui = texts ? raw(`<script type="application/json" id="rpx-ui">${JSON.stringify(texts).replace(/</g, '\\u003c')}</script>\n`) : '';
    return html`<!DOCTYPE html>
 <html lang="${lang}">
 <head>
@@ -76,7 +81,7 @@ export function document(title: string, body: SafeHtml, bodyClass = '', lang = '
 <link rel="stylesheet" href="${assetUrl('fonts.css')}">
 <link rel="stylesheet" href="${assetUrl('tokens.css')}">
 <link rel="stylesheet" href="${assetUrl('components.css')}">
-<script src="${assetUrl('rpx.js')}" defer></script>
+${ui}<script src="${assetUrl('rpx.js')}" defer></script>
 </head>
 <body${bodyClass ? raw(` class="${bodyClass}"`) : ''}>
 ${body}
@@ -99,13 +104,13 @@ export function shell(a: ShellArgs): SafeHtml {
       ? html`<form method="post" action="${a.logoutUrl}" class="r-header__user">
             <input type="hidden" name="__csrf" value="${a.csrf}">
             <span class="r-header__name">${icon('user')} ${a.username}</span>
-            <button type="submit" class="r-btn r-btn--ghost r-btn--sm">${icon('log-out')} Keluar</button>
+            <button type="submit" class="r-btn r-btn--ghost r-btn--sm">${icon('log-out')} ${T('Keluar')}</button>
          </form>`
       : html``;
    const body = html`<a class="r-skip" href="#main">Lompat ke konten</a>
 <div class="r-shell">
   <header class="r-header">
-    <button type="button" class="r-btn r-btn--ghost r-btn--icon" data-nav-toggle aria-controls="r-nav" aria-label="Tampilkan atau sembunyikan navigasi">${icon('menu')}</button>
+    <button type="button" class="r-btn r-btn--ghost r-btn--icon" data-nav-toggle aria-controls="r-nav" aria-label="${T('Tampilkan atau sembunyikan navigasi')}">${icon('menu')}</button>
     <a class="r-header__app" href="${a.pageUrl(a.app.homePage)}">${a.app.name}</a>
     <span class="r-header__spacer"></span>
     ${langSwitch(a.langs)}
@@ -188,14 +193,14 @@ export function loginPage(args: {
    const showForm = args.showForm ?? true;
    const sso = args.sso
       ? html`<a class="r-btn r-btn--primary r-btn--lg r-btn--block" href="${args.sso.href}">${icon('key-round')} ${args.sso.label}</a>
-             ${showForm ? html`<p class="r-divider">atau dengan akun aplikasi</p>` : ''}`
+             ${showForm ? html`<p class="r-divider">${T('atau dengan akun aplikasi')}</p>` : ''}`
       : html``;
    const body = html`<main class="r-login" id="main">
   <div class="r-login__card">
     <div class="r-login__brand">${icon('layout-grid')} ${args.appName}</div>
     ${langSwitch(args.langs, 'r-lang r-lang--login')}
     <form class="r-region" method="post" action="${args.action}" novalidate>
-      <div class="r-region__header"><h1 class="r-region__title">Masuk</h1></div>
+      <div class="r-region__header"><h1 class="r-region__title">${T('Masuk')}</h1></div>
       <div class="r-region__body">
         ${args.error ? alert('danger', args.error) : ''}
         ${args.info ? alert('info', args.info) : ''}
@@ -203,17 +208,17 @@ export function loginPage(args: {
         ${showForm ? html`<input type="hidden" name="__csrf" value="${args.csrf}">
         <input type="hidden" name="return" value="${args.returnTo}">
         <div class="r-form">
-          <div class="r-field r-col-12"><label class="r-label" for="username">Nama pengguna</label>
+          <div class="r-field r-col-12"><label class="r-label" for="username">${T('Nama pengguna')}</label>
             <input class="r-input" id="username" name="username" autocomplete="username" required value="${args.username}"${attrIf('autofocus', !args.username && !args.sso)}></div>
-          <div class="r-field r-col-12"><label class="r-label" for="password">Kata sandi</label>
+          <div class="r-field r-col-12"><label class="r-label" for="password">${T('Kata sandi')}</label>
             <input class="r-input" id="password" name="password" type="password" autocomplete="current-password" required${attrIf('autofocus', !!args.username)}></div>
         </div>` : ''}
       </div>
-      ${showForm ? html`<div class="r-region__footer"><button type="submit" class="r-btn${args.sso ? '' : ' r-btn--primary'}">Masuk</button></div>` : ''}
+      ${showForm ? html`<div class="r-region__footer"><button type="submit" class="r-btn${args.sso ? '' : ' r-btn--primary'}">${T('Masuk')}</button></div>` : ''}
     </form>
   </div>
 </main>`;
-   return document(`Masuk · ${args.appName}`, body, '', args.lang);
+   return document(`${T('Masuk')} · ${args.appName}`, body, '', args.lang);
 }
 
 export function errorPage(status: number, title: string, message: string, backHref: string | null): SafeHtml {
@@ -224,27 +229,27 @@ export function errorPage(status: number, title: string, message: string, backHr
         <div class="r-empty">${icon(status === 403 ? 'triangle-alert' : 'circle-x')}
           <h1 class="r-empty__title">${title}</h1>
           <p class="r-error-page__msg">${message}</p>
-          ${backHref ? html`<a class="r-btn r-btn--sm" href="${backHref}">Kembali</a>` : ''}
+          ${backHref ? html`<a class="r-btn r-btn--sm" href="${backHref}">${T('Kembali')}</a>` : ''}
         </div>
       </div>
     </div>
-    <p class="r-help r-error-page__code">Kode: ${status}</p>
+    <p class="r-help r-error-page__code">${T('Kode: %0', status)}</p>
   </div>
 </main>`;
    return document(title, body);
 }
 
 /** A modal page rendered inside the dialog iframe of its calling page (no header or navigation). */
-export function dialogDocument(title: string, messages: SafeHtml, body: SafeHtml, lang = 'id'): SafeHtml {
+export function dialogDocument(title: string, messages: SafeHtml, body: SafeHtml, lang?: string): SafeHtml {
    return document(title, html`<main class="r-dialog-page" id="main">${messages}${body}</main>`, 'r-in-dialog', lang);
 }
 
 /** Response to a modal page that finished: rpx.js tells the calling page to close the dialog and refresh. */
 export function dialogClosed(): SafeHtml {
-   return document('Selesai', html`<main class="r-dialog-page" data-dialog-close><p class="r-sr-only">Dialog ditutup.</p></main>`, 'r-in-dialog');
+   return document(T('Selesai'), html`<main class="r-dialog-page" data-dialog-close><p class="r-sr-only">${T('Dialog ditutup.')}</p></main>`, 'r-in-dialog');
 }
 
 /** Inside a dialog, but the whole window has to go somewhere (session ended): rpx.js navigates the top window. */
 export function dialogTopRedirect(url: string): SafeHtml {
-   return document('Mengalihkan', html`<main class="r-dialog-page" data-top-redirect="${url}"><p><a href="${url}" target="_top">Lanjutkan</a></p></main>`, 'r-in-dialog');
+   return document(T('Mengalihkan'), html`<main class="r-dialog-page" data-top-redirect="${url}"><p><a href="${url}" target="_top">${T('Lanjutkan')}</a></p></main>`, 'r-in-dialog');
 }

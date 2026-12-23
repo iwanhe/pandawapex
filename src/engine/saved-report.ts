@@ -5,6 +5,7 @@ import type { Ctx } from './usercode.ts';
 import type { IrAgg, IrFilter, IrHighlight, IrState, IrSummary } from './ir.ts';
 import { icon } from './templates.ts';
 import { pageUrl } from './runtime.ts';
+import { T } from './ui-text.ts';
 
 // Saved reports of an interactive report (padanan APEX "Saved Reports"). A report is the settings a user can change on
 // the report: search, filters, sort and the columns shown. Three kinds, kept in rpx.saved_reports (migration 0012):
@@ -78,7 +79,7 @@ export function canEdit(rep: SavedReport, rights: ReportRights): boolean {
 }
 
 const KIND_LABEL: Record<ReportKind, string> = { primary: 'utama', public: 'publik', private: 'pribadi' };
-export const reportLabel = (rep: SavedReport) => rep.kind === 'primary' ? 'Laporan utama' : rep.name;
+export const reportLabel = (rep: SavedReport) => rep.kind === 'primary' ? T('Laporan utama') : rep.name;
 
 export interface ActionResult { ok: string | null; problem: string | null; state: IrState }
 
@@ -92,7 +93,7 @@ export async function reportAction(ctx: Ctx, r: RegionDef, rights: ReportRights,
    const action = body.action;
    const fail = (problem: string): ActionResult => ({ ok: null, problem, state: st });
    const name = (body.name ?? '').trim().replace(/\s+/g, ' ');
-   const badName = !name || name.length > 80 ? 'Isi nama laporan, paling banyak 80 karakter.' : null;
+   const badName = !name || name.length > 80 ? T('Isi nama laporan, paling banyak 80 karakter.') : null;
    const settings = settingsOf(st);
    const c = await ctx.pool.connect();
    let open = false;
@@ -107,7 +108,7 @@ export async function reportAction(ctx: Ctx, r: RegionDef, rights: ReportRights,
       if (action === 'save') {
          const kind = body.kind === 'public' || body.kind === 'primary' ? body.kind : 'private';
          const allowed = kind === 'primary' ? rights.dev : kind === 'public' ? rights.savePublic : rights.savePrivate;
-         if (!allowed) return fail(`Anda tidak berhak menyimpan laporan ${KIND_LABEL[kind]} di sini.`);
+         if (!allowed) return fail(T('Anda tidak berhak menyimpan laporan %0 di sini.', T(KIND_LABEL[kind])));
          if (kind === 'primary') {
             await c.query(
                `insert into rpx.saved_reports (app_id, page_no, region_sid, kind, owner_id, owner_name, name, settings)
@@ -115,7 +116,7 @@ export async function reportAction(ctx: Ctx, r: RegionDef, rights: ReportRights,
                 on conflict (app_id, page_no, region_sid) where kind = 'primary'
                 do update set settings = excluded.settings, owner_name = excluded.owner_name`,
                [...where, ctx.dev!.username, settings]);
-            out = { ok: 'Laporan utama disimpan. Pengguna yang belum memilih laporan lain kini memulai dari sini.', problem: null, state: { ...st, report: null } };
+            out = { ok: T('Laporan utama disimpan. Pengguna yang belum memilih laporan lain kini memulai dari sini.'), problem: null, state: { ...st, report: null } };
          } else {
             if (badName) return fail(badName);
             const isDefault = kind === 'private' && body.default === 'Y';
@@ -127,21 +128,21 @@ export async function reportAction(ctx: Ctx, r: RegionDef, rights: ReportRights,
                 returning id`,
                [...where, kind, rights.userId, ctx.session.username, name, isDefault, settings]);
             if (!ins.rowCount) {
-               return fail(`Sudah ada laporan ${KIND_LABEL[kind]} bernama “${name}”. Pakai nama lain, atau buka laporan itu lalu pilih Simpan perubahan.`);
+               return fail(T('Sudah ada laporan %0 bernama “%1”. Pakai nama lain, atau buka laporan itu lalu pilih Simpan perubahan.', T(KIND_LABEL[kind]), name));
             }
-            out = { ok: `Laporan ${KIND_LABEL[kind]} “${name}” disimpan.`, problem: null, state: { ...st, report: ins.rows[0].id } };
+            out = { ok: T('Laporan %0 “%1” disimpan.', T(KIND_LABEL[kind]), name), problem: null, state: { ...st, report: ins.rows[0].id } };
          }
       } else if (action === 'update' || action === 'rename' || action === 'delete') {
          const rep = reports.find(x => x.id === body.report);
-         if (!rep || !canEdit(rep, rights)) return fail('Laporan itu tidak ada lagi atau bukan milik Anda.');
+         if (!rep || !canEdit(rep, rights)) return fail(T('Laporan itu tidak ada lagi atau bukan milik Anda.'));
          if (action === 'update') {
             const isDefault = rep.kind === 'private' && body.default === 'Y';
             if (isDefault && !rep.isDefault) await clearDefault();
             await c.query('update rpx.saved_reports set settings = $2, is_default = $3 where id = $1', [rep.id, settings, isDefault]);
-            out = { ok: `Perubahan ${rep.kind === 'primary' ? 'laporan utama' : `laporan “${rep.name}”`} disimpan.`, problem: null,
+            out = { ok: rep.kind === 'primary' ? T('Perubahan laporan utama disimpan.') : T('Perubahan laporan “%0” disimpan.', rep.name), problem: null,
                     state: { ...st, report: rep.kind === 'primary' ? null : rep.id } };
          } else if (action === 'rename') {
-            if (rep.kind === 'primary') return fail('Laporan utama tidak bisa diganti namanya.');
+            if (rep.kind === 'primary') return fail(T('Laporan utama tidak bisa diganti namanya.'));
             if (badName) return fail(badName);
             const upd = await c.query(
                `update rpx.saved_reports s set name = $2 where id = $1
@@ -149,17 +150,17 @@ export async function reportAction(ctx: Ctx, r: RegionDef, rights: ReportRights,
                                    where o.id <> s.id and o.app_id = s.app_id and o.page_no = s.page_no and o.region_sid = s.region_sid
                                      and o.kind = s.kind and lower(o.name) = lower($2) and (s.kind = 'public' or o.owner_id = s.owner_id))`,
                [rep.id, name]);
-            if (!upd.rowCount) return fail(`Sudah ada laporan ${KIND_LABEL[rep.kind]} bernama “${name}”. Pakai nama lain.`);
-            out = { ok: `Laporan “${rep.name}” sekarang bernama “${name}”.`, problem: null, state: st };
+            if (!upd.rowCount) return fail(T('Sudah ada laporan %0 bernama “%1”. Pakai nama lain.', T(KIND_LABEL[rep.kind]), name));
+            out = { ok: T('Laporan “%0” sekarang bernama “%1”.', rep.name, name), problem: null, state: st };
          } else {
             await c.query('delete from rpx.saved_reports where id = $1', [rep.id]);
             const current = st.report === rep.id || (rep.kind === 'primary' && st.report === null);
             out = rep.kind === 'primary'
-               ? { ok: 'Laporan utama dihapus. Laporan kembali ke pengaturan bawaan aplikasi.', problem: null, state: current ? { ...primaryState(), report: null } : st }
-               : { ok: `Laporan “${rep.name}” dihapus.`, problem: null, state: current ? primaryState() : st };
+               ? { ok: T('Laporan utama dihapus. Laporan kembali ke pengaturan bawaan aplikasi.'), problem: null, state: current ? { ...primaryState(), report: null } : st }
+               : { ok: T('Laporan “%0” dihapus.', rep.name), problem: null, state: current ? primaryState() : st };
          }
       } else {
-         return fail('Perintah laporan tidak dikenal.');
+         return fail(T('Perintah laporan tidak dikenal.'));
       }
       await c.query('commit');
       open = false;
@@ -193,8 +194,8 @@ export function reportPanel(ctx: Ctx, r: RegionDef, st: IrState, reports: SavedR
    const canSave = rights.savePrivate || rights.savePublic || rights.dev;
    const kinds: [ReportKind, string][] = [];
    if (rights.savePrivate) kinds.push(['private', 'Pribadi (hanya saya)']);
-   if (rights.savePublic) kinds.push(['public', 'Publik (semua pengguna laporan ini)']);
-   if (rights.dev) kinds.push(['primary', 'Laporan utama (developer: titik awal semua pengguna)']);
+   if (rights.savePublic) kinds.push(['public', T('Publik (semua pengguna laporan ini)')]);
+   if (rights.dev) kinds.push(['primary', T('Laporan utama (developer: titik awal semua pengguna)')]);
 
    // the forms stay outside the region (forms cannot nest) and are not replaced when the report reloads in place;
    // which report a button acts on is a hidden input inside the region, so it always matches what is shown
@@ -202,43 +203,43 @@ export function reportPanel(ctx: Ctx, r: RegionDef, st: IrState, reports: SavedR
    const forms = html`<form id="${id}-r" method="get" action="${base}#${r.staticId}" data-ir-form="${r.staticId}" data-ir-focus="report"></form>
       ${post('u', 'update')}${post('d', 'delete')}${post('n', 'rename')}${canSave ? post('s', 'save') : ''}`;
 
-   const opt = (rep: SavedReport) => html`<option value="${rep.id}"${st.report === rep.id ? html` selected` : ''}>${rep.name}${rep.isDefault ? ' (dibuka saat masuk)' : ''}${rep.kind === 'public' && rep.ownerId !== rights.userId ? ` · ${rep.ownerName}` : ''}</option>`;
-   const open = publics.length || privates.length ? html`<div class="r-field"><label class="r-label" for="${id}-rs">Buka laporan</label>
+   const opt = (rep: SavedReport) => html`<option value="${rep.id}"${st.report === rep.id ? html` selected` : ''}>${rep.name}${rep.isDefault ? ` ${T('(dibuka saat masuk)')}` : ''}${rep.kind === 'public' && rep.ownerId !== rights.userId ? ` · ${rep.ownerName}` : ''}</option>`;
+   const open = publics.length || privates.length ? html`<div class="r-field"><label class="r-label" for="${id}-rs">${T('Buka laporan')}</label>
          <select class="r-input" id="${id}-rs" name="${P('rpt')}" form="${id}-r">
-           <option value=""${st.report ? '' : html` selected`}>Laporan utama</option>
+           <option value=""${st.report ? '' : html` selected`}>${T('Laporan utama')}</option>
            ${publics.length ? html`<optgroup label="Publik">${publics.map(opt)}</optgroup>` : ''}
            ${privates.length ? html`<optgroup label="Pribadi">${privates.map(opt)}</optgroup>` : ''}
          </select></div>
          <button type="submit" class="r-btn" form="${id}-r">Buka</button>`
-      : html`<p class="r-ir-panel__note">Belum ada laporan tersimpan selain laporan utama.</p>`;
+      : html`<p class="r-ir-panel__note">${T('Belum ada laporan tersimpan selain laporan utama.')}</p>`;
 
    const editPart = editable ? html`<div class="r-ir-panel__part">
          ${['u', 'd', 'n'].map(f => html`<input type="hidden" name="report" value="${editable.id}" form="${id}-${f}">`)}
-         <h3 class="r-ir-panel__title">${editable.kind === 'primary' ? 'Laporan utama' : html`Laporan “${editable.name}”`}</h3>
-         ${editable.kind === 'private' ? html`<label class="r-choice"><input type="checkbox" name="default" value="Y" form="${id}-u"${editable.isDefault ? html` checked` : ''}> <span>Buka saat saya masuk</span></label>` : ''}
+         <h3 class="r-ir-panel__title">${editable.kind === 'primary' ? T('Laporan utama') : T('Laporan “%0”', editable.name)}</h3>
+         ${editable.kind === 'private' ? html`<label class="r-choice"><input type="checkbox" name="default" value="Y" form="${id}-u"${editable.isDefault ? html` checked` : ''}> <span>${T('Buka saat saya masuk')}</span></label>` : ''}
          <div class="r-ir-panel__row">
-           <button type="submit" class="r-btn r-btn--primary" form="${id}-u">${icon('save')} Simpan perubahan</button>
-           <button type="submit" class="r-btn r-btn--danger" form="${id}-d" data-confirm="${editable.kind === 'primary' ? 'Hapus laporan utama? Semua pengguna kembali ke pengaturan bawaan aplikasi.' : `Hapus laporan “${editable.name}”?`}">${icon('trash-2')} ${editable.kind === 'primary' ? 'Kembalikan bawaan' : 'Hapus'}</button>
+           <button type="submit" class="r-btn r-btn--primary" form="${id}-u">${icon('save')} ${T('Simpan perubahan')}</button>
+           <button type="submit" class="r-btn r-btn--danger" form="${id}-d" data-confirm="${editable.kind === 'primary' ? T('Hapus laporan utama? Semua pengguna kembali ke pengaturan bawaan aplikasi.') : T('Hapus laporan “%0”?', editable.name)}">${icon('trash-2')} ${editable.kind === 'primary' ? T('Kembalikan bawaan') : T('Hapus')}</button>
          </div>
-         ${editable.kind !== 'primary' ? html`<div class="r-field"><label class="r-label" for="${id}-nn">Nama baru</label>
+         ${editable.kind !== 'primary' ? html`<div class="r-field"><label class="r-label" for="${id}-nn">${T('Nama baru')}</label>
            <input class="r-input" id="${id}-nn" name="name" form="${id}-n" maxlength="80" value="${editable.name}" required></div>
-           <button type="submit" class="r-btn" form="${id}-n">Ganti nama</button>` : ''}
+           <button type="submit" class="r-btn" form="${id}-n">${T('Ganti nama')}</button>` : ''}
       </div>` : '';
 
    const savePart = canSave ? html`<div class="r-ir-panel__part">
-         <h3 class="r-ir-panel__title">Simpan sebagai laporan baru</h3>
-         <div class="r-field"><label class="r-label" for="${id}-sn">Nama laporan</label>
+         <h3 class="r-ir-panel__title">${T('Simpan sebagai laporan baru')}</h3>
+         <div class="r-field"><label class="r-label" for="${id}-sn">${T('Nama laporan')}</label>
            <input class="r-input" id="${id}-sn" name="name" form="${id}-s" maxlength="80" placeholder="mis. Gaji di atas 10 juta"></div>
-         ${kinds.length > 1 ? html`<fieldset class="r-fieldset"><legend class="r-label">Untuk</legend><div class="r-choice-group">
+         ${kinds.length > 1 ? html`<fieldset class="r-fieldset"><legend class="r-label">${T('Untuk')}</legend><div class="r-choice-group">
              ${kinds.map(([k, label], i) => html`<label class="r-choice"><input type="radio" name="kind" value="${k}" form="${id}-s"${i === 0 ? html` checked` : ''}> <span>${label}</span></label>`)}
            </div></fieldset>`
          : html`<input type="hidden" name="kind" value="${kinds[0][0]}" form="${id}-s">`}
-         ${rights.savePrivate ? html`<label class="r-choice"><input type="checkbox" name="default" value="Y" form="${id}-s"> <span>Buka saat saya masuk (laporan pribadi)</span></label>` : ''}
-         <button type="submit" class="r-btn r-btn--primary" form="${id}-s">${icon('save')} Simpan</button>
+         ${rights.savePrivate ? html`<label class="r-choice"><input type="checkbox" name="default" value="Y" form="${id}-s"> <span>${T('Buka saat saya masuk (laporan pribadi)')}</span></label>` : ''}
+         <button type="submit" class="r-btn r-btn--primary" form="${id}-s">${icon('save')} ${T('Simpan')}</button>
       </div>` : '';
 
    const panel = html`<details class="r-ir-filter r-ir-report">
-        <summary class="r-btn" data-ir-key="report">${icon('save')} Laporan</summary>
+        <summary class="r-btn" data-ir-key="report">${icon('save')} ${T('Laporan')}</summary>
         <div class="r-ir-filter__panel r-ir-panel">
           <div class="r-ir-panel__part">${open}</div>
           ${editPart}
@@ -254,13 +255,13 @@ export function columnPanel(r: RegionDef, cols: { name: string; label: string }[
    return {
       forms: html`<form id="${id}" method="get" action="${base}#${r.staticId}" data-ir-form="${r.staticId}" data-ir-focus="columns"></form>`,
       panel: html`<details class="r-ir-filter">
-        <summary class="r-btn" data-ir-key="columns">${icon('table')} Kolom</summary>
+        <summary class="r-btn" data-ir-key="columns">${icon('table')} ${T('Kolom')}</summary>
         <div class="r-ir-filter__panel r-ir-panel">
           <input type="hidden" name="${P('cols')}" value="1" form="${id}">
-          <fieldset class="r-fieldset"><legend class="r-label">Kolom yang ditampilkan</legend><div class="r-choice-group">
+          <fieldset class="r-fieldset"><legend class="r-label">${T('Kolom yang ditampilkan')}</legend><div class="r-choice-group">
             ${cols.map(c => html`<label class="r-choice"><input type="checkbox" name="${P('col')}" value="${c.name}" form="${id}"${shown.has(c.name) ? html` checked` : ''}> <span>${c.label}</span></label>`)}
           </div></fieldset>
-          <button type="submit" class="r-btn r-btn--primary" form="${id}">Terapkan</button>
+          <button type="submit" class="r-btn r-btn--primary" form="${id}">${T('Terapkan')}</button>
         </div>
       </details>`,
    };

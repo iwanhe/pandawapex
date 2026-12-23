@@ -1888,19 +1888,41 @@ Hal yang perlu diketahui:
 
 - **Data dari tabel tidak diterjemahkan** (mis. nama jabatan, status *Tetap* yang dibaca dari kolom). Bila perlu, simpan
   kolom per bahasa dan pilih dengan `:APP_LANG` di query, atau ubah dengan `case`.
-- **Teks bawaan pandawapex** (tombol *Cari*, *Atur ulang*, *Keluar*, halaman berikutnya, pesan error bawaan) masih
-  berbahasa Indonesia. Terjemahannya menyusul di sesi berikutnya.
+- **Teks bawaan pandawapex** ikut bahasa halaman tanpa perlu diisi: tombol *Cari*, *Atur ulang*, *Keluar*, *Simpan*,
+  toolbar laporan (Filter, Kolom, Kelompok & total, Sorot, Ringkasan, Laporan), nomor baris dan halaman, pesan
+  validasi bawaan (*wajib diisi*, *harus berupa angka*), halaman login dan halaman error, serta teks grid dan dialog di
+  browser. Lihat [Mengganti teks bawaan](#mengganti-teks-bawaan) bila ingin kata lain.
 - Nilai yang disimpan tidak berubah: pilihan *Permanent* tetap tersimpan sebagai `TETAP`.
 - Atribut `lang` halaman mengikuti bahasa yang dipakai, supaya pembaca layar membaca dengan lafal yang benar.
+
+#### Mengganti teks bawaan
+
+Pakai kata lain untuk teks bawaan pandawapex di satu aplikasi, misalnya *Clear* dan bukan *Reset*: tambahkan teks
+bawaan itu, **persis seperti bahasa Indonesianya**, di blok terjemahan bahasa itu.
+
+```yaml
+translations:
+  en:
+    Atur ulang: Clear          # tombol Atur ulang di laporan
+    Keluar: Log out
+```
+
+Berlaku untuk bahasa selain bahasa utama. Teks bawaan yang tidak disebut tetap memakai terjemahan pandawapex. Daftar
+lengkap teks bawaan dan bahasa Inggrisnya ada di `src/engine/ui-text-en.ts`; teks yang berisi `%0`, `%1` diisi nilai
+saat tampil, jadi tulis `%0` di tempat yang sama di terjemahan Anda.
+
+Yang tetap berbahasa Indonesia: toolbar developer, halaman session state, log debug, dan halaman Aktivitas (alat
+developer di builder), serta pesan pemeriksaan spec (bahasa Inggris, sama dengan `rpx app check`).
 
 | APEX | pandawapex |
 | --- | --- |
 | Application Globalization: Primary Language, Language Derived From | `languages.primary`, `languages.available`; pilihan pengguna lalu bahasa browser |
 | Translate Application (XLIFF, seed, publish) | halaman **Terjemahan** atau `translations:` di spec; berlaku begitu disimpan |
 | Text Messages, `APEX_LANG.MESSAGE`, `&APP_TEXT$NAMA.` | `text_messages:`, `rpx_rt.msg`, `&APP_TEXT$NAMA.` |
+| pesan bawaan APEX dalam bahasa lain (*Translate* pesan internal) | sudah termasuk; ganti kata dengan `translations` (lihat di atas) |
 | `:BROWSER_LANGUAGE`, `APEX_UTIL.GET_SESSION_LANG` | `:APP_LANG`, `rpx_rt.lang()` |
 
-Uji otomatisnya ada di `test/i18n.test.ts` dan `e2e/i18n.spec.ts`.
+Uji otomatisnya ada di `test/i18n.test.ts`, `test/ui-text.test.ts`, dan `e2e/i18n.spec.ts`.
 
 ### Aktivitas aplikasi (activity log)
 

@@ -788,3 +788,22 @@ dengan bahasa Inggris, halaman uji 20 untuk `:APP_LANG` dan `rpx_rt.msg`.
 Run: `npm test` 460/460, e2e 210/210 (2 sengaja dilewati), typecheck bersih. Bug baru: tidak ada. Temuan saat membangun:
 locale bawaan Playwright `en-US` akan membuat semua tes e2e berbahasa Inggris setelah contoh emp menawarkan EN; locale
 tes kini `id-ID`. Gaya sebaris untuk bilah progres ditolak CSP; diganti `<progress>`.
+
+## Paket B tampilan sesi 3: teks bawaan dalam bahasa Inggris (2026-12-23)
+
+Tes: `test/ui-text.test.ts` (unit + int, 10) dan `e2e/i18n.spec.ts` (I18N-H3 baru, I18N-H1 diperbarui; desktop + mobile).
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| UI-C1 | katalog | setiap `T('...')` di `src/engine` dan `rpx.js` punya teks Inggris; teks lewat variabel (jenis laporan, hak grid, Sorotan) juga | unit | ✅ |
+| UI-C2 | katalog | teks Inggris memakai `%n` yang sama dengan teks Indonesianya | unit | ✅ |
+| UI-T1 | T | Indonesia di luar permintaan; Inggris di dalam; `%n` diisi; konteks `\|\|` tidak tampil; `en-GB` memakai katalog `en`; teks tak dikenal tampil apa adanya | unit | ✅ |
+| UI-T2 | T | kata dari `translations` aplikasi menang | unit | ✅ |
+| UI-R1 | tampil | EN: Sign out, navigasi, Search, Filter, Apply, Groups & totals, Rows 1–n; tidak ada teks Indonesia bawaan; blok `rpx-ui` hanya teks `rpx.js` | int | ✅ |
+| UI-R2 | tampil | ID: teks sama seperti sebelumnya, tanpa blok `rpx-ui` | int | ✅ |
+| UI-V1 | validasi | pesan bawaan (*is required*) dan ringkasan kesalahan dalam bahasa Inggris | int | ✅ |
+| UI-L1 | login | Sign in, Username, Password, kata sandi salah; halaman 404 `lang="en"`, Page not found, Code: 404 | int | ✅ |
+| UI-O1 | ganti kata | `translations.en.Cari: Find` mengganti tombol Cari | int | ✅ |
+| I18N-H3 | browser | grid EN: Add row, Save, Delete/Undo delete, label editor `Position, row n`, pertanyaan perubahan belum disimpan, status `1 row saved (1 changed).`; axe | e2e | ✅ |
+
+Run: `npm test` 470/470, e2e 212/212 (2 sengaja dilewati), typecheck bersih. Bug baru: tidak ada.

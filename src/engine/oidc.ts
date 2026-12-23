@@ -1,5 +1,6 @@
 import * as client from 'openid-client';
 import type { OidcConfig } from './model.ts';
+import { T } from './ui-text.ts';
 
 // OpenID Connect (authorization code + PKCE + state + nonce) against the organisation's own IdP
 // (Microsoft Entra ID, Google Workspace, Keycloak, ...). The client secret is read from the
@@ -65,9 +66,9 @@ export function identityFrom(o: OidcConfig, claims: Record<string, unknown>): Oi
    const email = str('email');
    if (o.allowedDomains.length) {
       const domain = (email?.split('@')[1] ?? str('hd') ?? '').toLowerCase();
-      if (!o.allowedDomains.includes(domain)) return { rejected: `Akun dari domain "${domain || '?'}" tidak diizinkan untuk aplikasi ini.` };
+      if (!o.allowedDomains.includes(domain)) return { rejected: T('Akun dari domain "%0" tidak diizinkan untuk aplikasi ini.', domain || '?') };
    }
-   if (email && claims.email_verified === false) return { rejected: 'Alamat email akun ini belum terverifikasi di penyedia identitas.' };
+   if (email && claims.email_verified === false) return { rejected: T('Alamat email akun ini belum terverifikasi di penyedia identitas.') };
    const username = (str(o.usernameClaim) ?? email ?? String(claims.sub)).toLowerCase();
    let groups: string[] | null = null;
    if (o.groupsClaim) {
