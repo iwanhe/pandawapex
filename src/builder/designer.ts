@@ -61,6 +61,7 @@ const LABELS: Record<string, string> = {
    'display.title': 'Tampilan: judul', 'display.subtitle': 'Tampilan: subjudul', 'display.body': 'Tampilan: isi',
    'display.badge': 'Tampilan: badge', 'display.meta': 'Tampilan: keterangan kecil', 'display.icon': 'Tampilan: ikon',
    'display.initials': 'Tampilan: inisial', 'display.link': 'Tampilan: link', 'display.per_row': 'Kartu per baris',
+   'display.image': 'Tampilan: gambar', 'display.actions': 'Tampilan: tombol aksi', 'display.search': 'Tampilan: kolom yang dicari',
    edit: 'Cara mengedit sel (grid)', entries: 'Entri list', regions: 'Region yang ditampilkan', remember: 'Ingat tab terakhir',
    'source.plpgsql': 'Sumber: kode PL/pgSQL (mengembalikan HTML)', operations: 'Operasi baris (grid)', saved_reports: 'Laporan tersimpan (IR)', column: 'Kolom grid',
    'master.region': 'Grid master', 'master.column': 'Kolom penghubung ke master',
@@ -109,6 +110,9 @@ const HELP: Record<string, string> = {
    'display.initials': 'Bila tanpa ikon: huruf awal dua kata pertama, mis. #NAMA#.',
    'display.link': 'Contoh: page: 2, items: { P2_ID: "#ID#" }, clear_cache: "2". Judul menjadi link; bila halaman tujuan tidak boleh dibuka pengguna, judul tampil sebagai teks.',
    'display.per_row': 'Kartu: jumlah kartu per baris di layar lebar (bawaan 3). Di ponsel selalu satu.',
+   'display.image': 'Kartu dan content row: gambar dari kolom bytea query. Contoh: { column: FOTO, key: EMPNO, mime_column: FOTO_MIME, alt: "Foto #NAMA#" }. key = kolom penanda baris (biasanya primary key). Kartu: position top (bawaan) atau start; fit cover (bawaan) atau contain.',
+   'display.actions': 'Kartu dan content row: sampai 3 tombol per kartu/baris. Contoh: - { label: Ubah, icon: pencil, link: { page: 2, items: { P2_ID: "#ID#" } }, authorization: nama_aturan }. style: primary, ghost, danger. Tombol ke halaman yang tidak boleh dibuka pengguna tidak tampil.',
+   'display.search': 'Kotak cari di atas region: kolom query yang dicari, mis. [NAMA, JABATAN]. Pencarian diingat per sesi.',
    entries: 'List dengan entri tetap (bukan dari query). Contoh:\n- { label: Karyawan, icon: users, target: { page: 1 } }\n- { label: Tambah, icon: user-plus, target: { page: 2 }, authorization: pengelola_sdm }',
 };
 const CODE_KEYS = new Set(['source.sql', 'source.html', 'source.plpgsql', 'code', 'expression']);

@@ -39,6 +39,9 @@ export type GridEdit = typeof GRID_EDIT_TYPES[number];
 export interface DisplaySpec {
    title: string; subtitle?: string; body?: string; badge?: string; meta?: string; icon?: string; initials?: string;
    link?: Target; per_row?: 1 | 2 | 3 | 4;
+   image?: { column: string; key: string; mime_column?: string; alt?: string; position?: 'top' | 'start'; fit?: 'cover' | 'contain' };
+   actions?: { label: string; link: Target; icon?: string; style?: 'normal' | 'primary' | 'ghost' | 'danger'; authorization?: string }[];
+   search?: string[];
 }
 /** a fixed entry of a list region */
 export interface ListEntrySpec {
@@ -249,6 +252,10 @@ function checkSemantics(spec: AppSpec): void {
                if (r.entries) p.push(`${where}: entries only apply to a list region`);
             }
             if (r.display?.per_row !== undefined && r.type !== 'cards') p.push(`${where}: display.per_row only applies to cards`);
+            if (r.type === 'list' && (r.display?.image || r.display?.actions)) p.push(`${where}: display.image and display.actions apply to cards and content_row`);
+            if (r.display?.image?.position && r.type === 'content_row') p.push(`${where}: display.image.position applies to cards (a content row always shows the image at the start)`);
+            const dup = (r.display?.search ?? []).map(x => x.toUpperCase()).find((x, i, a) => a.indexOf(x) !== i);
+            if (dup) p.push(`${where}: display.search names ${dup} twice`);
          } else {
             if (r.display) p.push(`${where}: display only applies to list, content_row and cards`);
             if (r.entries) p.push(`${where}: entries only apply to a list region`);
@@ -454,6 +461,7 @@ function checkSemantics(spec: AppSpec): void {
          for (const c of r.columns ?? []) if (c.link) checkTarget(`page ${page.page} column ${c.name}`, c.link);
          for (const b of r.buttons ?? []) if (b.target) checkTarget(`page ${page.page} button ${b.name}`, b.target);
          if (r.display?.link) checkTarget(`page ${page.page} region ${r.static_id} display.link`, r.display.link);
+         for (const a of r.display?.actions ?? []) checkTarget(`page ${page.page} region ${r.static_id} action "${a.label}"`, a.link);
          for (const e of r.entries ?? []) if (e.target) checkTarget(`page ${page.page} region ${r.static_id} entry "${e.label}"`, e.target);
       }
       for (const b of page.branches ?? []) checkTarget(`page ${page.page} branch`, b);
@@ -494,6 +502,7 @@ function checkSemantics(spec: AppSpec): void {
          for (const it of r.items ?? []) authzRef(`item ${it.name}`, it.authorization);
          for (const b of r.buttons ?? []) authzRef(`page ${page.page} button ${b.name}`, b.authorization);
          for (const e of r.entries ?? []) authzRef(`page ${page.page} region ${r.static_id} entry "${e.label}"`, e.authorization);
+         for (const a of r.display?.actions ?? []) authzRef(`page ${page.page} region ${r.static_id} action "${a.label}"`, a.authorization);
          for (const op of GRID_OPERATIONS) {
             const o = r.operations?.[op];
             if (typeof o === 'object') authzRef(`page ${page.page} region ${r.static_id} operations.${op}`, o.authorization);

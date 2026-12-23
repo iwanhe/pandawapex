@@ -1,9 +1,11 @@
-import { toText } from './db.ts';
+import type pg from 'pg';
+import { sign, verify } from './checksum.ts';
+import { quoteIdent, toText } from './db.ts';
 import { html, type SafeHtml } from './html.ts';
 import type { DisplayDef, RegionDef } from './model.ts';
-import { canOpen, dialogAttrs, pagination, rowSubstitute, targetUrl, type View } from './runtime.ts';
+import { appBase, canOpen, dialogAttrs, pageUrl, pagination, rowSubstitute, targetUrl, type View } from './runtime.ts';
 import { alert, hasIcon, icon } from './templates.ts';
-import { inSavepoint, pgMessage, runSql, substitute, values } from './usercode.ts';
+import { inSavepoint, pgMessage, runSql, substitute, values, type Ctx } from './usercode.ts';
 
 // List, content row and cards regions: a collection of entries, each made of the same few parts.
 //
@@ -15,40 +17,161 @@ import { inSavepoint, pgMessage, runSql, substitute, values } from './usercode.t
 // A list may instead carry fixed entries, each with its own authorization and condition.
 // Links to pages the user may not open are left out: the row stays, as plain text (an entry of a fixed list is dropped,
 // like a menu entry).
+//
+// Cards and content rows may also show an image from a bytea column (served by collectionImage, only for rows the
+// region's query returns, with a key signed for the session) and up to three action buttons per entry. Any of the three
+// from SQL may offer a search box over chosen columns; the search is kept in session state per page and region.
 
+interface Action { label: string; href: string; dialog?: SafeHtml; icon?: string; style?: string }
 interface Entry {
    title: string; subtitle?: string; body?: string; badge?: string; meta?: string;
    icon?: string; initials?: string; href?: string; dialog?: SafeHtml;
+   image?: { src: string; alt: string }; actions?: Action[];
+}
+
+const P = (r: RegionDef, k: string) => `${r.staticId}__${k}`;
+const searchKey = (r: RegionDef) => `__cs|${r.pageNo}|${r.staticId}`;
+const MAX_SEARCH = 200;
+const likeEscape = (s: string) => s.replace(/[\\%_]/g, m => `\\${m}`);
+const imageMsg = (r: RegionDef, key: string) => `img|${r.pageNo}|${r.staticId}|${key}`;
+
+/** the query's column names as PostgreSQL returns them, by upper-case name */
+async function fieldNames(c: pg.PoolClient, ctx: Ctx, sql: string): Promise<Map<string, string>> {
+   const res = await runSql(c, ctx, sql, [], s => `select * from (${s}) rpx_q limit 0`);
+   return new Map(res.fields.map(f => [f.name.toUpperCase(), f.name]));
+}
+
+/** a search command from the address bar (`<region>__q`, `<region>__reset`): kept in session state, then a clean URL */
+function applySearch(v: View, r: RegionDef): string {
+   const q = v.rs.query ?? {};
+   const key = searchKey(r);
+   if (P(r, 'q') in q || P(r, 'reset') in q) {
+      const text = P(r, 'reset') in q ? '' : String(q[P(r, 'q')] ?? '').trim().slice(0, MAX_SEARCH);
+      if (text) v.ctx.session.state.set(key, text); else v.ctx.session.state.delete(key);
+      v.changes[key] = text || null;
+      v.rs.irParamsApplied = true;
+   }
+   return v.ctx.session.state.get(key) ?? '';
 }
 
 export async function renderCollection(v: View, r: RegionDef): Promise<SafeHtml> {
-   if (r.type === 'list' && r.entries.length) return entriesHtml(v, r, await fixedEntries(v, r), 1, false);
+   if (r.type === 'list' && r.entries.length) return entriesHtml(v, r, await fixedEntries(v, r), 1, false, null);
    const { ctx, rs } = v;
    const c = v.ev.c;
+   const d = r.display!;
+   const search = d.search?.length ? applySearch(v, r) : null;
    const pageNo = Math.max(1, Number.parseInt(rs.query?.[`p_${r.staticId}`] ?? '1', 10) || 1);
    const size = r.pageSize;
-   const res = await inSavepoint(c, () => runSql(c, ctx, r.source ?? 'select 1', [size + 1, (pageNo - 1) * size],
-      (sql, n) => `select * from (${sql}) rpx_q limit $${n} offset $${n + 1}`));
+   const sql = r.source ?? 'select 1';
+   const res = await inSavepoint(c, async () => {
+      let where = '';
+      const extra: unknown[] = [];
+      if (search) {
+         const names = await fieldNames(c, ctx, sql);
+         const cols = d.search!.map(n => names.get(n.toUpperCase())).filter((n): n is string => !!n);
+         if (cols.length) { extra.push(`%${likeEscape(search)}%`); where = cols.map(n => `rpx_q.${quoteIdent(n)}::text ilike $X`).join(' or '); }
+      }
+      return runSql(c, ctx, sql, [...extra, size + 1, (pageNo - 1) * size], (s, n) => {
+         const k = n + extra.length;
+         return `select * from (${s}) rpx_q${where ? ` where ${where.replaceAll('$X', `$${n}`)}` : ''} limit $${k} offset $${k + 1}`;
+      });
+   });
    if (!res.ok) return alert('danger', 'Data gagal dimuat.', html`<p class="r-mono">${pgMessage(res.error)}</p>`);
    const fields = res.value.fields.map(f => f.name.toUpperCase());
+   // a bytea value is not text: whether the row has an image is read from the raw value
+   const imgAt = d.image && r.type !== 'list' ? fields.indexOf(d.image.column.toUpperCase()) : -1;
+   const hasImage: boolean[] = [];
    const rows = res.value.rows.slice(0, size).map(arr => {
       const o: Record<string, string | null> = {};
       fields.forEach((f, i) => { o[f] = toText(arr[i]); });
+      const raw = imgAt >= 0 ? arr[imgAt] : null;
+      hasImage.push(Buffer.isBuffer(raw) ? raw.length > 0 : typeof raw === 'string' && raw !== '');
       return o;
    });
-   const d = r.display!;
    const vals = values(ctx);
    // app items first, then the row: a value read from the table is never itself read as &ITEM.
    const text = (tpl: string | undefined, row: Record<string, string | null>) =>
       tpl === undefined ? undefined : rowSubstitute(substitute(tpl, vals, false), row).trim() || undefined;
    const linkOk = d.link ? await canOpen(v, d.link.page) : false;
-   const entries = rows.map((row): Entry => ({
-      title: text(d.title, row) ?? '', subtitle: text(d.subtitle, row), body: text(d.body, row), badge: text(d.badge, row),
-      meta: text(d.meta, row), icon: text(d.icon, row), initials: text(d.initials, row),
-      href: d.link && linkOk ? targetUrl(ctx, d.link, row) : undefined,
-      dialog: d.link && linkOk ? dialogAttrs(ctx, d.link) : undefined,
-   }));
-   return entriesHtml(v, r, entries, pageNo, rows.length < res.value.rows.length);
+   // actions the user may use: authorized, and pointing to a page they may open
+   const actions: NonNullable<DisplayDef['actions']> = [];
+   for (const a of r.type === 'list' ? [] : d.actions ?? []) {
+      if ((await v.ev.allows(a)) && (await canOpen(v, a.link.page))) actions.push(a);
+   }
+   const img = r.type !== 'list' ? d.image : undefined;
+   const imgBase = `${appBase(ctx.app)}/${v.page.no}/region/${encodeURIComponent(r.staticId)}/image`;
+   const entries = rows.map((row, i): Entry => {
+      const key = img ? row[img.key.toUpperCase()] : null;
+      const shown = img && key !== null && key !== undefined && hasImage[i];
+      return {
+         title: text(d.title, row) ?? '', subtitle: text(d.subtitle, row), body: text(d.body, row), badge: text(d.badge, row),
+         meta: text(d.meta, row), icon: text(d.icon, row), initials: text(d.initials, row),
+         href: d.link && linkOk ? targetUrl(ctx, d.link, row) : undefined,
+         dialog: d.link && linkOk ? dialogAttrs(ctx, d.link) : undefined,
+         image: shown ? {
+            src: `${imgBase}?k=${encodeURIComponent(key!)}&s=${sign(ctx.secret, ctx.session.salt, imageMsg(r, key!))}`,
+            alt: text(img!.alt, row) ?? '',
+         } : undefined,
+         actions: actions.map(a => ({
+            label: text(a.label, row) ?? a.label, href: targetUrl(ctx, a.link, row), dialog: dialogAttrs(ctx, a.link),
+            icon: a.icon, style: a.style,
+         })),
+      };
+   });
+   return entriesHtml(v, r, entries, pageNo, rows.length < res.value.rows.length, search);
+}
+
+/** The search box above a collection with display.search (a GET form after the page's form; forms cannot nest). */
+function searchBar(v: View, r: RegionDef, q: string, count: number): SafeHtml {
+   const formId = `col-${r.staticId}-q`;
+   const base = pageUrl(v.ctx, v.page.no);
+   v.extraForms.push(html`<form id="${formId}" method="get" action="${base}#${r.staticId}"></form>`);
+   const title = r.title ?? r.staticId;
+   const reset = pageUrl(v.ctx, v.page.no, {}, '', { [P(r, 'reset')]: '1' }) + `#${r.staticId}`;
+   return html`<div class="r-ir-toolbar r-collection__toolbar">
+      <label class="r-search"><span class="r-sr-only">Cari di ${title}</span>${icon('search')}
+        <input class="r-input" type="search" name="${P(r, 'q')}" value="${q}" form="${formId}" maxlength="${MAX_SEARCH}" placeholder="Cari…"></label>
+      <button type="submit" class="r-btn" form="${formId}">Cari</button>
+      ${q ? html`<a class="r-btn r-btn--ghost" href="${reset}">Atur ulang</a>` : ''}
+      ${q ? html`<p class="r-collection__status" role="status">${count ? `Hasil pencarian "${q}"` : `Tidak ada yang cocok dengan "${q}"`}</p>` : ''}
+   </div>`;
+}
+
+/**
+ * The image of one entry: the region's query run again as the workspace role, for the row with that key. The key must
+ * carry the session's signature, so only images of rows this session was shown can be asked for.
+ */
+export async function collectionImage(c: pg.PoolClient, ctx: Ctx, r: RegionDef, key: string, sig: string | undefined):
+      Promise<{ data: Buffer; mime: string } | null> {
+   const img = r.display?.image;
+   if (!img || r.type === 'list' || !verify(ctx.secret, ctx.session.salt, imageMsg(r, key), sig)) return null;
+   const sql = r.source ?? 'select 1';
+   const names = await fieldNames(c, ctx, sql);
+   const col = names.get(img.column.toUpperCase());
+   const k = names.get(img.key.toUpperCase());
+   const mimeCol = img.mime_column ? names.get(img.mime_column.toUpperCase()) : undefined;
+   if (!col || !k) return null;
+   const res = await runSql(c, ctx, sql, [key], (s, n) =>
+      `select rpx_q.${quoteIdent(col)}, ${mimeCol ? `rpx_q.${quoteIdent(mimeCol)}::text` : 'null::text'} from (${s}) rpx_q where rpx_q.${quoteIdent(k)}::text = $${n} limit 1`);
+   const row = res.rows[0] as unknown[] | undefined;
+   if (!row || !Buffer.isBuffer(row[0])) return null;
+   const data = row[0] as Buffer;
+   const mime = imageType(data, typeof row[1] === 'string' ? row[1] : null);
+   return mime ? { data, mime } : null;
+}
+
+/** image/png, jpeg, gif, webp or avif, from the stored type when it agrees with the bytes; never SVG (it can carry script) */
+export function imageType(data: Buffer, stored: string | null): string | null {
+   const sniffed =
+      data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'image/png'
+      : data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff ? 'image/jpeg'
+      : data.subarray(0, 4).toString('latin1') === 'GIF8' ? 'image/gif'
+      : data.subarray(0, 4).toString('latin1') === 'RIFF' && data.subarray(8, 12).toString('latin1') === 'WEBP' ? 'image/webp'
+      : data.subarray(4, 12).toString('latin1').startsWith('ftypavi') ? 'image/avif'
+      : null;
+   if (!sniffed) return null;
+   const s = stored?.trim().toLowerCase();
+   return s && s !== sniffed && !(s === 'image/jpg' && sniffed === 'image/jpeg') ? null : sniffed;
 }
 
 async function fixedEntries(v: View, r: RegionDef): Promise<Entry[]> {
@@ -66,46 +189,72 @@ async function fixedEntries(v: View, r: RegionDef): Promise<Entry[]> {
    return out;
 }
 
-function entriesHtml(v: View, r: RegionDef, entries: Entry[], pageNo: number, hasMore: boolean): SafeHtml {
+function entriesHtml(v: View, r: RegionDef, entries: Entry[], pageNo: number, hasMore: boolean, search: string | null): SafeHtml {
+   const bar = search !== null ? searchBar(v, r, search, entries.length) : html``;
    if (!entries.length) {
-      return html`<div class="r-empty">${icon('inbox')}
-         <p class="r-empty__title">${pageNo > 1 ? 'Tidak ada data lagi' : 'Belum ada data'}</p>
-         ${r.emptyText ? html`<p>${r.emptyText}</p>` : ''}</div>`;
+      const title = search ? 'Tidak ada yang cocok' : pageNo > 1 ? 'Tidak ada data lagi' : 'Belum ada data';
+      return html`${bar}<div class="r-empty">${icon('inbox')}
+         <p class="r-empty__title">${title}</p>
+         ${search ? html`<p>Coba kata lain, atau klik Atur ulang.</p>` : r.emptyText ? html`<p>${r.emptyText}</p>` : ''}</div>`;
    }
    const name = r.title ?? r.staticId;
    const pager = pagination(v, r, pageNo, entries.length, hasMore, r.type === 'cards' ? 'Kartu' : 'Baris');
    if (r.type === 'list') {
-      return html`<ul class="r-list" role="list" aria-label="${name}">${entries.map(e => {
+      return html`${bar}<ul class="r-list" role="list" aria-label="${name}">${entries.map(e => {
          const inner = html`${avatar(e, 'sm')}<span class="r-list__text"><span class="r-list__title">${e.title}</span>${e.subtitle ? html`<span class="r-list__desc">${e.subtitle}</span>` : ''}</span>${e.badge ? html`<span class="r-badge">${e.badge}</span>` : ''}`;
          return html`<li class="r-list__item">${e.href
             ? html`<a class="r-list__row r-list__row--link" href="${e.href}"${e.dialog ?? html``}>${inner}${icon('chevron-right')}</a>`
             : html`<div class="r-list__row">${inner}</div>`}</li>`;
       })}</ul>${pager}`;
    }
+   const d = r.display as DisplayDef;
+   const withImage = !!d.image;
+   const fit = d.image?.fit === 'contain' ? ' r-media--contain' : '';
    if (r.type === 'content_row') {
-      return html`<ul class="r-crow" role="list" aria-label="${name}">${entries.map(e => html`<li class="r-crow__row">
-         ${avatar(e, 'md')}
+      return html`${bar}<ul class="r-crow" role="list" aria-label="${name}">${entries.map(e => html`<li class="r-crow__row">
+         ${e.image ? media(e, `r-crow__media${fit}`) : avatar(e, 'md')}
          <div class="r-crow__main">
             <h3 class="r-crow__title">${titleHtml(e)}</h3>
             ${e.subtitle ? html`<p class="r-crow__desc">${e.subtitle}</p>` : ''}
             ${e.body ? html`<p class="r-crow__body">${e.body}</p>` : ''}
+            ${actionsHtml(e, 'r-crow__actions')}
          </div>
          ${e.meta || e.badge ? html`<div class="r-crow__side">${e.meta ? html`<span class="r-crow__meta">${e.meta}</span>` : ''}${e.badge ? html`<span class="r-badge">${e.badge}</span>` : ''}</div>` : ''}
       </li>`)}</ul>${pager}`;
    }
-   const perRow = (r.display as DisplayDef).per_row ?? 3;
-   return html`<ul class="r-cards r-cards--${perRow}" role="list" aria-label="${name}">${entries.map(e => html`<li class="r-card${e.href ? ' r-card--link' : ''}">
-      <div class="r-card__head">
-         ${avatar(e, 'md')}
-         <div class="r-card__heading">
-            <h3 class="r-card__title">${titleHtml(e)}</h3>
-            ${e.subtitle ? html`<p class="r-card__subtitle">${e.subtitle}</p>` : ''}
+   const perRow = d.per_row ?? 3;
+   const start = withImage && d.image!.position === 'start';
+   return html`${bar}<ul class="r-cards r-cards--${perRow}" role="list" aria-label="${name}">${entries.map(e => html`<li class="r-card${e.href ? ' r-card--link' : ''}${withImage ? (start ? ' r-card--media-start' : ' r-card--media-top') : ''}">
+      ${withImage ? media(e, `r-card__media${fit}`) : ''}
+      <div class="r-card__content">
+         <div class="r-card__head">
+            ${withImage ? '' : avatar(e, 'md')}
+            <div class="r-card__heading">
+               <h3 class="r-card__title">${titleHtml(e)}</h3>
+               ${e.subtitle ? html`<p class="r-card__subtitle">${e.subtitle}</p>` : ''}
+            </div>
+            ${e.badge ? html`<span class="r-badge">${e.badge}</span>` : ''}
          </div>
-         ${e.badge ? html`<span class="r-badge">${e.badge}</span>` : ''}
+         ${e.body ? html`<p class="r-card__body">${e.body}</p>` : ''}
+         ${e.meta ? html`<p class="r-card__meta">${e.meta}</p>` : ''}
+         ${actionsHtml(e, 'r-card__actions')}
       </div>
-      ${e.body ? html`<p class="r-card__body">${e.body}</p>` : ''}
-      ${e.meta ? html`<p class="r-card__meta">${e.meta}</p>` : ''}
    </li>`)}</ul>${pager}`;
+}
+
+/** the entry's image, or (cards) an empty frame of the same size so cards line up; a content row falls back to its avatar */
+function media(e: Entry, cls: string): SafeHtml {
+   return e.image
+      ? html`<img class="${cls}" src="${e.image.src}" alt="${e.image.alt}" loading="lazy" decoding="async">`
+      : html`<span class="${cls} r-media--none" aria-hidden="true">${icon('image')}</span>`;
+}
+
+function actionsHtml(e: Entry, cls: string): SafeHtml {
+   if (!e.actions?.length) return html``;
+   const style = (s?: string) => s === 'primary' ? ' r-btn--primary' : s === 'danger' ? ' r-btn--danger' : s === 'ghost' ? ' r-btn--ghost' : '';
+   // a group named after the entry, so "Ubah" is read as "Ubah, Dewi Lestari" by screen readers
+   return html`<div class="${cls}" role="group" aria-label="Aksi ${e.title}">${e.actions.map(a =>
+      html`<a class="r-btn r-btn--sm${style(a.style)}" href="${a.href}"${a.dialog ?? html``}>${a.icon && hasIcon(a.icon) ? icon(a.icon) : ''}${a.label}</a>`)}</div>`;
 }
 
 function titleHtml(e: Entry): SafeHtml {
