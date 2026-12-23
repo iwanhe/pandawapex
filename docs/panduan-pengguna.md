@@ -444,6 +444,85 @@ Hal yang perlu diketahui:
 - Wizard **Tambah halaman** punya jenis **Kartu**: dari tabel atau query SQL, kolom teks pertama menjadi judul, kolom teks
   berikutnya subjudul, dan dua kolom lain menjadi isi. Ubah sesudahnya di Page Designer.
 
+#### Gambar, tombol aksi, dan kotak cari
+
+Kartu dan content row bisa menampilkan **gambar** per entri dan sampai **tiga tombol aksi**. Ketiga jenis region dari query
+juga bisa diberi **kotak cari**. Contohnya di aplikasi emp, halaman 10 **Direktori** (kartu) dan halaman 5 **Ringkasan**
+(content row *Karyawan terbaru*).
+
+**Langkah 1. Ambil kolom gambar di query.** Gambar diambil dari kolom `bytea` tabel, misalnya kolom foto yang diisi item
+*file* di form (lihat [Isian angka/tanggal berformat dan upload berkas](#isian-angkatanggal-berformat-dan-upload-berkas)).
+Pilih juga kolom penanda baris (biasanya primary key) dan, bila ada, kolom tipe berkasnya:
+
+```sql
+select k.empno, k.nama, k.jabatan, k.foto, k.foto_mime
+from karyawan k
+where k.aktif
+order by k.nama
+```
+
+**Langkah 2. Isi `display.image`.**
+
+```yaml
+display:
+  title: "#NAMA#"
+  subtitle: "#JABATAN#"
+  image: { column: FOTO, key: EMPNO, mime_column: FOTO_MIME, alt: "Foto #NAMA#" }
+```
+
+| Isian | Arti |
+| --- | --- |
+| `column` (wajib) | kolom `bytea` berisi gambar |
+| `key` (wajib) | kolom penanda baris, dipakai untuk mengambil gambar baris itu |
+| `mime_column` | kolom tipe berkas (`image/png`, `image/jpeg`); bila tidak cocok dengan isi berkas, gambar tidak ditampilkan |
+| `alt` | teks untuk pembaca layar, boleh `#KOLOM#`; kosong (`""`) bila gambar hanya hiasan |
+| `position` | khusus kartu: `top` (bawaan, gambar di atas) atau `start` (di kiri; di ponsel tetap di atas) |
+| `fit` | `cover` (bawaan, dipotong supaya penuh) atau `contain` (gambar utuh) |
+
+Kartu yang barisnya tanpa gambar mendapat bingkai kosong dengan ikon, supaya kartu tetap sejajar. Content row tanpa gambar
+kembali menampilkan avatar (ikon atau inisial).
+
+**Langkah 3. Tambah tombol aksi (opsional).** Setiap tombol adalah link dengan `#KOLOM#` dari barisnya:
+
+```yaml
+display:
+  actions:
+    - { label: Ubah, icon: pencil, link: { page: 2, items: { P2_EMPNO: "#EMPNO#" }, clear_cache: "2" }, authorization: pengelola_sdm }
+    - { label: Usulkan gaji, icon: wallet, style: ghost, link: { page: 9, items: { P9_EMPNO: "#EMPNO#" } }, authorization: pengelola_sdm }
+```
+
+`style` boleh `primary`, `ghost`, atau `danger` (bawaan: tombol biasa). Tombol yang `authorization`-nya tidak terpenuhi,
+atau menuju halaman yang tidak boleh dibuka pengguna, tidak tampil. Tujuan berupa halaman dialog terbuka sebagai dialog.
+Tombol aksi tidak tersedia di region `list`.
+
+**Langkah 4. Tambah kotak cari (opsional).** Sebut kolom yang dicari:
+
+```yaml
+display:
+  search: [NAMA, JABATAN, DEPARTEMEN]
+```
+
+Kotak cari muncul di atas region. Pencarian tidak membedakan huruf besar/kecil, mencari teks di bagian mana pun
+(`gudang` menemukan *Gudang Bahan Baku*), dan diingat selama sesi untuk halaman dan region itu. Tanda `%` dan `_` dicari
+sebagai teks biasa. **Atur ulang** menghapus pencarian.
+
+Hal yang perlu diketahui:
+
+- **Gambar hanya untuk baris yang dikembalikan query region itu.** Alamat gambar membawa tanda tangan yang berlaku untuk
+  sesi itu saja, jadi alamatnya tidak bisa dipakai di sesi lain atau diubah ke baris lain. Bila baris itu sudah tidak
+  dikembalikan query (mis. karyawan dinonaktifkan), gambarnya juga tidak bisa dibuka lagi.
+- Gambar yang didukung: PNG, JPEG, GIF, WebP, AVIF. **SVG tidak didukung** karena bisa berisi skrip.
+- Gambar dari alamat situs lain (URL) belum didukung; halaman aplikasi hanya memuat gambar dari server pandawapex.
+- Query dengan kolom gambar membaca isi berkas untuk setiap baris yang tampil. Pakai `page_size` yang wajar (mis. 8–12).
+- Di Page Designer, **Tampilan: gambar**, **Tampilan: tombol aksi**, dan **Tampilan: kolom yang dicari** diisi sebagai YAML.
+
+| APEX | pandawapex |
+| --- | --- |
+| Cards: Media (BLOB Column, Primary Key Column) | `display.image` (`column`, `key`, `mime_column`) |
+| Cards: Media Position (First, Body, Background) | `position: top` atau `start` |
+| Cards: Actions (Button, Full Card) | `display.actions` (tombol); `display.link` (seluruh kartu) |
+| Search bar di atas Cards / Content Row | `display.search` |
+
 ### Region selector (tab) dan dynamic content
 
 Dua jenis region untuk merapikan halaman yang isinya banyak. Contohnya ada di aplikasi emp: halaman 5 **Ringkasan**
@@ -1971,6 +2050,8 @@ builder lewat hostname yang terdaftar, atau, di laptop sendiri, jalankan server 
 **Saya mengubah aplikasi contoh lalu perubahannya hilang setelah memperbarui pakai Docker.** Docker menjalankan
 `demo setup` dan `pilot setup` setiap kali image dibangun ulang. Ekspor aplikasi contoh sebelum memperbarui, atau buat
 aplikasi sendiri.
+
+**Kartu dengan foto?** Bisa, dari kolom `bytea` (lihat [Gambar, tombol aksi, dan kotak cari](#gambar-tombol-aksi-dan-kotak-cari)).
 
 **Interactive Grid?** Sudah bisa edit langsung di tabel, dengan validasi per baris dan hak tambah/ubah/hapus terpisah (lihat [Interactive Grid](#interactive-grid-edit-langsung-di-tabel)); juga master-detail dan wizard **Tambah halaman → Interactive Grid**. **Drag-drop tata letak?** Belum ada. Lihat bagian "Belum ada" di
 [checkpoint-fase5.md](checkpoint-fase5.md#yang-belum-ada).

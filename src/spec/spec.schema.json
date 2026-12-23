@@ -1263,6 +1263,99 @@
             4
           ],
           "description": "cards: cards per row on a wide screen (default 3)"
+        },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "column",
+            "key"
+          ],
+          "description": "cards / content_row: an image stored in a bytea column of the query, served from this application (only rows the query returns)",
+          "properties": {
+            "column": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+              "description": "bytea column holding the image"
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+              "description": "column that identifies the row (usually the primary key)"
+            },
+            "mime_column": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+              "description": "column holding the image type (image/png, image/jpeg, ...); without it the type is read from the bytes"
+            },
+            "alt": {
+              "type": "string",
+              "description": "text for screen readers, with #COLUMN#; empty = decorative"
+            },
+            "position": {
+              "enum": [
+                "top",
+                "start"
+              ],
+              "description": "cards: top (default) or start; content_row: always start"
+            },
+            "fit": {
+              "enum": [
+                "cover",
+                "contain"
+              ],
+              "description": "cover (default) crops to fill; contain shows the whole image"
+            }
+          }
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "description": "cards / content_row: up to 3 buttons per card or row, each a link with #COLUMN# from the row",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "link"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "link": {
+                "$ref": "#/definitions/target"
+              },
+              "icon": {
+                "type": "string",
+                "minLength": 1
+              },
+              "style": {
+                "enum": [
+                  "normal",
+                  "primary",
+                  "ghost",
+                  "danger"
+                ]
+              },
+              "authorization": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "search": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "description": "cards / content_row / list from SQL: columns the search box looks in (contains, any case)"
         }
       }
     },

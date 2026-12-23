@@ -802,3 +802,23 @@ detik tidak bocor ke kode berikutnya. Yang belum: penanganan error untuk kesalah
 
 Verifikasi: `npm test` 439/439 (+`test/error-handling.test.ts` 6, `test/assets.test.ts` 1; asersi pesan constraint di
 `test/grid.test.ts` kini pesan dari spec), e2e 202/202 (2 sengaja dilewati), typecheck bersih. Parity 87.7 (dari 87.0).
+
+## Paket B tampilan sesi 1: kartu dan content row lengkap (2026-12-23), done
+
+| bagian | isi |
+| --- | --- |
+| Spec | `display.image` (`column`, `key`, `mime_column`, `alt`, `position`, `fit`), `display.actions` (maks 3: `label`, `link`, `icon`, `style`, `authorization`), `display.search` (kolom yang dicari). Pemeriksaan impor: gambar dan aksi hanya untuk kartu dan content row, `position` hanya kartu, kolom cari ganda, tujuan dan otorisasi aksi. Ekspor bolak-balik. Tanpa migrasi (atribut region jsonb) |
+| Gambar | `GET …/:page/region/:sid/image?k=&s=`: kunci ditandatangani per sesi (`img|halaman|region|kunci`); query region dijalankan lagi sebagai role workspace untuk baris dengan kunci itu, setelah cek akses halaman dan region. Tipe dari isi berkas (PNG, JPEG, GIF, WebP, AVIF; tipe tersimpan harus cocok; SVG ditolak). `Cache-Control: private, max-age=300` |
+| Tampilan | kartu: gambar atas (16:9) atau samping, bingkai kosong berikon bila tanpa gambar; content row: gambar 64 px, tanpa gambar kembali ke avatar. Tombol aksi dalam `role="group"` bernama "Aksi <judul>", di atas link judul yang menutupi kartu. Ikon baru `image` (lucide) |
+| Cari | `<region>__q` / `<region>__reset` disimpan di session state per halaman dan region, lalu alamat bersih (seperti perintah IR). Kolom dicocokkan tanpa membedakan huruf, `ilike` dengan `%`/`_` di-escape. Status hasil diumumkan; kosong: "Tidak ada yang cocok" |
+| Contoh emp | halaman 10 **Direktori** (menu baru): kartu 4 per baris dengan foto, cari, tombol Ubah dan Usulkan gaji. Halaman 5: content row *Karyawan terbaru* dengan foto, cari, dan tombol Mutasi. `seed.sql`: foto contoh (gambar abstrak buatan sendiri) untuk tiga karyawan, hanya bila belum berfoto |
+| Builder | label dan bantuan Page Designer untuk ketiga isian (YAML) |
+
+Lebih sulit dari perkiraan: nilai `bytea` dibaca `toText` sebagai `null`, jadi ada-tidaknya gambar dibaca dari nilai
+mentah baris. Nama kolom yang dicari dan kolom gambar harus diketahui persis seperti dikembalikan PostgreSQL, jadi query
+dijalankan sekali dengan `limit 0` untuk membaca nama kolomnya. Halaman baru nomor 10 menggeser nomor halaman yang dibuat
+wizard di tes (kini 11 dan 12). Yang belum: gambar dari URL luar (CSP `img-src 'self'`), pilihan baris (checkbox) di
+content row.
+
+Verifikasi: `npm test` 446/446 (+`test/cards.test.ts` 7), e2e 204/204 (2 sengaja dilewati; +CARD-H1 × 2 viewport),
+typecheck bersih. Screenshot `CARD-direktori-1440/390.png`. Parity 88.4 (dari 87.7).

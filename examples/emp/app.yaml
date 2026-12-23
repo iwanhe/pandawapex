@@ -61,6 +61,7 @@ error_handling:
 navigation:
   - { label: Karyawan, icon: users, page: 1 }
   - { label: Cari karyawan, icon: search, page: 8 }
+  - { label: Direktori, icon: layout-grid, page: 10 }
   - { label: Ringkasan, icon: layout-grid, page: 5 }
   - { label: Mutasi, icon: pencil, page: 4, authorization: pengelola_sdm }
   - { label: Edit cepat, icon: table, page: 6, authorization: pengelola_sdm }
@@ -348,6 +349,7 @@ pages:
           sql: |
             select k.empno, k.nama, coalesce(k.jabatan, '-') as jabatan, coalesce(d.nama, '-') as departemen
                  , to_char(k.tgl_masuk, 'DD-MM-YYYY') as tgl, initcap(k.status_kerja) as status
+                 , k.foto, k.foto_mime
             from karyawan k
             left join departemen d on d.deptno = k.deptno
             order by k.tgl_masuk desc, k.empno desc
@@ -358,6 +360,10 @@ pages:
           badge: "#STATUS#"
           initials: "#NAMA#"
           link: { page: 2, items: { P2_EMPNO: "#EMPNO#" }, clear_cache: "2" }
+          image: { column: FOTO, key: EMPNO, mime_column: FOTO_MIME, alt: "" }
+          search: [NAMA, JABATAN, DEPARTEMEN]
+          actions:
+            - { label: Mutasi, icon: pencil, style: ghost, link: { page: 4, items: { P4_EMPNO: "#EMPNO#" } }, authorization: pengelola_sdm }
       - static_id: pintasan
         title: Pintasan
         type: list
@@ -730,3 +736,35 @@ pages:
         success_msg: Usulan gaji diajukan.
     branches:
       - { page: 9 }
+
+  # Kartu lengkap: foto dari kolom bytea, kotak cari, dan tombol aksi per kartu
+  - page: 10
+    alias: direktori
+    name: Direktori karyawan
+    regions:
+      - static_id: direktori
+        title: Direktori karyawan
+        type: cards
+        page_size: 8
+        empty_text: Belum ada karyawan aktif.
+        source:
+          sql: |
+            select k.empno, k.nama, coalesce(k.jabatan, '-') as jabatan, coalesce(d.nama, '-') as departemen
+                 , to_char(k.tgl_masuk, 'DD-MM-YYYY') as tgl, initcap(k.status_kerja) as status
+                 , k.foto, k.foto_mime
+            from karyawan k
+            left join departemen d on d.deptno = k.deptno
+            where k.aktif
+            order by k.nama
+        display:
+          title: "#NAMA#"
+          subtitle: "#JABATAN#"
+          body: "#DEPARTEMEN#"
+          meta: "Masuk #TGL#"
+          badge: "#STATUS#"
+          per_row: 4
+          image: { column: FOTO, key: EMPNO, mime_column: FOTO_MIME, alt: "Foto #NAMA#" }
+          search: [NAMA, JABATAN, DEPARTEMEN]
+          actions:
+            - { label: Ubah, icon: pencil, link: { page: 2, items: { P2_EMPNO: "#EMPNO#" }, clear_cache: "2" }, authorization: pengelola_sdm }
+            - { label: Usulkan gaji, icon: wallet, style: ghost, link: { page: 9, items: { P9_EMPNO: "#EMPNO#" } }, authorization: pengelola_sdm }

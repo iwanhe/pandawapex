@@ -739,3 +739,25 @@ halaman uji 20 yang memicu setiap jenis kesalahan.
 | AS-1 | aset | halaman runtime dan builder merujuk `rpx.js`/CSS dengan `?v=<hash isi>`; versi = immutable, tanpa versi = 1 jam | int | ✅ |
 
 Run: `npm test` 439/439, e2e 202/202 (2 sengaja dilewati), typecheck bersih. Bug baru: tidak ada.
+
+## Paket B tampilan sesi 1: kartu dan content row lengkap (2026-12-23)
+
+Tes: `test/cards.test.ts` (int, 7), jumlah halaman contoh di `test/spec.test.ts`, `test/b4.test.ts`, `test/b5.test.ts`
+(emp kini 10 halaman), dan `e2e/cards.spec.ts` (CARD-H1; desktop + mobile). Contoh: emp halaman 10 **Direktori**,
+halaman 5 *Karyawan terbaru*.
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| CARD-S1 | spec | contoh emp diterima; ekspor memuat `image`, `actions`, `search` apa adanya | int | ✅ |
+| CARD-S2 | spec | 7 kesalahan ditolak: gambar di list, `position` di content row, kolom cari ganda, tujuan aksi tak ada, otorisasi aksi tak ada, gambar tanpa `key`, lebih dari 3 aksi | int | ✅ |
+| CARD-R1 | tampil | foto untuk tiga karyawan berfoto (alt dari spec), bingkai kosong untuk lainnya; tombol aksi untuk grup SDM, tidak untuk `tamu` | int | ✅ |
+| CARD-I1 | keamanan | gambar 200 `image/png` dengan isi sama; kunci lain dengan tanda tangan ini, tanpa tanda tangan, sesi lain → 404; tanpa sesi → 401; baris tidak lagi dikembalikan query → 404; tipe tersimpan tidak cocok → 404 | int | ✅ |
+| CARD-Q1 | cari | perintah diterapkan sekali lalu alamat bersih (303); tanpa beda huruf; status hasil; sesi lain terpisah; `%`, `a_u`, dan teks SQL dicari sebagai teks; Atur ulang | int | ✅ |
+| CARD-C1 | content row | foto kecil bila ada, inisial bila tidak; tombol Mutasi hanya grup SDM | int | ✅ |
+| CARD-T1 | tipe | PNG/JPEG/GIF/WebP dikenali dari isi; tipe tersimpan harus cocok; SVG dan PDF ditolak | int | ✅ |
+| CARD-H1 | browser | foto benar-benar termuat (160 px), cari dengan keyboard, status diumumkan, tombol Ubah membuka form karyawan itu sebagai dialog, Atur ulang, "Tidak ada yang cocok"; axe | e2e | ✅ |
+
+Run: `npm test` 446/446, e2e 204/204 (2 sengaja dilewati), typecheck bersih. Bug baru: tidak ada. Temuan saat membangun:
+ikon bingkai kosong tidak di tengah karena aturan `display: block` gambar kartu lebih kuat; diperbaiki sebelum
+screenshot. Di run lengkap, tes lain menambah karyawan sehingga Sri Wahyuni pindah ke halaman 2; tes e2e kini mencari
+dulu sebelum memeriksa fotonya.

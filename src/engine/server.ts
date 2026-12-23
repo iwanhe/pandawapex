@@ -16,6 +16,7 @@ import { Evaluator } from './guard.ts';
 import { downloadRows, initial, irState, okMessageKey, stateKey } from './ir.ts';
 import { listReports, reportAction, reportRights } from './saved-report.ts';
 import { saveGrid } from './grid.ts';
+import { collectionImage } from './collection.ts';
 import { itemEndpoint } from './items.ts';
 import { toCsv, toXlsx } from './export.ts';
 import { closeUserLogins, connectUserCode, enterUserCode, registerUserLogins } from './db.ts';
@@ -552,6 +553,38 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       if (out.problem) changes[`__irmsg_${region.staticId}`] = out.problem;
       await saveState(opts.pool, session, changes);
       return reply.redirect(back, 303);
+   });
+
+   // the image of a card or content row: only rows the region's query returns, with a key signed for this session
+   app.get('/r/:ws/:app/:page/region/:sid/image', async (req, reply) => {
+      const appDef = await resolveApp(req);
+      const page = resolvePage(appDef, (req.params as { page: string }).page);
+      const session = await loadSession(opts.pool, appDef, req.cookies[cookieName(appDef)]);
+      if (!session || (page.requiresAuth && !session.appUserId)) throw new HttpError(401, 'Sesi berakhir', 'Sesi Anda sudah berakhir. Muat ulang halaman lalu masuk lagi.');
+      const sid = (req.params as { sid: string }).sid;
+      const region = page.regions.find(r => r.staticId === sid && (r.type === 'cards' || r.type === 'content_row') && r.display?.image);
+      const q = req.query as Record<string, string | undefined>;
+      if (!region || typeof q.k !== 'string' || q.k.length > 200) throw new HttpError(404, 'Gambar tidak ditemukan', 'Gambar ini tidak ada.');
+      const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session };
+      const c = await connectUserCode(opts.pool, appDef.dbRole);
+      const ev = new Evaluator(c, ctx);
+      let img: Awaited<ReturnType<typeof collectionImage>>;
+      try {
+         await c.query('begin');
+         await enterUserCode(c, { dbRole: appDef.dbRole, parsingSchema: appDef.parsingSchema, items: bindValues(appDef, session),
+            appUser: session.username, appAlias: appDef.alias, sessionId: session.id, timezone: appDef.timezone });
+         if (await ev.pageDenial(page)) throw new HttpError(403, 'Akses ditolak', 'Anda tidak berhak membuka gambar ini.');
+         if (!(await ev.allows(region))) throw new HttpError(403, 'Akses ditolak', 'Anda tidak berhak membuka gambar ini.');
+         img = await collectionImage(c, ctx, region, q.k, q.s);
+      } finally {
+         await c.query('rollback').catch(() => {});
+         c.release();
+      }
+      await ev.flush();
+      if (!img) throw new HttpError(404, 'Gambar tidak ditemukan', 'Gambar ini tidak ada atau bukan gambar yang didukung.');
+      reply.header('Cache-Control', 'private, max-age=300');
+      reply.header('Content-Disposition', 'inline');
+      return reply.type(img.mime).send(img.data);
    });
 
    // the file stored for a file item of the row the form shows; always a download, never shown inline

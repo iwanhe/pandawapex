@@ -78,6 +78,9 @@ export interface GridOpRule { allowed: boolean; authzId: string | null }
 export interface DisplayDef {
    title: string; subtitle?: string; body?: string; badge?: string; meta?: string; icon?: string; initials?: string;
    link?: Target; per_row?: number;
+   image?: { column: string; key: string; mime_column?: string; alt?: string; position?: 'top' | 'start'; fit?: 'cover' | 'contain' };
+   actions?: { label: string; link: Target; icon?: string; style?: string; authorization?: string; authzId: string | null; condition: null }[];
+   search?: string[];
 }
 export interface ListEntryDef {
    label: string; description: string | null; icon: string | null; badge: string | null; target: Target | null;
@@ -250,7 +253,10 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
          maxDownloadRows: r.attributes?.max_download_rows ?? 10000,
          defaultSort: r.attributes?.sort ? { col: r.attributes.sort.column, dir: r.attributes.sort.dir } : null,
          chart: r.attributes?.chart ?? null,
-         display: r.attributes?.display ?? null,
+         display: r.attributes?.display ? {
+            ...r.attributes.display,
+            actions: r.attributes.display.actions?.map((a: any) => ({ ...a, authzId: a.authorization ? authzQ.find(x => x.name === a.authorization)?.id ?? null : null, condition: null })),
+         } : null,
          entries: (r.attributes?.entries ?? []).map((e: any): ListEntryDef => ({
             label: e.label, description: e.description ?? null, icon: e.icon ?? null, badge: e.badge ?? null, target: e.target ?? null,
             authzId: e.authorization ? authzQ.find(a => a.name === e.authorization)?.id ?? null : null, condition: e.condition ?? null,

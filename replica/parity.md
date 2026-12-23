@@ -1,5 +1,10 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Paket B tampilan sesi 1 (2026-12-23, kartu dan content row lengkap):** feature parity **88.4** (dari 87.7), must-have
+> **30/30**. *Cards region* `partial` → `yes` (gambar dari bytea, tombol aksi per kartu, kotak cari). *Content row* tetap
+> `partial` (gambar, aksi, dan cari ada; belum pilihan baris). Sisa *should*: terjemahan, theme per aplikasi, drag-drop
+> Page Designer, kunci halaman.
+
 > **Paket B runtime sesi 3 (2026-12-23, penanganan error):** feature parity **87.7** (dari 87.0), must-have **30/30**.
 > *Error handling function + pesan ramah* `partial` → `yes`. Semua *should* runtime selesai; sisa *should*: terjemahan,
 > theme per aplikasi, drag-drop Page Designer, kunci halaman, kartu dan content row lengkap.
