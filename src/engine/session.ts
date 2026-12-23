@@ -122,6 +122,7 @@ export function bindValues(app: AppDef, s: Session, extra: Record<string, string
    out.APP_USER = s.username;
    out.APP_ID = app.alias;
    out.APP_SESSION = s.id;
+   out.APP_LANG = app.lang;
    return { ...out, ...extra };
 }
 

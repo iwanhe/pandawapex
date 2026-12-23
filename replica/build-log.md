@@ -822,3 +822,25 @@ content row.
 
 Verifikasi: `npm test` 446/446 (+`test/cards.test.ts` 7), e2e 204/204 (2 sengaja dilewati; +CARD-H1 × 2 viewport),
 typecheck bersih. Screenshot `CARD-direktori-1440/390.png`. Parity 88.4 (dari 87.7).
+
+## Paket B tampilan sesi 2: terjemahan ID/EN (2026-12-23), done
+
+| bagian | isi |
+| --- | --- |
+| Spec | `languages` (`primary`, `available`), `translations.<bahasa>` (teks asli → terjemahan; kosong = belum), `text_messages.<NAMA>.<bahasa>`. Pemeriksaan: bahasa utama ada di `available`, tidak ada terjemahan untuk bahasa utama atau bahasa yang tidak ditawarkan, setiap pesan punya teks bahasa utama. Disimpan di `rpx.applications.i18n` (migrasi `0017`); ekspor bolak-balik |
+| Engine | `i18n.ts`: satu salinan aplikasi per bahasa (`localize`, cache per versi spec dan bahasa) dengan semua teks yang dibaca pengguna diterjemahkan, lalu `&APP_TEXT$NAMA.` diganti pesan; bagian engine lain tidak berubah. Teks: nama aplikasi/halaman, judul, region statis (HTML), label, bantuan, placeholder, pilihan kosong, LOV statis, tombol, konfirmasi, kolom, kartu (`display`, aksi, alt), entri list, facet, menu, pesan validasi/proses/otorisasi/constraint, pesan dynamic action. SQL, kode, nama, nilai tidak disentuh |
+| Bahasa | cookie `rpx_lang` per aplikasi (pilihan pengguna) → `Accept-Language` (urut q, cocok bahasa dasar) → bahasa utama. `GET …/language?l=&return=` menyimpan pilihan dan kembali (alamat di luar aplikasi → beranda). Pilihan ID · EN di header dan halaman login; `<html lang>` mengikuti bahasa |
+| Kode | `:APP_LANG`, `rpx_rt.lang()`, `rpx_rt.msg('NAMA', nilai…)` (security definer, aplikasi dari sesi, `%0..%9`, cadangan bahasa utama lalu nama) |
+| Builder | halaman **Terjemahan** (beranda aplikasi): pilih bahasa, progres (`<progress>`), hanya yang belum, 50 teks per halaman, simpan menulis `translations` lewat impor (versi dicek, isian tetap bila bentrok). Bahasa dan pesan teks di Properti aplikasi. Ikon `languages` (lucide) |
+| CLI | `rpx app texts <alias> --ws --lang [--all] [--out]`: blok `translations:` berisi teks yang belum diterjemahkan |
+| Contoh emp | `languages: [id, en]`, terjemahan Inggris untuk 139 teks, 4 pesan teks dipakai di dynamic content, region statis halaman 3, dan fungsi penanganan error |
+| Tes e2e | locale browser tes kini `id-ID` (pengguna aplikasi); `I18N-H2` sengaja memakai `en-US` |
+
+Lebih sulit dari perkiraan: menerjemahkan di setiap tempat render akan menyentuh puluhan berkas, jadi terjemahan
+diterapkan sekali pada salinan definisi aplikasi (`structuredClone` menjaga objek yang dipakai bersama, mis. item di region
+dan di `itemsByName`). Browser Playwright mengirim `en-US`, sehingga setelah contoh emp menawarkan bahasa Inggris semua tes
+e2e akan berbahasa Inggris; locale tes ditetapkan `id-ID`. Gaya sebaris dilarang CSP, jadi progres memakai `<progress>`.
+Yang belum: teks bawaan engine (tombol dan pesan pandawapex sendiri) dalam bahasa Inggris, format angka/tanggal per bahasa.
+
+Verifikasi: `npm test` 460/460 (+`test/i18n.test.ts` 14), e2e 210/210 (2 sengaja dilewati; +I18N-H1, I18N-H2, I18N-B1 × 2
+viewport), typecheck bersih. Screenshot `I18N-en-1440/390.png`, `I18N-builder-1440/390.png`. Parity 89.0 (dari 88.4).

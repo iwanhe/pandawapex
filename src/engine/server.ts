@@ -9,7 +9,8 @@ import { hash, verify as verifyPassword } from '@node-rs/argon2';
 import type pg from 'pg';
 import { safeEqual } from './checksum.ts';
 import { loadApp, type AppDef, type PageDef } from './model.ts';
-import { acceptPage, appBase, callDynamicAction, applyUrlArgs, HttpError, renderPage, storedFile, type Ctx, type RenderState } from './runtime.ts';
+import { LANG_COOKIE, localize, pickLang } from './i18n.ts';
+import { acceptPage, appBase, langLinks, callDynamicAction, applyUrlArgs, HttpError, renderPage, storedFile, type Ctx, type RenderState } from './runtime.ts';
 import type { Upload } from './usercode.ts';
 import { cookieName, cookiePath, createSession, deleteSession, loadSession, saveState, type Session } from './session.ts';
 import { Evaluator } from './guard.ts';
@@ -236,7 +237,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const { ws, app: alias } = req.params as { ws: string; app: string };
       const def = await loadApp(opts.pool, ws, alias);
       if (!def) throw new HttpError(404, 'Aplikasi tidak ditemukan', `Aplikasi "${alias}" tidak ada di workspace "${ws}".`);
-      return def;
+      return localize(def, pickLang(def.i18n, req.cookies[LANG_COOKIE], req.headers['accept-language']));
    }
 
    function resolvePage(appDef: AppDef, raw: string): PageDef {
@@ -280,7 +281,8 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
          ? { label: appDef.oidc.buttonLabel, href: `${appBase(appDef)}/oidc/start?${new URLSearchParams({ return: a.returnTo })}` }
          : null;
       return loginPage({ appName: appDef.name, action: `${appBase(appDef)}/login`, csrf: s.csrf, username: a.username ?? '',
-         error: a.error ?? null, info: a.info ?? null, returnTo: a.returnTo, sso, showForm: builtinAllowed(appDef) }).value;
+         error: a.error ?? null, info: a.info ?? null, returnTo: a.returnTo, sso, showForm: builtinAllowed(appDef),
+         lang: appDef.lang, langs: langLinks(appDef, `${appBase(appDef)}/login?${new URLSearchParams({ return: a.returnTo })}`) }).value;
    }
    const dialogParent = (appDef: AppDef, page: PageDef) => page.breadcrumbParent ?? appDef.homePage;
    const builtinAllowed = (appDef: AppDef) => appDef.authScheme === 'builtin_accounts' || !!appDef.oidc?.allowBuiltin;
@@ -288,6 +290,18 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       expired: 'Sesi Anda berakhir. Silakan masuk lagi.',
       logout: 'Anda sudah keluar.',
    };
+
+   // the language a user chose: remembered in a cookie for this application (also before signing in), then back
+   app.get('/r/:ws/:app/language', async (req, reply) => {
+      const appDef = await resolveApp(req);
+      const q = req.query as Record<string, unknown>;
+      const code = typeof q.l === 'string' && appDef.i18n.available.includes(q.l) ? q.l : null;
+      if (!code) throw new HttpError(400, 'Bahasa tidak tersedia', 'Aplikasi ini tidak menyediakan bahasa itu.');
+      reply.setCookie(LANG_COOKIE, code, { path: cookiePath(appDef), httpOnly: true, sameSite: 'lax', secure: opts.secureCookies ?? false, maxAge: 365 * 24 * 3600 });
+      const back = typeof q.return === 'string' && q.return.startsWith(`${appBase(appDef)}/login`) && !q.return.includes('//')
+         ? q.return : safeReturn(appDef, q.return);
+      return reply.redirect(back, 303);
+   });
 
    app.get('/r/:ws/:app/login', async (req, reply) => {
       const appDef = await resolveApp(req);

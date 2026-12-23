@@ -6,6 +6,9 @@ import { createPool, setWorkspaceLogin } from '../engine/db.ts';
 import { explain } from './errors.ts';
 import { addDeveloper, addUser, createWorkspace, importApp, migrate, PILOT_USERS, setupPilot } from './commands.ts';
 import { exportSpec, specToYaml } from '../spec/export.ts';
+import YAML from 'yaml';
+import { loadApp } from '../engine/model.ts';
+import { translationStatus } from '../engine/i18n.ts';
 import { backup, databaseOf, restore } from './backup.ts';
 import { purgeSessions } from '../engine/maintenance.ts';
 
@@ -17,6 +20,9 @@ const USAGE = `rpx <command>
   app import <file.yaml> --ws <name>                 validate and import an app spec
   app check <file.yaml>                              validate a spec without a database
   app export <alias> --ws <name> [--out <file.yaml>] spec rebuilt from the database (default: to stdout)
+  app texts <alias> --ws <name> --lang <en> [--all] [--out <file.yaml>]
+                                                     texts of the app not yet translated into a language, as a
+                                                     translations: block to fill in (--all: also the translated ones)
   user add --ws <name> --username <u> --password <p> [--group <g>]
   dev add --ws <name> --username <u> --password <p> [--email <e>] [--admin]
                                                      developer account for the builder (/builder)
@@ -48,6 +54,8 @@ async function main(): Promise<number> {
          dir: { type: 'string' },
          keep: { type: 'string' },
          to: { type: 'string' },
+         lang: { type: 'string' },
+         all: { type: 'boolean' },
          help: { type: 'boolean', short: 'h' },
       },
    });
@@ -104,6 +112,22 @@ async function main(): Promise<number> {
          if (values.out) {
             writeFileSync(values.out, yaml);
             console.error(`exported ${arg} to ${values.out}`);
+         } else {
+            process.stdout.write(yaml);
+         }
+      } else if (cmd === 'app' && sub === 'texts') {
+         const ws = need(values.ws, '--ws'), lang = need(values.lang, '--lang');
+         const def = await loadApp(pool, ws, need(arg, 'alias'));
+         if (!def) throw new Error(`app ${arg} does not exist in workspace ${ws}`);
+         const rows = translationStatus(def, lang);
+         const open = rows.filter(r => r.translation === null);
+         const shown = values.all ? rows : open;
+         const yaml = `# ${rows.length} teks di aplikasi ${def.alias}; ${open.length} belum diterjemahkan ke ${lang}.\n`
+            + `# Isi terjemahannya, salin ke spec (bagian translations:), lalu impor ulang. Baris yang dibiarkan kosong tidak dipakai.\n`
+            + YAML.stringify({ translations: { [lang]: Object.fromEntries(shown.map(r => [r.text, r.translation ?? ''])) } }, { lineWidth: 0 });
+         if (values.out) {
+            writeFileSync(values.out, yaml);
+            console.error(`${shown.length} text(s) written to ${values.out}`);
          } else {
             process.stdout.write(yaml);
          }

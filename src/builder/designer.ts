@@ -58,6 +58,7 @@ const LABELS: Record<string, string> = {
    authentication: 'Autentikasi', navigation: 'Menu navigasi', authorization_scheme: 'Otorisasi aplikasi', application_items: 'Application items',
    computations: 'Computations aplikasi', lovs: 'Daftar pilihan bersama (LOV)', dynamic_actions: 'Dynamic actions',
    error_handling: 'Penanganan error',
+   languages: 'Bahasa', translations: 'Terjemahan', text_messages: 'Pesan teks',
    'display.title': 'Tampilan: judul', 'display.subtitle': 'Tampilan: subjudul', 'display.body': 'Tampilan: isi',
    'display.badge': 'Tampilan: badge', 'display.meta': 'Tampilan: keterangan kecil', 'display.icon': 'Tampilan: ikon',
    'display.initials': 'Tampilan: inisial', 'display.link': 'Tampilan: link', 'display.per_row': 'Kartu per baris',
@@ -71,6 +72,9 @@ const LABELS: Record<string, string> = {
 };
 // help in the builder's language; the schema's own descriptions are written for spec authors
 const HELP: Record<string, string> = {
+   languages: 'Bahasa aplikasi. primary: bahasa teks di spec ini (mis. id). available: bahasa yang bisa dipilih pengguna, termasuk primary, mis. [id, en]. Pengguna memilih di kanan atas; tanpa pilihan, bahasa browser yang dipakai.',
+   translations: 'Per bahasa: teks asli → terjemahannya. Lebih mudah diisi di halaman Terjemahan (beranda aplikasi → Terjemahan).',
+   text_messages: 'Teks bernama untuk kode dan HTML: NAMA: { id: ..., en: ... }. Dibaca dengan rpx_rt.msg(\'NAMA\', nilai...) di PL/pgSQL atau &APP_TEXT$NAMA. di teks; %0, %1, ... diganti nilai yang diberikan.',
    error_handling: 'Pesan yang dibaca pengguna saat proses, simpan grid, atau kode dynamic action ditolak database. constraints: nama constraint → pesan. function: kode PL/pgSQL yang membaca rpx_rt.error() (code, message, constraint, table, component, page) dan mengembalikan pesan, atau null. hide_database_messages: true = pesan database diganti kode referensi. Contoh di Panduan Pengguna, bagian Penanganan error.',
    dynamic_actions: 'Aksi yang berjalan di browser saat item berubah, tombol diklik atau halaman dibuka (show/hide, enable/disable, set_value, clear, refresh, confirm, submit_page, execute_server_code). Contoh dan daftar lengkapnya ada di Panduan Pengguna, bagian Dynamic actions.',
    cascade: 'Daftar item induk, mis. [P4_DEPTNO]. Bila induk berubah, pilihan item ini dimuat ulang dan nilainya dikosongkan.',

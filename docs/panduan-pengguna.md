@@ -1816,6 +1816,92 @@ Hal yang perlu diketahui:
 
 Uji otomatisnya ada di `test/error-handling.test.ts`.
 
+### Terjemahan (ID/EN)
+
+Satu aplikasi bisa tampil dalam beberapa bahasa, misalnya bahasa Indonesia dan Inggris untuk anak perusahaan. Spec
+ditulis dalam satu bahasa (bahasa utama); untuk bahasa lain Anda mengisi terjemahan setiap teks. Padanannya di APEX adalah
+*Translate Application* dan *Text Messages*. Contohnya di aplikasi emp: klik **EN** di kanan atas.
+
+**Langkah 1. Sebutkan bahasanya.** Beranda aplikasi → **Properti aplikasi** → isian **Bahasa** (YAML):
+
+```yaml
+primary: id          # bahasa teks di spec ini
+available: [id, en]  # bahasa yang bisa dipilih pengguna (termasuk bahasa utama)
+```
+
+Simpan. Mulai sekarang setiap halaman aplikasi punya pilihan **ID · EN** di kanan atas (juga di halaman login).
+
+**Langkah 2. Isi terjemahannya.** Beranda aplikasi → **Terjemahan**. Halaman ini mendaftar setiap teks yang dibaca
+pengguna: nama halaman, judul region, label dan bantuan item, tombol, menu, judul kolom, pesan validasi dan proses,
+pesan otorisasi, nilai daftar pilihan statis, teks kartu (`display`), facet, dan HTML region statis.
+
+1. Pilih bahasa (bila lebih dari satu).
+2. Centang **Hanya yang belum diterjemahkan** untuk melihat sisanya saja.
+3. Isi kolom **Terjemahan**, lalu **Simpan** (50 teks per halaman). Biarkan kosong untuk memakai teks asli.
+4. **Jalankan dalam English** membuka aplikasi dalam bahasa itu.
+
+Di spec, hasilnya tersimpan seperti ini:
+
+```yaml
+translations:
+  en:
+    Karyawan: Employees
+    "Masuk #TGL#": "Joined #TGL#"
+    "Data karyawan &P2_NAMA. tersimpan.": "Employee &P2_NAMA. saved."
+```
+
+Satu terjemahan berlaku untuk teks yang **sama persis** di semua tempat. `#KOLOM#` dan `&ITEM.` ditulis apa adanya di
+terjemahan; nilainya diisi saat halaman tampil. Dari terminal, daftar teks yang belum diterjemahkan bisa dibuat sebagai
+blok YAML siap diisi:
+
+```cmd
+npm run rpx -- app texts emp --ws demo --lang en --out teks-en.yaml
+```
+
+**Langkah 3. Teks dari kode: pesan teks.** Teks yang dibuat kode PL/pgSQL (dynamic content, proses, fungsi penanganan
+error) tidak ada di daftar terjemahan. Tulis teksnya di **Properti aplikasi → Pesan teks**:
+
+```yaml
+SEJAK:
+  id: sejak %0
+  en: since %0
+BANTUAN:
+  id: Ada pertanyaan tentang aplikasi ini? Hubungi tim IT &COMPANY..
+  en: Questions about this application? Contact the &COMPANY. IT team.
+```
+
+Lalu bacalah sesuai bahasa pengguna:
+
+| Di mana | Cara | Contoh |
+| --- | --- | --- |
+| PL/pgSQL | `rpx_rt.msg('NAMA', nilai, ...)`; `%0`, `%1`, … diganti nilai | `rpx_rt.msg('SEJAK', to_char(tgl_masuk, 'DD-MM-YYYY'))` |
+| teks di spec (HTML, label, pesan) | `&APP_TEXT$NAMA.` | `<p>&APP_TEXT$BANTUAN.</p>` |
+| SQL dan PL/pgSQL | bahasa sekarang: `:APP_LANG` atau `rpx_rt.lang()` | `case when :APP_LANG = 'en' then nama_en else nama end` |
+
+Pesan yang tidak punya teks untuk bahasa itu memakai teks bahasa utama; nama yang tidak ada dikembalikan apa adanya.
+
+**Bahasa yang dipakai.** Pilihan pengguna (ID/EN di kanan atas) disimpan di browser untuk aplikasi itu selama setahun.
+Sebelum pengguna memilih, bahasa browser yang dipakai bila tersedia (browser berbahasa Inggris mendapat EN); selain itu
+bahasa utama.
+
+Hal yang perlu diketahui:
+
+- **Data dari tabel tidak diterjemahkan** (mis. nama jabatan, status *Tetap* yang dibaca dari kolom). Bila perlu, simpan
+  kolom per bahasa dan pilih dengan `:APP_LANG` di query, atau ubah dengan `case`.
+- **Teks bawaan pandawapex** (tombol *Cari*, *Atur ulang*, *Keluar*, halaman berikutnya, pesan error bawaan) masih
+  berbahasa Indonesia. Terjemahannya menyusul di sesi berikutnya.
+- Nilai yang disimpan tidak berubah: pilihan *Permanent* tetap tersimpan sebagai `TETAP`.
+- Atribut `lang` halaman mengikuti bahasa yang dipakai, supaya pembaca layar membaca dengan lafal yang benar.
+
+| APEX | pandawapex |
+| --- | --- |
+| Application Globalization: Primary Language, Language Derived From | `languages.primary`, `languages.available`; pilihan pengguna lalu bahasa browser |
+| Translate Application (XLIFF, seed, publish) | halaman **Terjemahan** atau `translations:` di spec; berlaku begitu disimpan |
+| Text Messages, `APEX_LANG.MESSAGE`, `&APP_TEXT$NAMA.` | `text_messages:`, `rpx_rt.msg`, `&APP_TEXT$NAMA.` |
+| `:BROWSER_LANGUAGE`, `APEX_UTIL.GET_SESSION_LANG` | `:APP_LANG`, `rpx_rt.lang()` |
+
+Uji otomatisnya ada di `test/i18n.test.ts` dan `e2e/i18n.spec.ts`.
+
 ### Aktivitas aplikasi (activity log)
 
 Builder mencatat **setiap permintaan semua pengguna aplikasi**: halaman yang dibuka atau dikirim, dynamic action, simpan
@@ -2005,6 +2091,7 @@ Butuh `DATABASE_URL` (user PostgreSQL superuser/owner). Backup dan restore dijel
 | `app import <file.yaml> --ws <ws>` | impor atau ganti aplikasi dari spec |
 | `app export <alias> --ws <ws> [--out file]` | ekspor spec aplikasi |
 | `app check <file.yaml>` | periksa spec tanpa database |
+| `app texts <alias> --ws <ws> --lang en [--all] [--out file]` | teks aplikasi yang belum diterjemahkan ke bahasa itu, sebagai blok `translations:` siap diisi |
 | `user add --ws <ws> --username <u> --password <p> [--group G]` | tambah atau perbarui pengguna aplikasi |
 | `dev add --ws <ws> --username <u> --password <p> [--admin]` | tambah developer; dijalankan ulang = atur ulang kata sandi dan buka kunci |
 | `backup [--dir folder] [--keep n]` | backup database dan role ke folder (bawaan `backups`); `--keep` menyimpan n backup terakhir |
@@ -2020,6 +2107,7 @@ Butuh `DATABASE_URL` (user PostgreSQL superuser/owner). Backup dan restore dijel
 - **Kode PL/pgSQL**: baca item dengan `:P1_X`, tulis dengan `perform rpx_rt.set_item('P1_X', nilai)`.
 - **Hak kode**: semua SQL dan PL/pgSQL halaman berjalan sebagai role workspace (`ws_<workspace>`), seperti *parsing schema* di APEX. `reset role` atau `set role` tidak bisa mengubahnya; tabel di skema lain perlu `grant` ke role itu.
 - **Error Handling Function** → `error_handling:` di spec (lihat [Penanganan error](#penanganan-error-error-handling)).
+- **Translate Application / Text Messages** → `translations:` dan `text_messages:`, halaman **Terjemahan**, `rpx_rt.msg` (lihat [Terjemahan](#terjemahan-iden)).
 - **APEX_COLLECTION** → `rpx_rt.collection_*` dan view `rpx_rt.collections` (lihat [Collections](#collections-daftar-sementara-per-sesi)).
 - **Substitusi** `&ITEM.` selalu di-escape; `&ITEM!RAW.` hanya untuk HTML yang dipercaya.
 - **Pola porting** Oracle → PostgreSQL (package, variabel package, `APP_USER`, trigger audit, `merge`, `raise_application_error`)

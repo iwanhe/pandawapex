@@ -1733,6 +1733,69 @@
           "description": "unhandled database errors show a reference code instead of the database message"
         }
       }
+    },
+    "languages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "primary"
+      ],
+      "description": "the languages of the application: primary (the language the spec is written in) and the ones users may choose",
+      "properties": {
+        "primary": {
+          "type": "string",
+          "pattern": "^[a-z]{2}(-[A-Z]{2})?$",
+          "description": "language of the texts in this spec, e.g. id"
+        },
+        "available": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+          },
+          "uniqueItems": true,
+          "minItems": 1,
+          "maxItems": 10,
+          "description": "languages users may choose (the primary one included), e.g. [id, en]"
+        }
+      }
+    },
+    "translations": {
+      "type": "object",
+      "description": "per language: text in the primary language → its translation (page names, labels, titles, messages, menu, ...)",
+      "propertyNames": {
+        "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "additionalProperties": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "empty = not translated yet (the original text is shown)"
+        }
+      }
+    },
+    "text_messages": {
+      "type": "object",
+      "description": "named texts for code and substitutions: NAME → { language: text }; read with rpx_rt.msg('NAME', ...) or &APP_TEXT$NAME.; %0..%9 are replaced by the values given",
+      "propertyNames": {
+        "pattern": "^[A-Z][A-Z0-9_]{0,62}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "minProperties": 1,
+        "propertyNames": {
+          "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+        },
+        "additionalProperties": {
+          "type": "string",
+          "maxLength": 4000
+        }
+      }
     }
   }
 }

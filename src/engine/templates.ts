@@ -39,6 +39,17 @@ export interface ShellArgs {
    messages: SafeHtml;
    /** developer toolbar (only for a developer of this workspace signed in to the builder in the same browser) */
    toolbar?: SafeHtml;
+   /** the languages a user may choose (only when the application offers more than one) */
+   langs?: LangLink[];
+}
+
+/** a language a user may switch to: code, its own name, where the link goes, whether it is the current one */
+export interface LangLink { code: string; name: string; href: string; current: boolean }
+
+/** ID · EN: each language in its own language (lang, hreflang); the current one marked */
+export function langSwitch(langs: LangLink[] | undefined, cls = 'r-lang'): SafeHtml {
+   if (!langs || langs.length < 2) return html``;
+   return html`<nav class="${cls}" aria-label="Bahasa / Language"><ul>${langs.map(l => html`<li><a href="${l.href}" lang="${l.code}" hreflang="${l.code}" title="${l.name}"${l.current ? raw(' aria-current="true"') : ''}>${l.code.toUpperCase()}</a></li>`)}</ul></nav>`;
 }
 
 // A version on the address of each script and style sheet (a hash of its content when the server starts), so a browser
@@ -54,9 +65,9 @@ export function assetUrl(name: string): string {
    return `/static/${name}?v=${v}`;
 }
 
-export function document(title: string, body: SafeHtml, bodyClass = ''): SafeHtml {
+export function document(title: string, body: SafeHtml, bodyClass = '', lang = 'id'): SafeHtml {
    return html`<!DOCTYPE html>
-<html lang="id">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -97,6 +108,7 @@ export function shell(a: ShellArgs): SafeHtml {
     <button type="button" class="r-btn r-btn--ghost r-btn--icon" data-nav-toggle aria-controls="r-nav" aria-label="Tampilkan atau sembunyikan navigasi">${icon('menu')}</button>
     <a class="r-header__app" href="${a.pageUrl(a.app.homePage)}">${a.app.name}</a>
     <span class="r-header__spacer"></span>
+    ${langSwitch(a.langs)}
     ${user}
   </header>
   <nav class="r-nav" id="r-nav" aria-label="Navigasi utama">${navList(a.nav, a.page.no, a.pageUrl)}</nav>
@@ -110,7 +122,7 @@ export function shell(a: ShellArgs): SafeHtml {
     ${a.body}
   </main>
 </div>${a.toolbar ?? ''}`;
-   return document(`${a.title} · ${a.app.name}`, body);
+   return document(`${a.title} · ${a.app.name}`, body, '', a.app.lang);
 }
 
 /** Developer toolbar → Session: the session state of this app session, for a developer of the workspace */
@@ -171,7 +183,7 @@ export function alert(kind: 'success' | 'danger' | 'warning' | 'info', title: st
 
 export function loginPage(args: {
    appName: string; action: string; csrf: string; username: string; error: string | null; info: string | null; returnTo: string;
-   sso?: { label: string; href: string } | null; showForm?: boolean;
+   sso?: { label: string; href: string } | null; showForm?: boolean; lang?: string; langs?: LangLink[];
 }): SafeHtml {
    const showForm = args.showForm ?? true;
    const sso = args.sso
@@ -181,6 +193,7 @@ export function loginPage(args: {
    const body = html`<main class="r-login" id="main">
   <div class="r-login__card">
     <div class="r-login__brand">${icon('layout-grid')} ${args.appName}</div>
+    ${langSwitch(args.langs, 'r-lang r-lang--login')}
     <form class="r-region" method="post" action="${args.action}" novalidate>
       <div class="r-region__header"><h1 class="r-region__title">Masuk</h1></div>
       <div class="r-region__body">
@@ -200,7 +213,7 @@ export function loginPage(args: {
     </form>
   </div>
 </main>`;
-   return document(`Masuk · ${args.appName}`, body);
+   return document(`Masuk · ${args.appName}`, body, '', args.lang);
 }
 
 export function errorPage(status: number, title: string, message: string, backHref: string | null): SafeHtml {
@@ -222,8 +235,8 @@ export function errorPage(status: number, title: string, message: string, backHr
 }
 
 /** A modal page rendered inside the dialog iframe of its calling page (no header or navigation). */
-export function dialogDocument(title: string, messages: SafeHtml, body: SafeHtml): SafeHtml {
-   return document(title, html`<main class="r-dialog-page" id="main">${messages}${body}</main>`, 'r-in-dialog');
+export function dialogDocument(title: string, messages: SafeHtml, body: SafeHtml, lang = 'id'): SafeHtml {
+   return document(title, html`<main class="r-dialog-page" id="main">${messages}${body}</main>`, 'r-in-dialog', lang);
 }
 
 /** Response to a modal page that finished: rpx.js tells the calling page to close the dialog and refresh. */

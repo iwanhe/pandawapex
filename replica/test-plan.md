@@ -761,3 +761,30 @@ Run: `npm test` 446/446, e2e 204/204 (2 sengaja dilewati), typecheck bersih. Bug
 ikon bingkai kosong tidak di tengah karena aturan `display: block` gambar kartu lebih kuat; diperbaiki sebelum
 screenshot. Di run lengkap, tes lain menambah karyawan sehingga Sri Wahyuni pindah ke halaman 2; tes e2e kini mencari
 dulu sebelum memeriksa fotonya.
+
+## Paket B tampilan sesi 2: terjemahan ID/EN (2026-12-23)
+
+Tes: `test/i18n.test.ts` (int, 14) dan `e2e/i18n.spec.ts` (I18N-H1, I18N-H2, I18N-B1; desktop + mobile). Contoh: emp
+dengan bahasa Inggris, halaman uji 20 untuk `:APP_LANG` dan `rpx_rt.msg`.
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| I18N-S1 | spec | ekspor memuat `languages`, `translations`, `text_messages` apa adanya | int | ✅ |
+| I18N-S2 | spec | 6 kesalahan ditolak: bahasa utama tidak di `available`, terjemahan bahasa utama, bahasa tidak ditawarkan, pesan tanpa bahasa utama, pesan bahasa tak ditawarkan, nama pesan huruf kecil | int | ✅ |
+| I18N-L1 | pilih bahasa | cookie lalu Accept-Language (q, bahasa dasar) lalu utama; cookie bahasa tak ditawarkan diabaikan | int | ✅ |
+| I18N-L2 | terjemahan | hanya teks utuh; terjemahan kosong = asli; `&APP_TEXT$NAMA.` (tanpa beda huruf, nama tak dikenal tampil apa adanya) | int | ✅ |
+| I18N-R1 | tampil | browser `en`: judul, `<title>`, menu, tombol, kolom, `html lang`, pilihan EN aktif; browser `de`: Indonesia | int | ✅ |
+| I18N-R2 | pilihan | `…/language` menyimpan cookie (path aplikasi, setahun, HttpOnly) dan menang atas browser; kembali ke halaman; alamat luar → beranda; bahasa tak ditawarkan 400 | int | ✅ |
+| I18N-R3 | login | halaman login diterjemahkan sebelum masuk; pilihannya kembali ke login | int, e2e | ✅ |
+| I18N-F1 | form | label, bantuan, radio statis, pesan validasi, pesan sukses dengan `&P2_NAMA.`; nilai tersimpan tetap `TETAP` | int | ✅ |
+| I18N-M1 | pesan | `rpx_rt.msg` dengan nilai, `:APP_LANG`, `rpx_rt.lang()`, nama tak dikenal; `&APP_TEXT$` di HTML statis; dynamic content; fungsi penanganan error di simpan grid | int | ✅ |
+| I18N-C1 | daftar | semua teks yang dibaca pengguna terdaftar (tanpa SQL, tanpa teks hanya `#KOLOM#`), contoh emp lengkap dalam bahasa Inggris | int | ✅ |
+| I18N-B2 | builder | daftar + progres + 50 per halaman, hanya yang belum, simpan satu dan kosongkan satu, terjemahan lain tetap, versi lama 409 dengan isian tetap, isian rusak 400, aplikasi satu bahasa: petunjuk | int | ✅ |
+| I18N-O1 | satu bahasa | tanpa pilihan bahasa, `html lang="id"`, browser Inggris tetap Indonesia | int | ✅ |
+| I18N-H1 | browser | ganti ke EN dengan keyboard, judul dan kotak cari berbahasa Inggris, pilihan tetap di halaman lain, kembali ke ID; axe | e2e | ✅ |
+| I18N-H2 | browser | konteks `en-US` mendapat halaman login berbahasa Inggris | e2e | ✅ |
+| I18N-B1 | browser | builder Terjemahan: progres, isian terjemahan berlabel teks aslinya; axe | e2e | ✅ |
+
+Run: `npm test` 460/460, e2e 210/210 (2 sengaja dilewati), typecheck bersih. Bug baru: tidak ada. Temuan saat membangun:
+locale bawaan Playwright `en-US` akan membuat semua tes e2e berbahasa Inggris setelah contoh emp menawarkan EN; locale
+tes kini `id-ID`. Gaya sebaris untuk bilah progres ditolak CSP; diganti `<progress>`.

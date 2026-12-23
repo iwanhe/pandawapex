@@ -12,7 +12,7 @@ Clean-room: dibangun dari dokumentasi publik dan pengamatan perilaku, tanpa kode
 > Interactive Report. Semua 30 must-have terpenuhi; feature parity 81.2/100.
 > Sesudahnya: kelompok & total, sorot, ringkasan/grafik di Interactive Report, **faceted search**, **activity log**, dan
 > **collections** (`rpx_rt.collection_*`, padanan APEX_COLLECTION), dan **penanganan error** per aplikasi.
-> Belum ada: terjemahan, drag-drop tata letak ([daftar lengkap](docs/checkpoint-fase5.md#yang-belum-ada)).
+> Belum ada: terjemahan teks bawaan engine, drag-drop tata letak ([daftar lengkap](docs/checkpoint-fase5.md#yang-belum-ada)).
 
 ## Mulai dari sini
 
@@ -80,6 +80,7 @@ npm run rpx -- ws create gudang --schema gudang_app         # workspace baru + r
 npm run rpx -- app check apps/penerimaan.yaml               # periksa spec tanpa database
 npm run rpx -- app import apps/penerimaan.yaml --ws gudang  # impor atau ganti aplikasi
 npm run rpx -- app export demo --ws pandawa --out demo.yaml # ekspor spec aplikasi
+npm run rpx -- app texts emp --ws demo --lang en          # teks yang belum diterjemahkan ke bahasa Inggris
 npm run rpx -- user add --ws gudang --username sri --password 'min-10-karakter' --group Gudang
 npm run rpx -- dev add --ws gudang --username budi --password 'min-10-karakter' --admin
 npm run rpx -- backup --keep 14                             # backup database + role ke folder backups

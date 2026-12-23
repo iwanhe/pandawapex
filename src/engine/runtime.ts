@@ -15,7 +15,8 @@ import type { ButtonDef, DaActionDef, ItemDef, NavDef, PageDef, ProcessDef, Regi
 import {
    AFTER_AUTH_KEY, bindValues, clearPages, consumeSubmitToken, FLASH_KEY, issueSubmitToken, NEW_SESSION_KEY, saveState, takeFlash,
 } from './session.ts';
-import { alert, devToolbar, dialogDocument, icon, shell } from './templates.ts';
+import { alert, devToolbar, dialogDocument, icon, shell, type LangLink } from './templates.ts';
+import { langName } from './i18n.ts';
 import { userMessage } from './errors.ts';
 import { inSavepoint, pgMessage, runFunctionBody, runSql, substitute, syncItems, userCtx, values, type Ctx } from './usercode.ts';
 
@@ -35,6 +36,14 @@ export class HttpError extends Error {
 // ---------------------------------------------------------------------------
 // URLs
 // ---------------------------------------------------------------------------
+/** the languages a user may switch to; the link remembers the choice (cookie) and comes back to `back` */
+export function langLinks(app: Ctx['app'], back: string): LangLink[] {
+   return app.i18n.available.map(code => ({
+      code, name: langName(code), current: code === app.lang,
+      href: `${appBase(app)}/language?${new URLSearchParams({ l: code, return: back })}`,
+   }));
+}
+
 export function appBase(app: Ctx['app']): string {
    return `/r/${encodeURIComponent(app.workspace)}/${encodeURIComponent(app.alias)}`;
 }
@@ -291,11 +300,12 @@ export async function renderPage(ctx: Ctx, page: PageDef, rs: RenderState): Prom
          ${layout(regionsHtml)}${daJson ? raw(`<script type="application/json" id="rpx-da">${daJson}</script>`) : ''}
       </form>${v.extraForms}`;
    if (rs.dialog) {
-      return dialogDocument(`${title} · ${ctx.app.name}`, html`<div class="r-messages">${msgs}</div>`, formBody).value;
+      return dialogDocument(`${title} · ${ctx.app.name}`, html`<div class="r-messages">${msgs}</div>`, formBody, ctx.app.lang).value;
    }
    const out = shell({
       app: ctx.app, page, nav, parentAllowed, username: ctx.session.appUserId ? ctx.session.username : null, csrf: ctx.session.csrf,
       logoutUrl: `${appBase(ctx.app)}/logout`, pageUrl: no => pageUrl(ctx, no), title,
+      langs: langLinks(ctx.app, `${appBase(ctx.app)}/${page.no}`),
       headerActions: headerButtons.length ? html`<div class="r-page-head__actions">${headerButtons}</div>` : html``,
       messages: html`<div class="r-messages">${msgs}</div>`,
       body: formBody,

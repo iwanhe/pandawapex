@@ -92,6 +92,8 @@ export async function setupPilotEnv(): Promise<Env> {
 /** Minimal browser: keeps cookies, follows nothing automatically. */
 export class Browser {
    cookies = new Map<string, string>();
+   /** sent with every request, e.g. { 'accept-language': 'en' } */
+   headers: Record<string, string> = {};
    env: Env;
    constructor(env: Env) { this.env = env; }
 
@@ -107,7 +109,7 @@ export class Browser {
       }
    }
    async get(url: string) {
-      const r = await this.env.app.inject({ method: 'GET', url, headers: { cookie: this.cookieHeader() } });
+      const r = await this.env.app.inject({ method: 'GET', url, headers: { ...this.headers, cookie: this.cookieHeader() } });
       this.store(r.headers['set-cookie']);
       return r;
    }
@@ -116,7 +118,7 @@ export class Browser {
       for (const [k, v] of Object.entries(form)) for (const x of [v].flat()) params.append(k, x);
       const r = await this.env.app.inject({
          method: 'POST', url, payload: params.toString(),
-         headers: { cookie: this.cookieHeader(), 'content-type': 'application/x-www-form-urlencoded' },
+         headers: { ...this.headers, cookie: this.cookieHeader(), 'content-type': 'application/x-www-form-urlencoded' },
       });
       this.store(r.headers['set-cookie']);
       return r;
