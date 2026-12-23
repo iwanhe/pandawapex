@@ -370,6 +370,67 @@ di tab lain atau oleh developer lain*. Isian Anda tetap di formulir. Pilih salah
 
 Hal yang sama berlaku untuk **Properti aplikasi** dan wizard **Tambah halaman**.
 
+### Tata letak (seret dan ubah lebar)
+
+Di atas editor ada dua tab: **Properti** (editor di atas) dan **Tata letak**. Tab **Tata letak** menggambar halaman di
+grid 12 kolom yang sama dengan aplikasinya: setiap baris bergaris putus-putus, setiap region satu kotak, dan item form
+ada di dalam regionnya. Angka `6/12` di kanan kotak adalah lebarnya (12 = selebar halaman). Padanannya di APEX adalah
+panel *Layout* di Page Designer.
+
+**Dengan mouse (atau jari di tablet):**
+
+1. **Memindah:** tekan ikon titik-titik di kiri judul kotak, seret, lalu lepas di samping region lain. Garis biru
+   menunjukkan tempat jatuhnya (kiri atau kanan kotak itu). Lepas di celah antara dua baris (berwarna saat menyeret)
+   untuk membuat **baris baru** di situ. Item hanya bisa dipindah di dalam regionnya sendiri.
+2. **Mengubah lebar:** tarik garis kecil di tepi kanan kotak ke kiri atau ke kanan. Lebarnya melompat per kolom dan
+   angkanya ikut berubah.
+3. Lepas: perubahan **langsung disimpan**. Tekan **Esc** sebelum melepas untuk membatalkan.
+
+**Dengan keyboard (atau tanpa JavaScript):** setiap kotak punya tombol:
+
+| Tombol | Fungsi |
+| --- | --- |
+| ← / → | pindah satu tempat ke sebelum / sesudahnya. Region pertama sebuah baris pindah ke ujung baris di atasnya; region terakhir pindah ke awal baris di bawahnya |
+| − / + | sempitkan / lebarkan satu kolom (1–12) |
+| **Baris baru** | region ini memulai baris baru (tombolnya tampak ditekan). Tekan lagi pada region pertama sebuah baris untuk menggabungkannya ke baris di atas |
+
+Setelah setiap tombol, halaman dimuat ulang dan fokus kembali ke tombol yang sama, jadi tombol bisa ditekan berulang.
+Klik judul kotak untuk membuka propertinya di tab **Properti**.
+
+Hal yang perlu diketahui:
+
+- Setiap perubahan masuk riwayat versi seperti **Simpan** lainnya, dan ditolak bila halaman dikunci developer lain.
+- Bila jumlah lebar dalam satu baris lebih dari 12, region yang tidak muat turun ke bawah, di tata letak maupun di
+  aplikasi. Kotak itu diberi catatan *Baris ini memakai … dari 12 kolom*.
+- Region yang tampil sebagai tab (di dalam region selector) tidak punya kotak sendiri; namanya tertulis di kotak
+  selector-nya.
+- Di layar ponsel semua kotak selebar layar, sama seperti aplikasinya. Mengubah lebar dengan menarik hanya ada di layar
+  lebar; tombol − / + tetap ada.
+- Di spec, hasilnya adalah urutan `regions`, `col_span`, dan `new_row` (region), serta urutan dan `col_span` item.
+
+### Kunci halaman
+
+Saat mengerjakan satu halaman cukup lama, kunci halamannya supaya developer lain tidak menyimpan perubahan di halaman
+yang sama. Padanannya di APEX adalah *Page Locks*.
+
+1. Buka halamannya di Page Designer. Di kanan atas (sebaris dengan tab), isi **Catatan kunci** bila perlu, mis.
+   *merapikan form gaji*, lalu klik **Kunci halaman**.
+2. Selama terkunci, Anda mengubah halaman seperti biasa. Di beranda aplikasi, halaman itu bertanda *Dikunci Anda*.
+3. Selesai: klik **Buka kunci**.
+
+Yang dilihat developer lain:
+
+- Peringatan *Halaman ini dikunci oleh …* beserta waktu dan catatannya. Isian dan tombol **Simpan** tidak aktif, tombol
+  tambah dan hapus tidak ada, dan tab **Tata letak** hanya untuk dilihat.
+- Di beranda aplikasi, halaman itu bertanda *Dikunci <nama>*.
+- Simpan yang tetap dikirim (dari tab lama, atau lewat **Impor** spec yang mengubah halaman itu) ditolak dengan pesan
+  *Halaman N dikunci oleh …: perubahan pada halaman itu tidak disimpan*. Perubahan di halaman lain, terjemahan,
+  tampilan, dan properti aplikasi tetap bisa disimpan.
+
+Kunci hanya bisa dibuka oleh pemiliknya atau oleh **administrator workspace** (tombol **Buka kunci milik …**, dengan
+konfirmasi). Kunci tidak berakhir sendiri; buka kunci setelah selesai. Kunci halaman yang dihapus hilang dengan
+sendirinya. Perintah `rpx app import` dari terminal (dipakai saat deploy) tidak memeriksa kunci.
+
 ### Region list, content row, dan kartu
 
 Tiga jenis region ini menampilkan **kumpulan entri**, bukan tabel. Cocok untuk ringkasan, daftar pintasan, atau daftar
@@ -2223,7 +2284,7 @@ lewat default privileges bila dibuat oleh user yang sama.
 Ekspor dulu bila perubahannya ingin disimpan. Aplikasi buatan sendiri tidak tersentuh.
 
 **Bisakah dua developer mengubah aplikasi yang sama?** Bisa, bergantian. Bila bertabrakan, simpan yang kedua ditolak tanpa
-menimpa yang pertama. Belum ada kunci halaman eksplisit.
+menimpa yang pertama. Untuk pekerjaan yang lama, kunci halamannya dulu (lihat [Kunci halaman](#kunci-halaman)).
 
 **Builder menjawab *Halaman tidak ditemukan*.** Server dijalankan dengan `RPX_BUILDER_HOSTS` (mode demo publik). Buka
 builder lewat hostname yang terdaftar, atau, di laptop sendiri, jalankan server di jendela terminal baru tanpa variabel itu.
@@ -2234,5 +2295,5 @@ aplikasi sendiri.
 
 **Kartu dengan foto?** Bisa, dari kolom `bytea` (lihat [Gambar, tombol aksi, dan kotak cari](#gambar-tombol-aksi-dan-kotak-cari)).
 
-**Interactive Grid?** Sudah bisa edit langsung di tabel, dengan validasi per baris dan hak tambah/ubah/hapus terpisah (lihat [Interactive Grid](#interactive-grid-edit-langsung-di-tabel)); juga master-detail dan wizard **Tambah halaman → Interactive Grid**. **Drag-drop tata letak?** Belum ada. Lihat bagian "Belum ada" di
+**Interactive Grid?** Sudah bisa edit langsung di tabel, dengan validasi per baris dan hak tambah/ubah/hapus terpisah (lihat [Interactive Grid](#interactive-grid-edit-langsung-di-tabel)); juga master-detail dan wizard **Tambah halaman → Interactive Grid**. **Drag-drop tata letak?** Ada, di tab **Tata letak** Page Designer (lihat [Tata letak](#tata-letak-seret-dan-ubah-lebar)). Yang masih belum ada: bagian "Belum ada" di
 [checkpoint-fase5.md](checkpoint-fase5.md#yang-belum-ada).

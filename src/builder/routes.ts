@@ -14,6 +14,8 @@ import {
 } from './session.ts';
 import { registerAccounts } from './accounts.ts';
 import { registerDesigner } from './designer.ts';
+import { registerLayout } from './layout.ts';
+import { guardLocks, locksOf, lockHeldByOther } from './locks.ts';
 import { registerTranslations } from './translations.ts';
 import { registerTheme } from './theme.ts';
 import { registerPages } from './pages.ts';
@@ -175,7 +177,12 @@ export function registerBuilder(app: FastifyInstance, o: BuilderOptions): void {
             const cur = await c.query('select spec_hash from rpx.applications where workspace_id = $1 and alias = $2', [s.workspaceId, expect.alias]);
             if ((cur.rowCount ? String(cur.rows[0].spec_hash) : null) !== expect.hash) throw new StaleVersion();
          }
+         // pages other developers have locked must come out of the import unchanged
+         let alias = expect?.alias;
+         if (!alias) { try { alias = parseSpec(text).app; } catch { /* importSpec reports it */ } }
+         const guard = alias ? await guardLocks(c, s, alias) : null;
          const r = await importSpec(c, s.workspace, text, importedBy(s));
+         await guard?.check();
          await c.query('commit');
          return r;
       } catch (e) {
@@ -275,6 +282,7 @@ export function registerBuilder(app: FastifyInstance, o: BuilderOptions): void {
    registerPages(app, { pool, send, dev, importText, importedBy, findApp });
    // S06 Page Designer + S13 application properties: designer.ts
    registerDesigner(app, { pool, send, dev, importText, importedBy, findApp });
+   registerLayout(app, { pool, send, dev, importText, importedBy, findApp });
    // Terjemahan: translations.ts
    registerTranslations(app, { pool, send, dev, importText, importedBy, findApp });
    registerTheme(app, { pool, send, dev, importText, importedBy, findApp });
@@ -319,7 +327,7 @@ export function registerBuilder(app: FastifyInstance, o: BuilderOptions): void {
    // ---------- S05 application home ----------
    async function renderApp(s: DevSession, reply: FastifyReply, alias: string, delError: string | null = null) {
       const a = await findApp(s, alias);
-      const [pages, versions, users] = await Promise.all([
+      const [pages, versions, users, locks] = await Promise.all([
          pool.query(
             `select p.page_no, p.name, p.title, p.alias, p.page_mode, p.requires_auth
                   , (select count(*)::int from rpx.regions r where r.page_id = p.id) as regions
@@ -328,8 +336,10 @@ export function registerBuilder(app: FastifyInstance, o: BuilderOptions): void {
             `select id, imported_at, imported_by, engine_version, spec_hash, octet_length(spec) as size
                from rpx.app_versions where app_id = $1 order by imported_at desc limit 20`, [a.id]),
          pool.query('select count(*)::int as n from rpx.app_users where workspace_id = $1', [s.workspaceId]),
+         locksOf(pool, a.id),
       ]);
-      const pr: PageRow[] = pages.rows.map(x => ({ no: x.page_no, name: x.name, title: x.title, alias: x.alias, mode: x.page_mode, regions: x.regions, requiresAuth: x.requires_auth }));
+      const pr: PageRow[] = pages.rows.map(x => ({ no: x.page_no, name: x.name, title: x.title, alias: x.alias, mode: x.page_mode, regions: x.regions, requiresAuth: x.requires_auth,
+         lock: locks.get(x.page_no) ? { by: locks.get(x.page_no)!.username, mine: !lockHeldByOther(locks.get(x.page_no), s) } : null }));
       const vr: VersionRow[] = versions.rows.map(x => ({ id: x.id, importedAt: pgTime(x.imported_at)!, importedBy: x.imported_by, engineVersion: x.engine_version, specHash: x.spec_hash, size: x.size }));
       return send(reply, appView(s, delError ? null : await takeFlash(pool, s), a, pr, vr, { error: delError }, users.rows[0].n), delError ? 422 : 200);
    }

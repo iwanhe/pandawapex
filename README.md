@@ -12,7 +12,7 @@ Clean-room: dibangun dari dokumentasi publik dan pengamatan perilaku, tanpa kode
 > Interactive Report. Semua 30 must-have terpenuhi; feature parity 81.2/100.
 > Sesudahnya: kelompok & total, sorot, ringkasan/grafik di Interactive Report, **faceted search**, **activity log**, dan
 > **collections** (`rpx_rt.collection_*`, padanan APEX_COLLECTION), dan **penanganan error** per aplikasi.
-> Belum ada: drag-drop tata letak dan kunci halaman ([daftar lengkap](docs/checkpoint-fase5.md#yang-belum-ada)).
+> Paket B selesai sampai builder (tata letak seret-dan-lebar, kunci halaman); checkpoint 6 menyusul ([daftar yang belum ada](docs/checkpoint-fase5.md#yang-belum-ada)).
 
 ## Mulai dari sini
 

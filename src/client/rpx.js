@@ -1426,6 +1426,147 @@
     syncView();
   }
 
+  // builder → Page Designer → Tata letak: drag a region or item by its handle, resize it by its right edge. The new
+  // layout is sent as a whole and saved at once; the buttons on every box do the same step by step (keyboard, no JS).
+  const layoutRoot = document.querySelector('[data-layout][data-layout-edit]');
+  const layoutSave = document.querySelector('form[data-layout-save]');
+  if (layoutRoot && layoutSave) {
+    layoutRoot.setAttribute('data-layout-js', '');
+    const SPAN = /\br-col-(\d+)\b/;
+    const setSpan = (box, n) => {
+      box.className = box.className.replace(SPAN, 'r-col-' + n);
+      box.dataset.span = String(n);
+      const label = box.querySelector(':scope > .r-layout__head [data-layout-span]');
+      if (label) label.textContent = n + '/12';
+    };
+    const serialize = () => {
+      const rows = [...layoutRoot.querySelectorAll(':scope > [data-layout-row]')]
+        .map(row => [...row.querySelectorAll(':scope > [data-layout-box]')].map(b => b.dataset.key.slice(2)))
+        .filter(r => r.length);
+      const items = {};
+      for (const c of layoutRoot.querySelectorAll('[data-layout-items]')) {
+        items[c.dataset.layoutItems] = [...c.querySelectorAll(':scope > [data-layout-box]')].map(b => b.dataset.key.slice(2));
+      }
+      const spans = {};
+      for (const b of layoutRoot.querySelectorAll('[data-layout-box]')) spans[b.dataset.key] = Number(b.dataset.span);
+      return JSON.stringify({ rows, items, spans });
+    };
+    const save = (box) => {
+      layoutSave.elements.layout.value = serialize();
+      layoutSave.elements.focus.value = box.dataset.key;
+      layoutRoot.setAttribute('aria-busy', 'true');
+      layoutSave.requestSubmit();
+    };
+
+    // ---- moving: pointer events, so it works with a mouse, a pen and a finger
+    let drag = null;
+    const clearMarks = () => {
+      for (const el of layoutRoot.querySelectorAll('.r-layout__box--drop-before, .r-layout__box--drop-after')) {
+        el.classList.remove('r-layout__box--drop-before', 'r-layout__box--drop-after');
+      }
+      for (const g of layoutRoot.querySelectorAll('.r-layout__gap--active')) g.classList.remove('r-layout__gap--active');
+    };
+    const endDrag = (commit) => {
+      if (!drag) return;
+      const d = drag;
+      drag = null;
+      d.box.classList.remove('r-layout__box--dragging');
+      layoutRoot.classList.remove('r-layout--dragging');
+      clearMarks();
+      if (commit && d.target) {
+        const t = d.target;
+        if (t.gap) {
+          const row = document.createElement('div');
+          row.className = 'r-row r-layout__row';
+          row.setAttribute('data-layout-row', '');
+          t.gap.replaceWith(row);
+          row.appendChild(d.box);
+        } else if (t.before) t.box.before(d.box);
+        else t.box.after(d.box);
+      }
+      if (commit && d.target) save(d.box);
+    };
+    // where would the box land: next to another box of the same list, or (regions) in a new row at a gap
+    const dropAt = (x, y) => {
+      const el = document.elementFromPoint(x, y);
+      if (!el || !drag) return null;
+      if (drag.region) {
+        const gap = el.closest('[data-layout-gap]');
+        if (gap && layoutRoot.contains(gap)) return { gap };
+      }
+      let box = el.closest('[data-layout-box]');
+      while (box && box.parentElement && !drag.lists.includes(box.parentElement)) box = box.parentElement.closest('[data-layout-box]');
+      if (!box || box === drag.box || !drag.lists.includes(box.parentElement)) {
+        // an empty part of a row: after its last box
+        const row = el.closest('[data-layout-row]');
+        if (drag.region && row && layoutRoot.contains(row)) {
+          const boxes = [...row.querySelectorAll(':scope > [data-layout-box]')].filter(b => b !== drag.box);
+          if (boxes.length) return { box: boxes[boxes.length - 1], before: false };
+        }
+        return null;
+      }
+      const r = box.getBoundingClientRect();
+      return { box, before: x < r.left + r.width / 2 };
+    };
+    layoutRoot.addEventListener('pointerdown', (e) => {
+      const grip = e.target.closest('[data-layout-grip]');
+      if (!grip || e.button !== 0) return;
+      const box = grip.closest('[data-layout-box]');
+      const region = box.dataset.key.startsWith('r:');
+      const lists = region ? [...layoutRoot.querySelectorAll(':scope > [data-layout-row]')] : [box.parentElement];
+      e.preventDefault();
+      grip.setPointerCapture(e.pointerId);
+      drag = { box, region, lists, target: null, pointer: e.pointerId };
+      box.classList.add('r-layout__box--dragging');
+      layoutRoot.classList.add('r-layout--dragging');
+    });
+    layoutRoot.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.pointer) return;
+      clearMarks();
+      drag.target = dropAt(e.clientX, e.clientY);
+      const t = drag.target;
+      if (t && t.gap) t.gap.classList.add('r-layout__gap--active');
+      else if (t) t.box.classList.add(t.before ? 'r-layout__box--drop-before' : 'r-layout__box--drop-after');
+    });
+    layoutRoot.addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.pointer) endDrag(true); });
+    layoutRoot.addEventListener('pointercancel', () => endDrag(false));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (drag || resize)) { endDrag(false); endResize(false); } });
+
+    // ---- resizing: the right edge snaps to the 12 columns of the row it is in
+    let resize = null;
+    const endResize = (commit) => {
+      if (!resize) return;
+      const r = resize;
+      resize = null;
+      r.box.classList.remove('r-layout__box--resizing');
+      if (!commit) setSpan(r.box, r.start);
+      else if (Number(r.box.dataset.span) !== r.start) save(r.box);
+    };
+    layoutRoot.addEventListener('pointerdown', (e) => {
+      const handle = e.target.closest('[data-layout-resize]');
+      if (!handle || e.button !== 0) return;
+      const box = handle.closest('[data-layout-box]');
+      const row = box.parentElement;
+      const styles = getComputedStyle(row);
+      const gap = parseFloat(styles.columnGap) || 0;
+      const col = (row.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight) + gap) / 12;
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+      resize = { box, start: Number(box.dataset.span), x: e.clientX, col, pointer: e.pointerId };
+      box.classList.add('r-layout__box--resizing');
+    });
+    layoutRoot.addEventListener('pointermove', (e) => {
+      if (!resize || e.pointerId !== resize.pointer) return;
+      const n = Math.max(1, Math.min(12, Math.round(resize.start + (e.clientX - resize.x) / resize.col)));
+      if (n !== Number(resize.box.dataset.span)) setSpan(resize.box, n);
+    });
+    layoutRoot.addEventListener('pointerup', (e) => { if (resize && e.pointerId === resize.pointer) endResize(true); });
+    layoutRoot.addEventListener('pointercancel', () => endResize(false));
+  }
+  // a layout step or a drag brings the focus back to the control that was used (autofocus is not applied everywhere)
+  const back = document.querySelector('[data-layout] [autofocus]');
+  if (back && document.activeElement === document.body) back.focus();
+
   // move focus to the error summary after a failed submit
   const summary = document.querySelector('[data-error-summary]');
   if (summary) summary.focus();
