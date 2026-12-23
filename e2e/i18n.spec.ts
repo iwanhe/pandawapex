@@ -76,6 +76,8 @@ test('I18N-H3 built-in texts in English: grid toolbar, row buttons, save status,
    await expect(page.getByRole('status').filter({ hasText: '1 row saved (1 changed).' })).toBeVisible();
    expect((await db.query(`select jabatan from ${E2E.schema}.karyawan where nama = $1`, [nama])).rows[0].jabatan).toBe('Analyst');
    expect(await axe(page), 'english grid a11y').toEqual([]);
+   // leave no row behind: lists of employees in other tests show the first page only
+   await db.query(`delete from ${E2E.schema}.karyawan where nama = $1`, [nama]);
 });
 
 test('I18N-B1 builder: Terjemahan lists the texts with their English, progress shown; axe', async ({ page }, info) => {

@@ -64,6 +64,8 @@ test.describe('F04-I items and lists of values', () => {
       await login(page, E2E.user, E2E.password, `${APP}/4`);
       await page.getByRole('button', { name: 'Pilih Karyawan dari daftar' }).click();
       const dlg = page.getByRole('dialog', { name: 'Karyawan' });
+      // search first: rows other tests add may push him off the list's first page
+      await dlg.getByLabel('Cari').fill('Yusuf');
       await dlg.getByRole('option', { name: /Yusuf Hidayat/ }).click();
       const shown = page.locator('#P4_EMPNO');
       await expect(shown).toHaveValue('Yusuf Hidayat (Pengembang APEX)');
