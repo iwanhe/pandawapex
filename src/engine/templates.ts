@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { attrIf, html, raw, type SafeHtml } from './html.ts';
 import type { AppDef, NavDef, PageDef } from './model.ts';
-import { clientTexts, T, uiLang } from './ui-text.ts';
+import { clientTexts, T, uiLang, uiTheme } from './ui-text.ts';
 
 // Page and component templates built on the design-system primitives (src/client/components.css).
 // All copy here is original; labels default to Bahasa Indonesia.
@@ -70,6 +70,8 @@ export function document(title: string, body: SafeHtml, bodyClass = '', lang?: s
    lang ??= uiLang() || 'id';
    // the browser script's own texts in this page's language (not executed: CSP allows it)
    const texts = clientTexts();
+   // the application's theme (tokens only), after the design system so that it wins
+   const theme = uiTheme();
    const ui = texts ? raw(`<script type="application/json" id="rpx-ui">${JSON.stringify(texts).replace(/</g, '\\u003c')}</script>\n`) : '';
    return html`<!DOCTYPE html>
 <html lang="${lang}">
@@ -80,7 +82,8 @@ export function document(title: string, body: SafeHtml, bodyClass = '', lang?: s
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="${assetUrl('fonts.css')}">
 <link rel="stylesheet" href="${assetUrl('tokens.css')}">
-<link rel="stylesheet" href="${assetUrl('components.css')}">
+<link rel="stylesheet" href="${assetUrl('components.css')}">${theme ? html`
+<link rel="stylesheet" href="${theme}">` : ''}
 ${ui}<script src="${assetUrl('rpx.js')}" defer></script>
 </head>
 <body${bodyClass ? raw(` class="${bodyClass}"`) : ''}>
@@ -107,16 +110,17 @@ export function shell(a: ShellArgs): SafeHtml {
             <button type="submit" class="r-btn r-btn--ghost r-btn--sm">${icon('log-out')} ${T('Keluar')}</button>
          </form>`
       : html``;
-   const body = html`<a class="r-skip" href="#main">Lompat ke konten</a>
+   const logo = a.app.theme.logo;
+   const body = html`<a class="r-skip" href="#main">${T('Lompat ke konten')}</a>
 <div class="r-shell">
   <header class="r-header">
     <button type="button" class="r-btn r-btn--ghost r-btn--icon" data-nav-toggle aria-controls="r-nav" aria-label="${T('Tampilkan atau sembunyikan navigasi')}">${icon('menu')}</button>
-    <a class="r-header__app" href="${a.pageUrl(a.app.homePage)}">${a.app.name}</a>
+    <a class="r-header__app" href="${a.pageUrl(a.app.homePage)}">${logo ? html`<img class="r-header__logo" src="${logo.image}" alt="${logo.alt}">` : ''}<span>${a.app.name}</span></a>
     <span class="r-header__spacer"></span>
     ${langSwitch(a.langs)}
     ${user}
   </header>
-  <nav class="r-nav" id="r-nav" aria-label="Navigasi utama">${navList(a.nav, a.page.no, a.pageUrl)}</nav>
+  <nav class="r-nav" id="r-nav" aria-label="${T('Navigasi utama')}">${navList(a.nav, a.page.no, a.pageUrl)}</nav>
   <main class="r-main" id="main">
     ${parent ? html`<nav class="r-breadcrumb" aria-label="Breadcrumb"><ol><li><a href="${a.pageUrl(parent.no)}">${parent.title ?? parent.name}</a></li><li aria-current="page">${a.title}</li></ol></nav>` : ''}
     <div class="r-page-head">
@@ -189,6 +193,7 @@ export function alert(kind: 'success' | 'danger' | 'warning' | 'info', title: st
 export function loginPage(args: {
    appName: string; action: string; csrf: string; username: string; error: string | null; info: string | null; returnTo: string;
    sso?: { label: string; href: string } | null; showForm?: boolean; lang?: string; langs?: LangLink[];
+   logo?: { image: string; alt: string } | null;
 }): SafeHtml {
    const showForm = args.showForm ?? true;
    const sso = args.sso
@@ -197,7 +202,7 @@ export function loginPage(args: {
       : html``;
    const body = html`<main class="r-login" id="main">
   <div class="r-login__card">
-    <div class="r-login__brand">${icon('layout-grid')} ${args.appName}</div>
+    <div class="r-login__brand">${args.logo ? html`<img class="r-login__logo" src="${args.logo.image}" alt="${args.logo.alt}">` : icon('layout-grid')} ${args.appName}</div>
     ${langSwitch(args.langs, 'r-lang r-lang--login')}
     <form class="r-region" method="post" action="${args.action}" novalidate>
       <div class="r-region__header"><h1 class="r-region__title">${T('Masuk')}</h1></div>

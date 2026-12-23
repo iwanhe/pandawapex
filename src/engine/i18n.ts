@@ -139,6 +139,7 @@ function walk(app: AppDef, tr: (s: string) => string): void {
    app.name = t(app.name);
    for (const [k, v] of Object.entries(app.substitutions)) app.substitutions[k] = t(v);
    if (app.oidc?.buttonLabel) app.oidc.buttonLabel = t(app.oidc.buttonLabel);
+   if (app.theme?.logo?.alt) app.theme.logo.alt = t(app.theme.logo.alt);
    for (const a of app.authz.values()) a.errorMsg = t(a.errorMsg);
    for (const [k, v] of Object.entries(app.errorHandling.constraints)) app.errorHandling.constraints[k] = t(v);
    app.nav.forEach(nav);

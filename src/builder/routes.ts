@@ -15,6 +15,7 @@ import {
 import { registerAccounts } from './accounts.ts';
 import { registerDesigner } from './designer.ts';
 import { registerTranslations } from './translations.ts';
+import { registerTheme } from './theme.ts';
 import { registerPages } from './pages.ts';
 import { registerWizard } from './wizard.ts';
 import {
@@ -276,6 +277,7 @@ export function registerBuilder(app: FastifyInstance, o: BuilderOptions): void {
    registerDesigner(app, { pool, send, dev, importText, importedBy, findApp });
    // Terjemahan: translations.ts
    registerTranslations(app, { pool, send, dev, importText, importedBy, findApp });
+   registerTheme(app, { pool, send, dev, importText, importedBy, findApp });
 
    // ---------- S04 import ----------
    app.get('/builder/apps/import', async (req, reply) => {

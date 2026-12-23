@@ -1924,6 +1924,77 @@ developer di builder), serta pesan pemeriksaan spec (bahasa Inggris, sama dengan
 
 Uji otomatisnya ada di `test/i18n.test.ts`, `test/ui-text.test.ts`, dan `e2e/i18n.spec.ts`.
 
+### Tampilan (theme)
+
+Setiap aplikasi bisa punya tampilan sendiri: warna utama, mode terang atau gelap, kepadatan, sudut, warna navigasi, dan
+logo. Padanannya di APEX adalah *Theme Roller* dan *theme style*. Yang berubah hanya warna dan ukuran (token desain);
+susunan halaman, komponen, dan aksesibilitasnya tetap sama. Contohnya di aplikasi emp: warna hijau toska, logo di kiri
+nama aplikasi, dan mode yang mengikuti perangkat.
+
+**Langkah 1. Buka halaman Tampilan.** Beranda aplikasi → **Tampilan**. Kiri formulir, kanan pratinjau.
+
+**Langkah 2. Isi formulirnya.** Pratinjau berubah saat Anda mengetik, sebelum disimpan.
+
+| Isian | Arti |
+| --- | --- |
+| **Warna utama** | warna tombol utama, tautan, menu terpilih, dan garis fokus. Tulis `#rrggbb` atau pilih dari kotak warna di sebelahnya. Kosong = biru bawaan |
+| **Warna utama mode gelap** | biasanya dikosongkan: pandawapex mencerahkan warna utama sampai terbaca di latar gelap |
+| **Mode** | *Terang*, *Gelap*, atau *Ikuti perangkat* (terang atau gelap sesuai pengaturan ponsel/laptop pengguna) |
+| **Header dan navigasi** | *Gelap* (bawaan) atau *Terang* |
+| **Kepadatan** | *Lega* (bawaan) atau *Rapat*: isian dan jarak lebih kecil, lebih banyak baris terlihat |
+| **Sudut** | tanpa sudut, kecil, sedang (bawaan), atau besar |
+| **Logo** | PNG, JPEG, atau WebP, paling besar 64 KB. Tampil di kiri nama aplikasi dan di halaman login. SVG tidak diterima karena bisa berisi skrip |
+
+Pilihan **Terang/Gelap** di atas pratinjau hanya berlaku untuk mode *Ikuti perangkat*: untuk melihat kedua keadaannya.
+
+**Langkah 3. Perhatikan bagian Kontras.** Setiap warna diperiksa terhadap standar aksesibilitas WCAG, minimal **4,5:1**
+untuk teks dan tautan:
+
+- warna utama di atas latar putih dan di atas baris terpilih;
+- teks di tombol utama;
+- di mode gelap: warna utama di atas latar gelap.
+
+Warna yang kurang terang/gelap **ditolak saat simpan**, dengan saran warna terdekat yang lolos, misalnya *theme.accent
+#f59e0b: kontras 1,9:1 … Coba #956007*. Kuning dan hijau muda biasanya perlu digelapkan untuk mode terang.
+
+**Langkah 4. Simpan, lalu jalankan aplikasinya.** **Kembalikan bawaan** menghapus semua pengaturan tampilan.
+
+Di spec, hasilnya tersimpan seperti ini:
+
+```yaml
+theme:
+  accent: "#0f766e"
+  mode: auto                 # light | dark | auto
+  density: compact           # comfortable | compact
+  radius: large              # none | small | medium | large
+  navigation: light          # dark | light
+  logo:
+    image: "data:image/png;base64,iVBORw0KGgo..."
+    alt: ""                  # kosong bila logo hanya hiasan di samping nama aplikasi
+```
+
+Hal yang perlu diketahui:
+
+- **Mode gelap memakai palet gelap pandawapex** yang sudah diperiksa kontrasnya (teks minimal 7:1, warna status minimal
+  7:1). Warna grafik tidak berubah.
+- Tampilan berlaku untuk semua halaman aplikasi, dialog, halaman login, dan halaman error. Builder tetap memakai tampilan
+  bawaan.
+- Stylesheet tampilan dibuat dari spec dan berversi: setelah disimpan, pengguna langsung mendapat tampilan baru tanpa
+  Ctrl+F5.
+- Logo disimpan di dalam spec (sebagai teks base64), jadi ikut ekspor/impor. Pakai gambar kecil, misalnya 96×96 px.
+- Data di tabel tidak berubah warna; teks yang Anda tulis sendiri dengan warna tetap di HTML region statis juga tidak.
+
+| APEX | pandawapex |
+| --- | --- |
+| Theme Roller: warna utama (Primary/Accent) | **Tampilan → Warna utama** (`theme.accent`) |
+| Theme style Vita / Vita - Dark / Redwood Light | `theme.mode: light`, `dark`, atau `auto` (pilihan pengguna lewat perangkatnya) |
+| Theme Roller: Border Radius | `theme.radius` |
+| Navigation Bar / Side Navigation style | `theme.navigation` |
+| Application logo (image) | `theme.logo` |
+| Template options per region/tombol, CSS sendiri | belum; tampilan diatur per aplikasi lewat token |
+
+Uji otomatisnya ada di `test/theme.test.ts` dan `e2e/theme.spec.ts`.
+
 ### Aktivitas aplikasi (activity log)
 
 Builder mencatat **setiap permintaan semua pengguna aplikasi**: halaman yang dibuka atau dikirim, dynamic action, simpan

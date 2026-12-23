@@ -10,7 +10,8 @@ import type pg from 'pg';
 import { safeEqual } from './checksum.ts';
 import { loadApp, type AppDef, type PageDef } from './model.ts';
 import { LANG_COOKIE, localize, pickLang } from './i18n.ts';
-import { runWithUi, setUiLang, T } from './ui-text.ts';
+import { runWithUi, setUiLang, setUiTheme, T } from './ui-text.ts';
+import { themeCss, themed, themeVersion } from './theme.ts';
 import { acceptPage, appBase, langLinks, callDynamicAction, applyUrlArgs, HttpError, renderPage, storedFile, type Ctx, type RenderState } from './runtime.ts';
 import type { Upload } from './usercode.ts';
 import { cookieName, cookiePath, createSession, deleteSession, loadSession, saveState, type Session } from './session.ts';
@@ -242,6 +243,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       if (!def) throw new HttpError(404, T('Aplikasi tidak ditemukan'), T('Aplikasi "%0" tidak ada di workspace "%1".', alias, ws));
       const lang = pickLang(def.i18n, req.cookies[LANG_COOKIE], req.headers['accept-language']);
       setUiLang(lang, def.i18n.translations[lang]);
+      setUiTheme(themed(def.theme) ? `${appBase(def)}/theme.css?v=${themeVersion(def.theme)}` : null);
       return localize(def, lang);
    }
 
@@ -285,7 +287,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const sso = appDef.oidc
          ? { label: appDef.oidc.buttonLabel || T('Masuk dengan akun organisasi'), href: `${appBase(appDef)}/oidc/start?${new URLSearchParams({ return: a.returnTo })}` }
          : null;
-      return loginPage({ appName: appDef.name, action: `${appBase(appDef)}/login`, csrf: s.csrf, username: a.username ?? '',
+      return loginPage({ appName: appDef.name, logo: appDef.theme.logo, action: `${appBase(appDef)}/login`, csrf: s.csrf, username: a.username ?? '',
          error: a.error ?? null, info: a.info ?? null, returnTo: a.returnTo, sso, showForm: builtinAllowed(appDef),
          lang: appDef.lang, langs: langLinks(appDef, `${appBase(appDef)}/login?${new URLSearchParams({ return: a.returnTo })}`) }).value;
    }
@@ -297,6 +299,14 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
    };
 
    // the language a user chose: remembered in a cookie for this application (also before signing in), then back
+   // the application's theme: design tokens from its spec (theme.ts); public like the design system, so the login page has it
+   app.get('/r/:ws/:app/theme.css', async (req, reply) => {
+      const appDef = await resolveApp(req);
+      const v = (req.query as Record<string, unknown>).v;
+      reply.header('Cache-Control', v === themeVersion(appDef.theme) ? 'public, max-age=31536000, immutable' : 'public, max-age=300');
+      return reply.type('text/css; charset=utf-8').send(themeCss(appDef.theme));
+   });
+
    app.get('/r/:ws/:app/language', async (req, reply) => {
       const appDef = await resolveApp(req);
       const q = req.query as Record<string, unknown>;

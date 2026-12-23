@@ -242,6 +242,7 @@ export async function exportSpec(c: pg.PoolClient | pg.Pool, workspace: string, 
       languages: app.i18n?.primary ? clean({ primary: app.i18n.primary, available: app.i18n.available }) : undefined,
       translations: app.i18n?.translations && Object.keys(app.i18n.translations).length ? app.i18n.translations : undefined,
       text_messages: app.i18n?.messages && Object.keys(app.i18n.messages).length ? app.i18n.messages : undefined,
+      theme: app.theme && Object.keys(app.theme).length ? app.theme : undefined,
       navigation: navTree(null),
       pages: pages.map(page),
    } as AppSpec);
