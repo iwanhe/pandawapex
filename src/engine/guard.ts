@@ -3,6 +3,7 @@ import { toText } from './db.ts';
 import type { AuthzDef, ComputationDef, Condition, Guarded, PageDef } from './model.ts';
 import { saveAuthzCache } from './session.ts';
 import { inSavepoint, pgMessage, runFunctionBody, runSql, substitute, syncItems, values, type Ctx } from './usercode.ts';
+import { T } from './ui-text.ts';
 
 // Authorization schemes, conditions and computations, evaluated inside the request transaction
 // (as the workspace role), with the caching rules of each scheme.
@@ -81,7 +82,7 @@ export class Evaluator {
    /** the scheme that refuses access to a page (application-level first), or null when allowed */
    async pageDenial(page: PageDef): Promise<AuthzDef | null> {
       for (const id of [this.ctx.app.authzId, page.authzId]) {
-         if (id && !(await this.authorized(id))) return this.ctx.app.authz.get(id) ?? { id, name: '?', type: '', source: '', evaluation: '', errorMsg: 'Akses ditolak.' };
+         if (id && !(await this.authorized(id))) return this.ctx.app.authz.get(id) ?? { id, name: '?', type: '', source: '', evaluation: '', errorMsg: T('Akses ditolak.') };
       }
       return null;
    }
@@ -109,7 +110,7 @@ export async function runComputations(ev: Evaluator, list: ComputationDef[]): Pr
       if (!(await ev.holds(comp.condition))) continue;
       const r = await inSavepoint(ev.c, () => computeValue(ev, comp));
       if (!r.ok) {
-         errors.push(`Computation untuk ${comp.itemName} gagal: ${pgMessage(r.error)}`);
+         errors.push(T('Computation untuk %0 gagal: %1', comp.itemName, pgMessage(r.error)));
          continue;
       }
       ev.ctx.session.state.set(comp.itemName, r.value);

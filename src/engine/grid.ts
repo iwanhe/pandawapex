@@ -12,6 +12,7 @@ import { userMessage } from './errors.ts';
 import { inSavepoint, pgMessage, syncItems, userCtx, type Ctx } from './usercode.ts';
 import { Evaluator } from './guard.ts';
 import { canOpen, checkRule, dialogAttrs, HttpError, pageUrl, targetUrl, type View } from './runtime.ts';
+import { T } from './ui-text.ts';
 
 // Interactive grid: the rows of one table, edited in place.
 //
@@ -94,7 +95,7 @@ function editValue(col: GridCol, v: string | null): string {
 function shownValue(col: GridCol, v: string | null, options: Map<string, Map<string, string>>): string {
    if (v === null || v === '') return '';
    if (col.editType === 'select') return options.get(col.name)?.get(v) ?? v;
-   if (col.editType === 'switch' || col.kind === 'boolean') return v === 'Y' ? 'Ya' : 'Tidak';
+   if (col.editType === 'switch' || col.kind === 'boolean') return v === 'Y' ? T('Ya') : T('Tidak');
    if (col.editType === 'date' || col.kind === 'date') return formatValue(v, 'date');
    if (col.editType === 'datetime' || col.kind === 'timestamp') return formatValue(v, 'datetime');
    return formatValue(v, col.format);
@@ -116,7 +117,7 @@ const loads = new WeakMap<View, Map<string, Promise<Load>>>();
 // per page, like the report state: a master grid with the same static id on another page has its own selection
 const selKey = (m: RegionDef) => `__gsel_${m.pageNo}_${m.staticId}`;
 const shownMasterKey = (r: RegionDef) => `__gmaster_${r.pageNo}_${r.staticId}`;
-const failed = (msg: string): Load => ({ ok: false, error: alert('danger', 'Grid gagal dimuat.', html`<p class="r-mono">${msg}</p>`) });
+const failed = (msg: string): Load => ({ ok: false, error: alert('danger', T('Grid gagal dimuat.'), html`<p class="r-mono">${msg}</p>`) });
 
 function loadGrid(v: View, r: RegionDef): Promise<Load> {
    let m = loads.get(v);
@@ -207,7 +208,7 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
       let opts: [string, string][] | undefined;
       if (col.editType === 'select' && col.item) {
          const o = await lovOptions(c, ctx, col.item);
-         if (o instanceof Error) return alert('danger', 'Grid gagal dimuat.', html`<p class="r-mono">Daftar pilihan ${col.label}: ${pgMessage(o)}</p>`);
+         if (o instanceof Error) return alert('danger', T('Grid gagal dimuat.'), html`<p class="r-mono">${T('Daftar pilihan %0: %1', col.label, pgMessage(o))}</p>`);
          opts = o.map(x => [x.ret, x.display]);
          options.set(col.name, new Map(opts));
       }
@@ -235,18 +236,18 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
    v.extraForms.push(html`<form id="${formId}" method="get" action="${base}#${r.staticId}"></form>`);
    const title = r.title ?? r.staticId;
    const toolbar = html`<div class="r-ir-toolbar r-grid__toolbar">
-      <label class="r-search"><span class="r-sr-only">Cari di ${title}</span>${icon('search')}
-        <input class="r-input" type="search" name="${P(r, 'q')}" value="${st.q}" form="${formId}" placeholder="Cari…" data-grid-nav></label>
-      <button type="submit" class="r-btn" form="${formId}" data-grid-nav>Cari</button>
-      ${st.q.trim() || JSON.stringify(st.sort) !== JSON.stringify(r.defaultSort) ? html`<a class="r-btn r-btn--ghost" href="${url({ reset: '1' })}" data-grid-nav>Atur ulang</a>` : ''}
+      <label class="r-search"><span class="r-sr-only">${T('Cari di %0', title)}</span>${icon('search')}
+        <input class="r-input" type="search" name="${P(r, 'q')}" value="${st.q}" form="${formId}" placeholder="${T('Cari…')}" data-grid-nav></label>
+      <button type="submit" class="r-btn" form="${formId}" data-grid-nav>${T('Cari')}</button>
+      ${st.q.trim() || JSON.stringify(st.sort) !== JSON.stringify(r.defaultSort) ? html`<a class="r-btn r-btn--ghost" href="${url({ reset: '1' })}" data-grid-nav>${T('Atur ulang')}</a>` : ''}
       ${editable ? html`<div class="r-ir-toolbar__end" data-grid-edit-tools hidden>
-        ${ops.insert ? html`<button type="button" class="r-btn" data-grid-add>${icon('plus')} Tambah baris</button>` : ''}
-        <button type="button" class="r-btn r-btn--primary" data-grid-save disabled>Simpan</button>
+        ${ops.insert ? html`<button type="button" class="r-btn" data-grid-add>${icon('plus')} ${T('Tambah baris')}</button>` : ''}
+        <button type="button" class="r-btn r-btn--primary" data-grid-save disabled>${T('Simpan')}</button>
       </div>` : ''}
    </div>`;
 
    const first = (st.page - 1) * size + 1;
-   const status = rows.length ? `Baris ${first}–${first + rows.length - 1}${hasMore ? '' : ` dari ${first + rows.length - 1}`}` : 'Tidak ada baris';
+   const status = rows.length ? (hasMore ? T('Baris %0–%1', first, first + rows.length - 1) : T('Baris %0–%1 dari %1', first, first + rows.length - 1)) : T('Tidak ada baris');
    const head = visible.map(col => {
       const num = isNum(col) ? raw(' class="r-num"') : html``;
       const req = col.edit?.required && col.editType && (ops.insert || ops.update) ? html`<span class="r-req" aria-hidden="true"> *</span>` : html``;
@@ -255,7 +256,7 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
       const nextDir = active && st.sort!.dir === 'asc' ? 'desc' : 'asc';
       const ariaSort = active ? raw(` aria-sort="${st.sort!.dir === 'asc' ? 'ascending' : 'descending'}"`) : html``;
       const ic = active ? icon(st.sort!.dir === 'asc' ? 'arrow-up' : 'arrow-down') : html``;
-      return html`<th scope="col"${num}${ariaSort} data-col-head="${col.name}"><a class="r-sort" href="${url({ sort: col.name, dir: nextDir })}" data-grid-nav>${col.label}${req}${ic}<span class="r-sr-only">, urutkan ${nextDir === 'asc' ? 'naik' : 'turun'}</span></a></th>`;
+      return html`<th scope="col"${num}${ariaSort} data-col-head="${col.name}"><a class="r-sort" href="${url({ sort: col.name, dir: nextDir })}" data-grid-nav>${col.label}${req}${ic}<span class="r-sr-only">${nextDir === 'asc' ? T(', urutkan naik') : T(', urutkan turun')}</span></a></th>`;
    });
    const detailTitle = detail ? detail.title ?? detail.staticId : '';
    // link columns: only to pages this user may open (otherwise the value is plain text, as in a report)
@@ -273,7 +274,7 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
       const pk = pkKey(cols, byName);
       const isSel = detail && vals[pkAt] !== null && vals[pkAt] === selectedPk;
       const act = detail && vals[pkAt] !== null
-         ? html`<a class="r-btn r-btn--sm r-btn--ghost" href="${pageUrl(ctx, page.no, {}, '', { [P(r, 'sel')]: vals[pkAt]! })}#${detail.staticId}" data-grid-nav${isSel ? raw(' aria-current="true"') : ''}>${icon('chevron-right')}${detailTitle}<span class="r-sr-only"> untuk ${rowLabel(cols, vals)}</span></a>`
+         ? html`<a class="r-btn r-btn--sm r-btn--ghost" href="${pageUrl(ctx, page.no, {}, '', { [P(r, 'sel')]: vals[pkAt]! })}#${detail.staticId}" data-grid-nav${isSel ? raw(' aria-current="true"') : ''}>${icon('chevron-right')}${detailTitle}<span class="r-sr-only"> ${T('untuk %0', rowLabel(cols, vals))}</span></a>`
          : html``;
       return html`<tr data-row data-pk="${pk}" data-rv="${rowToken(ctx, page.no, r, pk, vals)}"${isSel ? raw(' class="r-grid__row--selected"') : ''}>${visible.map(col => {
          const vv = byName[col.name];
@@ -286,8 +287,8 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
          ? html``
          : html`<p class="r-grid__context" data-grid-context>${masterTitle ?? ''}: <strong>${master.label ?? ''}</strong></p>`;
    const emptyText = master && master.pk === null
-      ? (masterTitle ? `Pilih baris di ${masterTitle} untuk melihat ${title}.` : 'Belum ada baris yang dipilih.')
-      : r.emptyText ?? (st.q.trim() ? 'Tidak ada data yang cocok.' : 'Belum ada data.');
+      ? (masterTitle ? T('Pilih baris di %0 untuk melihat %1.', masterTitle, title) : T('Belum ada baris yang dipilih.'))
+      : r.emptyText ?? (st.q.trim() ? T('Tidak ada data yang cocok.') : T('Belum ada data.'));
 
    return html`<div class="r-grid" data-grid="${r.staticId}" data-grid-url="${gridSaveUrl(ctx, page.no, r)}"${master && master.region !== r ? html` data-grid-master="${master.region.staticId}"` : ''}>
    ${editable ? html`<script type="application/json" data-grid-meta>${raw(jsonForHtml(clean({ columns: meta, ops, master: master?.pk ?? undefined })))}</script>` : ''}
@@ -298,16 +299,16 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
    <div class="r-table-wrap" tabindex="0" role="group" aria-label="Tabel ${title}">
      <table class="r-table r-grid__table" data-grid-table>
        <caption class="r-sr-only">${title}</caption>
-       <thead><tr>${head}${detail ? html`<th scope="col" class="r-grid__detail"><span class="r-sr-only">${detailTitle}</span></th>` : ''}<th scope="col" class="r-grid__act"><span class="r-sr-only">Aksi baris</span></th></tr></thead>
+       <thead><tr>${head}${detail ? html`<th scope="col" class="r-grid__detail"><span class="r-sr-only">${detailTitle}</span></th>` : ''}<th scope="col" class="r-grid__act"><span class="r-sr-only">${T('Aksi baris')}</span></th></tr></thead>
        <tbody>${body}</tbody>
      </table>
    </div>
    ${rows.length ? '' : html`<p class="r-grid__empty" data-grid-empty>${emptyText}</p>`}
    <div class="r-pagination">
      <span>${status}</span>
-     <nav class="r-pagination__nav" aria-label="Halaman ${title}">
-       ${st.page > 1 ? html`<a class="r-btn r-btn--sm r-btn--icon" href="${url({ p: String(st.page - 1) })}" data-grid-nav aria-label="Halaman sebelumnya">${icon('chevron-left')}</a>` : html`<span class="r-btn r-btn--sm r-btn--icon" aria-disabled="true">${icon('chevron-left')}</span>`}
-       ${hasMore ? html`<a class="r-btn r-btn--sm r-btn--icon" href="${url({ p: String(st.page + 1) })}" data-grid-nav aria-label="Halaman berikutnya">${icon('chevron-right')}</a>` : html`<span class="r-btn r-btn--sm r-btn--icon" aria-disabled="true">${icon('chevron-right')}</span>`}
+     <nav class="r-pagination__nav" aria-label="${T('Halaman %0', title)}">
+       ${st.page > 1 ? html`<a class="r-btn r-btn--sm r-btn--icon" href="${url({ p: String(st.page - 1) })}" data-grid-nav aria-label="${T('Halaman sebelumnya')}">${icon('chevron-left')}</a>` : html`<span class="r-btn r-btn--sm r-btn--icon" aria-disabled="true">${icon('chevron-left')}</span>`}
+       ${hasMore ? html`<a class="r-btn r-btn--sm r-btn--icon" href="${url({ p: String(st.page + 1) })}" data-grid-nav aria-label="${T('Halaman berikutnya')}">${icon('chevron-right')}</a>` : html`<span class="r-btn r-btn--sm r-btn--icon" aria-disabled="true">${icon('chevron-right')}</span>`}
      </nav>
    </div>
    </div>`;
@@ -330,23 +331,23 @@ const MAX_CHANGES = 500;
 /** What the browser sent, shaped and limited; anything unexpected is a 400 (not a cell problem). */
 function readChanges(body: Record<string, unknown>, cols: GridCol[]): Change[] | string {
    const list = body.changes;
-   if (!Array.isArray(list) || !list.length) return 'Tidak ada perubahan yang dikirim.';
-   if (list.length > MAX_CHANGES) return `Paling banyak ${MAX_CHANGES} baris sekali simpan.`;
+   if (!Array.isArray(list) || !list.length) return T('Tidak ada perubahan yang dikirim.');
+   if (list.length > MAX_CHANGES) return T('Paling banyak %0 baris sekali simpan.', MAX_CHANGES);
    const editable = new Map(cols.filter(c => c.editType).map(c => [c.name, c]));
    const out: Change[] = [];
    for (const x of list as Record<string, unknown>[]) {
-      if (!x || typeof x !== 'object') return 'Perubahan tidak dikenali.';
+      if (!x || typeof x !== 'object') return T('Perubahan tidak dikenali.');
       const op = x.op;
-      if (op !== 'insert' && op !== 'update' && op !== 'delete') return 'Perubahan tidak dikenali.';
+      if (op !== 'insert' && op !== 'update' && op !== 'delete') return T('Perubahan tidak dikenali.');
       const values: Record<string, string | null> = {};
       const sent = (x.values ?? {}) as Record<string, unknown>;
-      if (typeof sent !== 'object') return 'Perubahan tidak dikenali.';
+      if (typeof sent !== 'object') return T('Perubahan tidak dikenali.');
       for (const [k, val] of Object.entries(sent)) {
-         if (!editable.has(k)) return `Kolom ${k} tidak bisa diubah di grid ini.`;
-         if (val !== null && typeof val !== 'string') return 'Perubahan tidak dikenali.';
+         if (!editable.has(k)) return T('Kolom %0 tidak bisa diubah di grid ini.', k);
+         if (val !== null && typeof val !== 'string') return T('Perubahan tidak dikenali.');
          values[k] = val === null || val.trim() === '' ? null : val;
       }
-      if (op !== 'insert' && (typeof x.pk !== 'string' || typeof x.rv !== 'string')) return 'Baris yang diubah tidak dikenali.';
+      if (op !== 'insert' && (typeof x.pk !== 'string' || typeof x.rv !== 'string')) return T('Baris yang diubah tidak dikenali.');
       out.push({ id: String(x.id ?? out.length), op, pk: typeof x.pk === 'string' ? x.pk : '', rv: typeof x.rv === 'string' ? x.rv : '', values });
    }
    return out;
@@ -481,8 +482,8 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
       await c.query('begin');
       await enterUserCode(c, userCtx(ctx));
       const denial = await ev.pageDenial(page);
-      if (denial) throw new HttpError(403, 'Akses ditolak', denial.errorMsg);
-      if (!(await ev.allows(r))) throw new HttpError(403, 'Akses ditolak', 'Grid ini tidak tersedia untuk Anda.');
+      if (denial) throw new HttpError(403, T('Akses ditolak'), denial.errorMsg);
+      if (!(await ev.allows(r))) throw new HttpError(403, T('Akses ditolak'), T('Grid ini tidak tersedia untuk Anda.'));
       const cols = await gridColumns(c, ctx, r);
       const changes = readChanges(body, cols);
       if (typeof changes === 'string') { await c.query('rollback'); return { status: 400, body: { error: changes } }; }
@@ -490,19 +491,19 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
       // 0. the operations this user may do (the browser does not offer the others; a crafted request is refused whole)
       const ops = await allowedOps(ev, r);
       const denied = GRID_OPS.find(op => !ops[op] && changes.some(ch => ch.op === op));
-      if (denied) throw new HttpError(403, 'Akses ditolak', OP_DENIED[denied]);
+      if (denied) throw new HttpError(403, T('Akses ditolak'), T(OP_DENIED[denied]));
 
       // 0b. a detail grid works on the rows of one master row: it must still exist, and the user must see its grid
       let masterPk: string | null = null;
       if (r.master) {
          const m = page.regions.find(x => x.staticId === r.master!.region && x.type === 'interactive_grid');
-         if (!m || !(await ev.allows(m))) throw new HttpError(403, 'Akses ditolak', 'Grid ini tidak tersedia untuk Anda.');
-         if (typeof body.master !== 'string' || !body.master) { await c.query('rollback'); return { status: 400, body: { error: 'Pilih baris induknya dulu.' } }; }
+         if (!m || !(await ev.allows(m))) throw new HttpError(403, T('Akses ditolak'), T('Grid ini tidak tersedia untuk Anda.'));
+         if (typeof body.master !== 'string' || !body.master) { await c.query('rollback'); return { status: 400, body: { error: T('Pilih baris induknya dulu.') } }; }
          const mPk = m.columns.find(col => col.isPk)!;
          const found = await inSavepoint(c, () => c.query(`select 1 from ${quoteQualified(m.source!)} where ${quoteIdent(mPk.name.toLowerCase())}::text = $1`, [body.master]));
          if (!found.ok || !found.value.rowCount) {
             await c.query('rollback');
-            return { status: 409, body: { error: `Baris ${m.title ?? m.staticId} yang dipilih sudah tidak ada. Muat ulang halaman.` } };
+            return { status: 409, body: { error: T('Baris %0 yang dipilih sudah tidak ada. Muat ulang halaman.', m.title ?? m.staticId) } };
          }
          masterPk = body.master;
       }
@@ -517,11 +518,11 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
             const val = storedValue(col, raw_);
             ch.values[name] = val;
             if (val === null) {
-               if (col.edit?.required) problems.push({ row: ch.id, col: name, message: `${col.label} wajib diisi.` });
+               if (col.edit?.required) problems.push({ row: ch.id, col: name, message: T('%0 wajib diisi.', col.label) });
                continue;
             }
             if (col.edit?.maxLength && [...val].length > col.edit.maxLength) {
-               problems.push({ row: ch.id, col: name, message: `${col.label} maksimal ${col.edit.maxLength} karakter.` });
+               problems.push({ row: ch.id, col: name, message: T('%0 maksimal %1 karakter.', col.label, col.edit.maxLength) });
                continue;
             }
             const p = await checkValue(c, ctx, col.item!, val);
@@ -529,7 +530,7 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
          }
          if (ch.op === 'insert') {
             for (const col of cols) {
-               if (col.editType && col.edit?.required && !(col.name in ch.values)) problems.push({ row: ch.id, col: col.name, message: `${col.label} wajib diisi.` });
+               if (col.editType && col.edit?.required && !(col.name in ch.values)) problems.push({ row: ch.id, col: col.name, message: T('%0 wajib diisi.', col.label) });
             }
          }
       }
@@ -555,7 +556,7 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
          try { pkVals = JSON.parse(ch.pk); } catch { pkVals = []; }
          if (!Array.isArray(pkVals) || pkVals.length !== pkCols.length || pkVals.some(x => x !== null && typeof x !== 'string')) {
             await c.query('rollback');
-            return { status: 400, body: { error: 'Baris yang diubah tidak dikenali.' } };
+            return { status: 400, body: { error: T('Baris yang diubah tidak dikenali.') } };
          }
          pkOf.set(ch, pkVals);
          const cur = await c.query({ text: `select ${selectList} from ${table} where ${where} for update`, values: pkVals, rowMode: 'array' });
@@ -563,15 +564,15 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
          const state = current ? checkToken(ctx, page.no, r, ch.pk, ch.rv, current) : 'missing';
          if (state === 'forged') {
             await c.query('rollback');
-            return { status: 400, body: { error: 'Baris yang diubah tidak dikenali. Muat ulang halaman lalu coba lagi.' } };
+            return { status: 400, body: { error: T('Baris yang diubah tidak dikenali. Muat ulang halaman lalu coba lagi.') } };
          }
-         if (state === 'missing') { conflicts.push({ row: ch.id, col: null, message: 'Baris ini sudah dihapus pengguna lain.' }); continue; }
+         if (state === 'missing') { conflicts.push({ row: ch.id, col: null, message: T('Baris ini sudah dihapus pengguna lain.') }); continue; }
          if (state === 'changed') {
-            conflicts.push({ row: ch.id, col: null, message: 'Baris ini diubah pengguna lain sejak Anda membukanya. Muat ulang grid untuk melihat versi terbaru.' });
+            conflicts.push({ row: ch.id, col: null, message: T('Baris ini diubah pengguna lain sejak Anda membukanya. Muat ulang grid untuk melihat versi terbaru.') });
             continue;
          }
          if (r.master && current![cols.findIndex(col => col.name === r.master!.column)] !== masterPk) {
-            conflicts.push({ row: ch.id, col: null, message: 'Baris ini bukan milik baris induk yang dipilih. Muat ulang grid.' });
+            conflicts.push({ row: ch.id, col: null, message: T('Baris ini bukan milik baris induk yang dipilih. Muat ulang grid.') });
             continue;
          }
          const stored = Object.fromEntries(cols.map((col, i) => [col.name, current![i]]));
@@ -580,14 +581,14 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
       }
       if (conflicts.length) {
          await c.query('rollback');
-         return { status: 409, body: { error: 'Perubahan belum disimpan. Tidak ada baris yang berubah.', problems: [...conflicts, ...problems] } };
+         return { status: 409, body: { error: T('Perubahan belum disimpan. Tidak ada baris yang berubah.'), problems: [...conflicts, ...problems] } };
       }
 
       // 3. the page's validations for this grid, per new or changed row
       problems.push(...await validateRows(c, ctx, page, r, rows, new Set(problems.map(x => x.row))));
       if (problems.length) {
          await c.query('rollback');
-         return { status: 422, body: { error: 'Perubahan belum disimpan. Perbaiki isian yang ditandai.', problems } };
+         return { status: 422, body: { error: T('Perubahan belum disimpan. Perbaiki isian yang ditandai.'), problems } };
       }
 
       // 4. per row, in its own savepoint so an error is reported on its row: the grid's row processes in order. The
@@ -637,7 +638,7 @@ export async function saveGrid(ctx: Ctx, page: PageDef, r: RegionDef, body: Reco
       if (steps.some(x => x !== BUILTIN_DML)) await syncItems(c, ctx);   // code after this sees the session, not the last row
       if (problems.length) {
          await c.query('rollback');
-         return { status: 422, body: { error: 'Perubahan belum disimpan. Tidak ada baris yang berubah.', problems } };
+         return { status: 422, body: { error: T('Perubahan belum disimpan. Tidak ada baris yang berubah.'), problems } };
       }
       await c.query('commit');
       return { status: 200, body: messages.size ? { inserted, updated, deleted, message: [...messages].join(' ') } : { inserted, updated, deleted } };

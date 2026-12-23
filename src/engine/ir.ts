@@ -10,6 +10,7 @@ import { inSavepoint, pgMessage, type Ctx } from './usercode.ts';
 import { bindValues } from './session.ts';
 import { canOpen, dialogAttrs, pageUrl, targetUrl, type View } from './runtime.ts';
 import { columnPanel, listReports, reportPanel, reportRights, startState, type SavedReport } from './saved-report.ts';
+import { T } from './ui-text.ts';
 
 // Interactive report: search over all searchable columns, sort by a column, column filters, paging,
 // CSV/XLSX download. The developer's SQL is wrapped, never edited: user input only ever becomes
@@ -41,8 +42,9 @@ export interface IrState {
 const EMPTY: IrState = { q: '', sort: null, filters: [], page: 1, cols: null, report: null, breaks: [], aggs: [], highlights: [], summary: null };
 export const MAX_BREAKS = 2, MAX_AGGS = 6, MAX_HIGHLIGHTS = 6, MAX_GROUPS = 50;
 /** highlight colours: the subtle status tints of the design system; the condition is also written out for screen readers */
-export const HL_COLORS: Record<string, string> = { kuning: 'Kuning', hijau: 'Hijau', merah: 'Merah', biru: 'Biru' };
-export const SUMMARY_AS: Record<string, string> = { table: 'tabel', bar: 'grafik batang', pie: 'grafik lingkaran' };
+// labels are getters: read in the language of the request
+export const HL_COLORS: Record<string, string> = { get kuning() { return T('Kuning'); }, get hijau() { return T('Hijau'); }, get merah() { return T('Merah'); }, get biru() { return T('Biru'); } };
+export const SUMMARY_AS: Record<string, string> = { get table() { return T('tabel'); }, get bar() { return T('grafik batang'); }, get pie() { return T('grafik lingkaran'); } };
 /** a report's search/sort/filters, per page: two pages may use the same static id (e.g. grid_karyawan) */
 export const stateKey = (r: RegionDef) => `__ir_${r.pageNo}_${r.staticId}`;
 /** a fresh report: the region's default sort, nothing else */
@@ -60,26 +62,26 @@ function kindOf(oid: number): Kind {
 }
 
 const OPS: Record<string, { label: string; kinds: Kind[]; sql: string; needsValue: boolean }> = {
-   contains: { label: 'berisi', kinds: ['text'], sql: 'ilike', needsValue: true },
+   contains: { get label() { return T('berisi'); }, kinds: ['text'], sql: 'ilike', needsValue: true },
    eq: { label: '=', kinds: ['text', 'number', 'date', 'timestamp', 'boolean'], sql: '=', needsValue: true },
    ne: { label: '≠', kinds: ['text', 'number', 'date', 'timestamp', 'boolean'], sql: '<>', needsValue: true },
    lt: { label: '<', kinds: ['number', 'date', 'timestamp'], sql: '<', needsValue: true },
    le: { label: '≤', kinds: ['number', 'date', 'timestamp'], sql: '<=', needsValue: true },
    gt: { label: '>', kinds: ['number', 'date', 'timestamp'], sql: '>', needsValue: true },
    ge: { label: '≥', kinds: ['number', 'date', 'timestamp'], sql: '>=', needsValue: true },
-   null: { label: 'kosong', kinds: ['text', 'number', 'date', 'timestamp', 'boolean'], sql: 'is null', needsValue: false },
-   notnull: { label: 'tidak kosong', kinds: ['text', 'number', 'date', 'timestamp', 'boolean'], sql: 'is not null', needsValue: false },
+   null: { get label() { return T('kosong'); }, kinds: ['text', 'number', 'date', 'timestamp', 'boolean'], sql: 'is null', needsValue: false },
+   notnull: { get label() { return T('tidak kosong'); }, kinds: ['text', 'number', 'date', 'timestamp', 'boolean'], sql: 'is not null', needsValue: false },
 };
 
 export interface Col extends ColumnDef { field: string; kind: Kind }
 
 /** aggregate functions; count counts the values that are not empty */
 export const AGGS: Record<string, { label: string; kinds: Kind[]; sql: (q: string) => string }> = {
-   sum: { label: 'Jumlah', kinds: ['number'], sql: q => `sum(${q}::numeric)` },
-   avg: { label: 'Rata-rata', kinds: ['number'], sql: q => `avg(${q}::numeric)` },
-   min: { label: 'Minimum', kinds: ['number', 'date', 'timestamp'], sql: q => `min(${q})` },
-   max: { label: 'Maksimum', kinds: ['number', 'date', 'timestamp'], sql: q => `max(${q})` },
-   count: { label: 'Banyaknya', kinds: ['text', 'number', 'date', 'timestamp', 'boolean'], sql: q => `count(${q})` },
+   sum: { get label() { return T('Jumlah'); }, kinds: ['number'], sql: q => `sum(${q}::numeric)` },
+   avg: { get label() { return T('Rata-rata'); }, kinds: ['number'], sql: q => `avg(${q}::numeric)` },
+   min: { get label() { return T('Minimum'); }, kinds: ['number', 'date', 'timestamp'], sql: q => `min(${q})` },
+   max: { get label() { return T('Maksimum'); }, kinds: ['number', 'date', 'timestamp'], sql: q => `max(${q})` },
+   count: { get label() { return T('Banyaknya'); }, kinds: ['text', 'number', 'date', 'timestamp', 'boolean'], sql: q => `count(${q})` },
 };
 /** The breaks and aggregates that still fit the report (a saved report may name a column the developer removed). */
 export function grouping(cols: Col[], st: IrState): { breaks: Col[]; aggs: (IrAgg & { c: Col })[] } {
@@ -137,7 +139,7 @@ const likeEscape = (s: string) => s.replace(/[\\%_]/g, m => `\\${m}`);
 function validValue(kind: Kind, v: string): boolean {
    if (kind === 'number') return /^-?\d+([.,]\d+)?$/.test(v.trim());
    if (kind === 'date' || kind === 'timestamp') return /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2})?)?$/.test(v.trim());
-   if (kind === 'boolean') return /^(true|false|y|n|ya|tidak|1|0)$/i.test(v.trim());
+   if (kind === 'boolean') return /^(true|false|y|n|ya|tidak|yes|no|1|0)$/i.test(v.trim());
    return true;
 }
 
@@ -154,7 +156,7 @@ function condSql(cols: Col[], f: { col: string; op: string; val: string | null }
    if (col.kind === 'number') return `${q} ${op.sql} ${bind(v.replace(',', '.'))}::numeric`;
    if (col.kind === 'date') return `${q} ${op.sql} ${bind(v)}::date`;
    if (col.kind === 'timestamp') return `${q} ${op.sql} ${bind(v)}::timestamptz`;
-   if (col.kind === 'boolean') return `${q} ${op.sql} ${bind(/^(true|y|ya|1)$/i.test(v))}::boolean`;
+   if (col.kind === 'boolean') return `${q} ${op.sql} ${bind(/^(true|y|ya|yes|1)$/i.test(v))}::boolean`;
    return `${q}::text ${op.sql} ${bind(v)}`;
 }
 
@@ -169,10 +171,11 @@ function checkCondition(cols: Col[], colName: string | undefined, opName: string
    if (dmy && col && (col.kind === 'date' || col.kind === 'timestamp')) val = `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
    // numbers may be typed the way they are shown (7.250.000 or 1.234,5)
    if (col?.kind === 'number' && opName !== 'contains') val = numberFromId(val);
-   if (!col || !op || !op.kinds.includes(col.kind)) return `${what} tidak dapat dipakai untuk kolom itu.`;
-   if (op.needsValue && !val) return `Isi nilai ${what.toLowerCase()} untuk kolom ${col.label}.`;
+   if (!col || !op || !op.kinds.includes(col.kind)) return T('%0 tidak dapat dipakai untuk kolom itu.', T(what));
+   const w = T(what).toLowerCase();
+   if (op.needsValue && !val) return T('Isi nilai %0 untuk kolom %1.', w, col.label);
    if (op.needsValue && op.sql !== 'ilike' && !validValue(col.kind, val)) {
-      return col.kind === 'number' ? `Nilai ${what.toLowerCase()} ${col.label} harus angka.` : col.kind === 'boolean' ? `Nilai ${what.toLowerCase()} ${col.label} harus ya/tidak.` : `Nilai ${what.toLowerCase()} ${col.label} harus tanggal (HH-BB-TTTT).`;
+      return col.kind === 'number' ? T('Nilai %0 %1 harus angka.', w, col.label) : col.kind === 'boolean' ? T('Nilai %0 %1 harus ya/tidak.', w, col.label) : T('Nilai %0 %1 harus tanggal (HH-BB-TTTT).', w, col.label);
    }
    return { col, op: opName!, val: op.needsValue ? val.slice(0, 200) : null };
 }
@@ -290,7 +293,7 @@ export function applyParams(r: RegionDef, cols: Col[], st: IrState, q: Record<st
    if (get('rpt') !== undefined && reports) {
       const id = get('rpt');
       const rep = id ? reports.find(x => x.id === id && x.kind !== 'primary') : null;
-      if (id && !rep) return { state: st, changed: false, problem: 'Laporan itu tidak ditemukan atau bukan untuk Anda.' };
+      if (id && !rep) return { state: st, changed: false, problem: T('Laporan itu tidak ditemukan atau bukan untuk Anda.') };
       return { state: fromReport(rep ?? null), changed: true, problem };
    }
    if (get('reset') !== undefined) {
@@ -303,15 +306,15 @@ export function applyParams(r: RegionDef, cols: Col[], st: IrState, q: Record<st
       else {
          const chosen = new Set(all('col'));
          const shown = visible.filter(c => chosen.has(c.name)).map(c => c.name);
-         if (!shown.length) problem = 'Pilih minimal satu kolom untuk ditampilkan.';
+         if (!shown.length) problem = T('Pilih minimal satu kolom untuk ditampilkan.');
          else { s.cols = shown.length === visible.length ? null : shown; changed = true; }
       }
    }
    if (get('brk') !== undefined) {
       const col = cols.find(c => c.name === get('brk') && !c.hidden);
-      if (!col) problem = 'Kolom itu tidak dapat dipakai untuk mengelompokkan.';
-      else if (s.breaks.includes(col.name)) problem = `Laporan sudah dikelompokkan per ${col.label}.`;
-      else if (s.breaks.length >= MAX_BREAKS) problem = `Maksimal ${MAX_BREAKS} tingkat pengelompokan.`;
+      if (!col) problem = T('Kolom itu tidak dapat dipakai untuk mengelompokkan.');
+      else if (s.breaks.includes(col.name)) problem = T('Laporan sudah dikelompokkan per %0.', col.label);
+      else if (s.breaks.length >= MAX_BREAKS) problem = T('Maksimal %0 tingkat pengelompokan.', MAX_BREAKS);
       else { s.breaks = [...s.breaks, col.name]; s.page = 1; changed = true; }
    }
    if (get('rb') !== undefined) {
@@ -321,10 +324,10 @@ export function applyParams(r: RegionDef, cols: Col[], st: IrState, q: Record<st
    if (get('ag') !== undefined) {
       const col = cols.find(c => c.name === get('ag') && !c.hidden);
       const fn = AGGS[get('af') ?? ''];
-      if (!col || !fn) problem = 'Pilih kolom dan fungsi agregat.';
-      else if (!fn.kinds.includes(col.kind)) problem = `${fn.label} tidak dapat dihitung untuk kolom ${col.label}${col.kind === 'text' ? ' (bukan angka atau tanggal)' : ''}.`;
-      else if (s.aggs.some(a => a.col === col.name && a.fn === get('af'))) problem = `${fn.label} ${col.label} sudah ditampilkan.`;
-      else if (s.aggs.length >= MAX_AGGS) problem = `Maksimal ${MAX_AGGS} agregat.`;
+      if (!col || !fn) problem = T('Pilih kolom dan fungsi agregat.');
+      else if (!fn.kinds.includes(col.kind)) problem = col.kind === 'text' ? T('%0 tidak dapat dihitung untuk kolom %1 (bukan angka atau tanggal).', fn.label, col.label) : T('%0 tidak dapat dihitung untuk kolom %1.', fn.label, col.label);
+      else if (s.aggs.some(a => a.col === col.name && a.fn === get('af'))) problem = T('%0 %1 sudah ditampilkan.', fn.label, col.label);
+      else if (s.aggs.length >= MAX_AGGS) problem = T('Maksimal %0 agregat.', MAX_AGGS);
       else { s.aggs = [...s.aggs, { col: col.name, fn: get('af')! }]; changed = true; }
    }
    if (get('ra') !== undefined) {
@@ -335,8 +338,8 @@ export function applyParams(r: RegionDef, cols: Col[], st: IrState, q: Record<st
       const ck = checkCondition(cols, get('hc'), get('ho'), get('hv'), 'Sorotan');
       const color = get('hk') ?? '';
       if (typeof ck === 'string') problem = ck;
-      else if (!HL_COLORS[color]) problem = 'Pilih warna sorotan.';
-      else if (s.highlights.length >= MAX_HIGHLIGHTS) problem = `Maksimal ${MAX_HIGHLIGHTS} sorotan.`;
+      else if (!HL_COLORS[color]) problem = T('Pilih warna sorotan.');
+      else if (s.highlights.length >= MAX_HIGHLIGHTS) problem = T('Maksimal %0 sorotan.', MAX_HIGHLIGHTS);
       else { s.highlights = [...s.highlights, { col: ck.col.name, op: ck.op, val: ck.val, color, scope: get('hs') === 'cell' ? 'cell' : 'row' }]; changed = true; }
    }
    if (get('rh') !== undefined) {
@@ -349,12 +352,12 @@ export function applyParams(r: RegionDef, cols: Col[], st: IrState, q: Record<st
       const fn = AGGS[fnName];
       const of = get('so') ? cols.find(c => c.name === get('so') && !c.hidden) : undefined;
       const as = (get('sa') ?? 'table') as IrSummary['as'];
-      if (!by) problem = 'Pilih kolom untuk mengelompokkan ringkasan.';
-      else if (!fn) problem = 'Pilih fungsi ringkasan.';
-      else if (!SUMMARY_AS[as]) problem = 'Pilih bentuk ringkasan.';
-      else if (fnName !== 'count' && !of) problem = `Pilih kolom yang dihitung untuk ${fn.label.toLowerCase()}.`;
-      else if (of && !fn.kinds.includes(of.kind)) problem = `${fn.label} tidak dapat dihitung untuk kolom ${of.label}${of.kind === 'text' ? ' (bukan angka atau tanggal)' : ''}.`;
-      else if (as !== 'table' && of && of.kind !== 'number' && fnName !== 'count') problem = `Grafik membutuhkan angka; ${fn.label.toLowerCase()} ${of.label} hanya bisa ditampilkan sebagai tabel.`;
+      if (!by) problem = T('Pilih kolom untuk mengelompokkan ringkasan.');
+      else if (!fn) problem = T('Pilih fungsi ringkasan.');
+      else if (!SUMMARY_AS[as]) problem = T('Pilih bentuk ringkasan.');
+      else if (fnName !== 'count' && !of) problem = T('Pilih kolom yang dihitung untuk %0.', fn.label.toLowerCase());
+      else if (of && !fn.kinds.includes(of.kind)) problem = of.kind === 'text' ? T('%0 tidak dapat dihitung untuk kolom %1 (bukan angka atau tanggal).', fn.label, of.label) : T('%0 tidak dapat dihitung untuk kolom %1.', fn.label, of.label);
+      else if (as !== 'table' && of && of.kind !== 'number' && fnName !== 'count') problem = T('Grafik membutuhkan angka; %0 %1 hanya bisa ditampilkan sebagai tabel.', fn.label.toLowerCase(), of.label);
       else { s.summary = { by: by.name, fn: fnName, of: fnName === 'count' ? (of?.name ?? null) : of!.name, as }; changed = true; }
    }
    if (get('rs') !== undefined) { s.summary = null; changed = true; }
@@ -367,7 +370,7 @@ export function applyParams(r: RegionDef, cols: Col[], st: IrState, q: Record<st
    if (get('fc') !== undefined) {
       const ck = checkCondition(cols, get('fc'), get('fo'), get('fv'), 'Filter');
       if (typeof ck === 'string') problem = ck;
-      else if (s.filters.length >= 10) problem = 'Maksimal 10 filter.';
+      else if (s.filters.length >= 10) problem = T('Maksimal %0 filter.', 10);
       else { s.filters.push({ col: ck.col.name, op: ck.op, val: ck.val }); s.page = 1; changed = true; }
    }
    if (get('rf') !== undefined) {
@@ -384,7 +387,7 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
    const { ctx, page, ev } = v;
    const c = ev.c;
    const desc = await inSavepoint(c, () => describe(c, ctx, r));
-   if (!desc.ok) return alert('danger', 'Laporan gagal dimuat.', html`<p class="r-mono">${pgMessage(desc.error)}</p>`);
+   if (!desc.ok) return alert('danger', T('Laporan gagal dimuat.'), html`<p class="r-mono">${pgMessage(desc.error)}</p>`);
    const cols = desc.value;
    const reports = await listReports(ctx, r);
    const rights = await reportRights(ev, ctx, r);
@@ -425,13 +428,13 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
    let res = await run(st);
    if (!res.ok && st.filters.length) {
       // a saved filter that no longer fits the data (e.g. a column changed type): drop the filters, keep the report usable
-      problem = `Filter tidak dapat diterapkan dan dilepas: ${pgMessage(res.error)}`;
+      problem = T('Filter tidak dapat diterapkan dan dilepas: %0', pgMessage(res.error));
       st = { ...st, filters: [], page: 1 };
       ctx.session.state.set(stateKey(r), JSON.stringify(st));
       v.changes[stateKey(r)] = JSON.stringify(st);
       res = await run(st);
    }
-   if (!res.ok) return alert('danger', 'Laporan gagal dimuat.', html`<p class="r-mono">${pgMessage(res.error)}</p>`);
+   if (!res.ok) return alert('danger', T('Laporan gagal dimuat.'), html`<p class="r-mono">${pgMessage(res.error)}</p>`);
 
    const fieldIdx = new Map(res.value.fields.map((f, i) => [f.name, i]));
    const rows = res.value.rows.slice(0, size).map(arr => {
@@ -456,14 +459,14 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
             const q = aggregateQuery(ctx, r, cols, st, ending);
             const a = await inSavepoint(c, () => c.query({ text: q.sql, values: q.params, rowMode: 'array' }));
             if (a.ok) for (const x of a.value.rows as unknown[][]) aggRows.set(JSON.stringify(x.slice(0, grp.breaks.length)), x.slice(grp.breaks.length).map(toText));
-            else problem = `Agregat tidak dapat dihitung: ${pgMessage(a.error)}`;
+            else problem = T('Agregat tidak dapat dihitung: %0', pgMessage(a.error));
          }
       }
       if (!hasMore) {
          const q = aggregateQuery(ctx, r, cols, st, null);
          const a = await inSavepoint(c, () => c.query({ text: q.sql, values: q.params, rowMode: 'array' }));
          if (a.ok) totals = (a.value.rows[0] as unknown[]).map(toText);
-         else problem = `Agregat tidak dapat dihitung: ${pgMessage(a.error)}`;
+         else problem = T('Agregat tidak dapat dihitung: %0', pgMessage(a.error));
       }
    }
    const linkOk = new Map<string, boolean>();
@@ -486,30 +489,30 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
    if (reportUi) v.extraForms.push(reportUi.forms);
    const current = st.report ? reports.find(x => x.id === st.report) ?? null : null;
    const chips: SafeHtml[] = [];
-   if (current) chips.push(html`<span class="r-chip r-chip--report">${icon('save')} Laporan: ${current.name}</span>`);
+   if (current) chips.push(html`<span class="r-chip r-chip--report">${icon('save')} ${T('Laporan: %0', current.name)}</span>`);
    if (st.cols && visible.length < allVisible.length) {
-      chips.push(html`<span class="r-chip">Kolom: ${visible.length} dari ${allVisible.length} <a href="${url({ cols: 'all' })}" data-ir-link data-ir-key="chips" aria-label="Tampilkan semua kolom">${icon('x')}</a></span>`);
+      chips.push(html`<span class="r-chip">${T('Kolom: %0 dari %1', visible.length, allVisible.length)} <a href="${url({ cols: 'all' })}" data-ir-link data-ir-key="chips" aria-label="${T('Tampilkan semua kolom')}">${icon('x')}</a></span>`);
    }
    grp.breaks.forEach(b => {
       const i = st.breaks.indexOf(b.name);
-      chips.push(html`<span class="r-chip">Kelompok: ${b.label} <a href="${url({ rb: String(i) })}" data-ir-link data-ir-key="chips" aria-label="Hapus pengelompokan ${b.label}">${icon('x')}</a></span>`);
+      chips.push(html`<span class="r-chip">${T('Kelompok: %0', b.label)} <a href="${url({ rb: String(i) })}" data-ir-link data-ir-key="chips" aria-label="${T('Hapus pengelompokan %0', b.label)}">${icon('x')}</a></span>`);
    });
    grp.aggs.forEach(a => {
       const i = st.aggs.findIndex(x => x.col === a.col && x.fn === a.fn);
       const text = `${AGGS[a.fn]!.label} ${a.c.label}`;
-      chips.push(html`<span class="r-chip">${text} <a href="${url({ ra: String(i) })}" data-ir-link data-ir-key="chips" aria-label="Hapus ${text}">${icon('x')}</a></span>`);
+      chips.push(html`<span class="r-chip">${text} <a href="${url({ ra: String(i) })}" data-ir-link data-ir-key="chips" aria-label="${T('Hapus %0', text)}">${icon('x')}</a></span>`);
    });
    hls.forEach(h => {
-      const text = `Sorot ${h.scope === 'cell' ? 'sel' : 'baris'}: ${conditionText(cols, h)}`;
-      chips.push(html`<span class="r-chip"><span class="r-hl-swatch r-hl--${h.color}" aria-hidden="true"></span>${text} <a href="${url({ rh: String(h.i) })}" data-ir-link data-ir-key="chips" aria-label="Hapus ${text}">${icon('x')}</a></span>`);
+      const text = h.scope === 'cell' ? T('Sorot sel: %0', conditionText(cols, h)) : T('Sorot baris: %0', conditionText(cols, h));
+      chips.push(html`<span class="r-chip"><span class="r-hl-swatch r-hl--${h.color}" aria-hidden="true"></span>${text} <a href="${url({ rh: String(h.i) })}" data-ir-link data-ir-key="chips" aria-label="${T('Hapus %0', text)}">${icon('x')}</a></span>`);
    });
    const sum = usableSummary(cols, st);
-   const sumText = sum ? `${sum.fn === 'count' && !sum.ofCol ? 'Banyaknya baris' : `${AGGS[sum.fn]!.label} ${sum.ofCol?.label ?? ''}`.trim()} per ${sum.byCol.label}` : '';
-   if (sum) chips.push(html`<span class="r-chip">${icon('chart-column')} Ringkasan: ${sumText}, ${SUMMARY_AS[sum.as]} <a href="${url({ rs: '1' })}" data-ir-link data-ir-key="chips" aria-label="Tutup ringkasan, kembali ke baris laporan">${icon('x')}</a></span>`);
-   if (st.q.trim()) chips.push(html`<span class="r-chip">Cari: “${st.q}” <a href="${url({ rf: '-1' })}" data-ir-link data-ir-key="chips" aria-label="Hapus pencarian ${st.q}">${icon('x')}</a></span>`);
+   const sumText = sum ? T('%0 per %1', sum.fn === 'count' && !sum.ofCol ? T('Banyaknya baris') : `${AGGS[sum.fn]!.label} ${sum.ofCol?.label ?? ''}`.trim(), sum.byCol.label) : '';
+   if (sum) chips.push(html`<span class="r-chip">${icon('chart-column')} ${T('Ringkasan: %0, %1', sumText, SUMMARY_AS[sum.as])} <a href="${url({ rs: '1' })}" data-ir-link data-ir-key="chips" aria-label="${T('Tutup ringkasan, kembali ke baris laporan')}">${icon('x')}</a></span>`);
+   if (st.q.trim()) chips.push(html`<span class="r-chip">${T('Cari: “%0”', st.q)} <a href="${url({ rf: '-1' })}" data-ir-link data-ir-key="chips" aria-label="${T('Hapus pencarian %0', st.q)}">${icon('x')}</a></span>`);
    st.filters.forEach((f, i) => {
       const text = conditionText(cols, f);
-      chips.push(html`<span class="r-chip">${text} <a href="${url({ rf: String(i) })}" data-ir-link data-ir-key="chips" aria-label="Hapus filter ${text}">${icon('x')}</a></span>`);
+      chips.push(html`<span class="r-chip">${text} <a href="${url({ rf: String(i) })}" data-ir-link data-ir-key="chips" aria-label="${T('Hapus filter %0', text)}">${icon('x')}</a></span>`);
    });
 
    const filterable = visible;
@@ -520,21 +523,21 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
    const groupable = allVisible.filter(col => !breakNames.has(col.name));
    const aggregable = allVisible.filter(col => Object.values(AGGS).some(f => f.kinds.includes(col.kind)));
    const groupPanel = html`<details class="r-ir-filter">
-        <summary class="r-btn" data-ir-key="group">${icon('list')} Kelompok &amp; total</summary>
+        <summary class="r-btn" data-ir-key="group">${icon('list')} ${T('Kelompok & total')}</summary>
         <div class="r-ir-filter__panel r-ir-panel">
-          <fieldset class="r-fieldset r-ir-panel__part"><legend class="r-label">Kelompokkan baris (control break)</legend>
-            <div class="r-field"><label class="r-label" for="${breakFormId}-c">Kelompokkan per</label>
+          <fieldset class="r-fieldset r-ir-panel__part"><legend class="r-label">${T('Kelompokkan baris (control break)')}</legend>
+            <div class="r-field"><label class="r-label" for="${breakFormId}-c">${T('Kelompokkan per')}</label>
               <select class="r-input" id="${breakFormId}-c" name="${P(r, 'brk')}" form="${breakFormId}"${grp.breaks.length >= MAX_BREAKS ? raw(' disabled') : ''}>${groupable.map(col => html`<option value="${col.name}">${col.label}</option>`)}</select></div>
-            ${grp.breaks.length >= MAX_BREAKS ? html`<p class="r-ir-panel__note">Sudah ${MAX_BREAKS} tingkat; hapus satu lewat chip Kelompok untuk mengganti.</p>`
-              : html`<button type="submit" class="r-btn r-btn--primary" form="${breakFormId}">Kelompokkan</button>`}
+            ${grp.breaks.length >= MAX_BREAKS ? html`<p class="r-ir-panel__note">${T('Sudah %0 tingkat; hapus satu lewat chip Kelompok untuk mengganti.', MAX_BREAKS)}</p>`
+              : html`<button type="submit" class="r-btn r-btn--primary" form="${breakFormId}">${T('Kelompokkan')}</button>`}
           </fieldset>
-          <fieldset class="r-fieldset r-ir-panel__part"><legend class="r-label">Tambah agregat</legend>
-            <div class="r-field"><label class="r-label" for="${aggFormId}-f">Fungsi</label>
+          <fieldset class="r-fieldset r-ir-panel__part"><legend class="r-label">${T('Tambah agregat')}</legend>
+            <div class="r-field"><label class="r-label" for="${aggFormId}-f">${T('Fungsi')}</label>
               <select class="r-input" id="${aggFormId}-f" name="${P(r, 'af')}" form="${aggFormId}">${Object.entries(AGGS).map(([k, f]) => html`<option value="${k}">${f.label}</option>`)}</select></div>
-            <div class="r-field"><label class="r-label" for="${aggFormId}-c">Hitung dari</label>
+            <div class="r-field"><label class="r-label" for="${aggFormId}-c">${T('Hitung dari')}</label>
               <select class="r-input" id="${aggFormId}-c" name="${P(r, 'ag')}" form="${aggFormId}">${aggregable.map(col => html`<option value="${col.name}">${col.label}</option>`)}</select></div>
-            <p class="r-ir-panel__note">Jumlah dan rata-rata untuk angka; minimum dan maksimum untuk angka dan tanggal; banyaknya untuk semua kolom.</p>
-            <button type="submit" class="r-btn r-btn--primary" form="${aggFormId}">Hitung</button>
+            <p class="r-ir-panel__note">${T('Jumlah dan rata-rata untuk angka; minimum dan maksimum untuk angka dan tanggal; banyaknya untuk semua kolom.')}</p>
+            <button type="submit" class="r-btn r-btn--primary" form="${aggFormId}">${T('Hitung')}</button>
           </fieldset>
         </div>
       </details>`;
@@ -544,51 +547,51 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
    v.extraForms.push(html`<form id="${hlFormId}" method="get" action="${base}#${r.staticId}" data-ir-form="${r.staticId}" data-ir-focus="highlight"></form>
       <form id="${sumFormId}" method="get" action="${base}#${r.staticId}" data-ir-form="${r.staticId}" data-ir-focus="summary"></form>`);
    const hlPanel = html`<details class="r-ir-filter">
-        <summary class="r-btn" data-ir-key="highlight">${icon('star')} Sorot</summary>
+        <summary class="r-btn" data-ir-key="highlight">${icon('star')} ${T('Sorot')}</summary>
         <div class="r-ir-filter__panel">
-          <div class="r-field"><label class="r-label" for="${hlFormId}-c">Kondisi pada</label>
+          <div class="r-field"><label class="r-label" for="${hlFormId}-c">${T('Kondisi pada')}</label>
             <select class="r-input" id="${hlFormId}-c" name="${P(r, 'hc')}" form="${hlFormId}">${allVisible.map(col => html`<option value="${col.name}">${col.label}</option>`)}</select></div>
-          <div class="r-field"><label class="r-label" for="${hlFormId}-o">Syarat</label>
+          <div class="r-field"><label class="r-label" for="${hlFormId}-o">${T('Syarat')}</label>
             <select class="r-input" id="${hlFormId}-o" name="${P(r, 'ho')}" form="${hlFormId}">${Object.entries(OPS).map(([k, o]) => html`<option value="${k}">${o.label}</option>`)}</select></div>
-          <div class="r-field"><label class="r-label" for="${hlFormId}-v">Bandingkan dengan</label>
-            <input class="r-input" id="${hlFormId}-v" name="${P(r, 'hv')}" form="${hlFormId}" placeholder="angka, teks, atau HH-BB-TTTT"></div>
-          <div class="r-field"><label class="r-label" for="${hlFormId}-k">Warna</label>
+          <div class="r-field"><label class="r-label" for="${hlFormId}-v">${T('Bandingkan dengan')}</label>
+            <input class="r-input" id="${hlFormId}-v" name="${P(r, 'hv')}" form="${hlFormId}" placeholder="${T('angka, teks, atau HH-BB-TTTT')}"></div>
+          <div class="r-field"><label class="r-label" for="${hlFormId}-k">${T('Warna')}</label>
             <select class="r-input" id="${hlFormId}-k" name="${P(r, 'hk')}" form="${hlFormId}">${Object.entries(HL_COLORS).map(([k, l]) => html`<option value="${k}">${l}</option>`)}</select></div>
-          <div class="r-field"><label class="r-label" for="${hlFormId}-s">Warnai</label>
-            <select class="r-input" id="${hlFormId}-s" name="${P(r, 'hs')}" form="${hlFormId}"><option value="row">Seluruh baris</option><option value="cell">Sel di kolom itu saja</option></select></div>
-          <button type="submit" class="r-btn r-btn--primary" form="${hlFormId}">Sorot</button>
+          <div class="r-field"><label class="r-label" for="${hlFormId}-s">${T('Warnai')}</label>
+            <select class="r-input" id="${hlFormId}-s" name="${P(r, 'hs')}" form="${hlFormId}"><option value="row">${T('Seluruh baris')}</option><option value="cell">${T('Sel di kolom itu saja')}</option></select></div>
+          <button type="submit" class="r-btn r-btn--primary" form="${hlFormId}">${T('Sorot')}</button>
         </div>
       </details>`;
    // Ringkasan: group by one column, one measure, as a table or a chart (in place of the rows)
    const measurable = allVisible.filter(col => col.kind !== 'boolean');
    const sumPanel = html`<details class="r-ir-filter">
-        <summary class="r-btn" data-ir-key="summary">${icon('chart-column')} Ringkasan</summary>
+        <summary class="r-btn" data-ir-key="summary">${icon('chart-column')} ${T('Ringkasan')}</summary>
         <div class="r-ir-filter__panel">
-          <div class="r-field"><label class="r-label" for="${sumFormId}-b">Ringkas per</label>
+          <div class="r-field"><label class="r-label" for="${sumFormId}-b">${T('Ringkas per')}</label>
             <select class="r-input" id="${sumFormId}-b" name="${P(r, 'sb')}" form="${sumFormId}">${allVisible.map(col => html`<option value="${col.name}"${attrIf('selected', sum?.by === col.name)}>${col.label}</option>`)}</select></div>
-          <div class="r-field"><label class="r-label" for="${sumFormId}-f">Ukuran</label>
-            <select class="r-input" id="${sumFormId}-f" name="${P(r, 'sf')}" form="${sumFormId}">${Object.entries(AGGS).map(([k, f]) => html`<option value="${k}"${attrIf('selected', sum?.fn === k)}>${k === 'count' ? 'Banyaknya' : f.label}</option>`)}</select></div>
-          <div class="r-field"><label class="r-label" for="${sumFormId}-o">Yang dihitung</label>
-            <select class="r-input" id="${sumFormId}-o" name="${P(r, 'so')}" form="${sumFormId}"><option value="">(baris, untuk Banyaknya)</option>${measurable.map(col => html`<option value="${col.name}"${attrIf('selected', sum?.of === col.name)}>${col.label}</option>`)}</select></div>
-          <div class="r-field"><label class="r-label" for="${sumFormId}-a">Tampilkan sebagai</label>
+          <div class="r-field"><label class="r-label" for="${sumFormId}-f">${T('Ukuran')}</label>
+            <select class="r-input" id="${sumFormId}-f" name="${P(r, 'sf')}" form="${sumFormId}">${Object.entries(AGGS).map(([k, f]) => html`<option value="${k}"${attrIf('selected', sum?.fn === k)}>${f.label}</option>`)}</select></div>
+          <div class="r-field"><label class="r-label" for="${sumFormId}-o">${T('Yang dihitung')}</label>
+            <select class="r-input" id="${sumFormId}-o" name="${P(r, 'so')}" form="${sumFormId}"><option value="">${T('(baris, untuk Banyaknya)')}</option>${measurable.map(col => html`<option value="${col.name}"${attrIf('selected', sum?.of === col.name)}>${col.label}</option>`)}</select></div>
+          <div class="r-field"><label class="r-label" for="${sumFormId}-a">${T('Tampilkan sebagai')}</label>
             <select class="r-input" id="${sumFormId}-a" name="${P(r, 'sa')}" form="${sumFormId}">${Object.entries(SUMMARY_AS).map(([k, l]) => html`<option value="${k}"${attrIf('selected', sum?.as === k)}>${l[0]!.toUpperCase() + l.slice(1)}</option>`)}</select></div>
-          <button type="submit" class="r-btn r-btn--primary" form="${sumFormId}">Tampilkan</button>
+          <button type="submit" class="r-btn r-btn--primary" form="${sumFormId}">${T('Tampilkan')}</button>
         </div>
       </details>`;
    const toolbar = html`<div class="r-ir-toolbar">
-      <label class="r-search"><span class="r-sr-only">Cari di ${r.title ?? 'laporan'}</span>${icon('search')}
-        <input class="r-input" type="search" name="${P(r, 'q')}" value="${st.q}" form="${formId}" placeholder="Cari…" data-ir-key="search"></label>
-      <button type="submit" class="r-btn" form="${formId}">Cari</button>
+      <label class="r-search"><span class="r-sr-only">${T('Cari di %0', r.title ?? T('laporan'))}</span>${icon('search')}
+        <input class="r-input" type="search" name="${P(r, 'q')}" value="${st.q}" form="${formId}" placeholder="${T('Cari…')}" data-ir-key="search"></label>
+      <button type="submit" class="r-btn" form="${formId}">${T('Cari')}</button>
       <details class="r-ir-filter">
-        <summary class="r-btn">${icon('filter')} Filter</summary>
+        <summary class="r-btn">${icon('filter')} ${T('Filter')}</summary>
         <div class="r-ir-filter__panel">
-          <div class="r-field"><label class="r-label" for="${filterFormId}-c">Kolom</label>
+          <div class="r-field"><label class="r-label" for="${filterFormId}-c">${T('Kolom||filter')}</label>
             <select class="r-input" id="${filterFormId}-c" name="${P(r, 'fc')}" form="${filterFormId}">${filterable.map(col => html`<option value="${col.name}">${col.label}</option>`)}</select></div>
-          <div class="r-field"><label class="r-label" for="${filterFormId}-o">Operator</label>
+          <div class="r-field"><label class="r-label" for="${filterFormId}-o">${T('Operator')}</label>
             <select class="r-input" id="${filterFormId}-o" name="${P(r, 'fo')}" form="${filterFormId}">${Object.entries(OPS).map(([k, o]) => html`<option value="${k}">${o.label}</option>`)}</select></div>
-          <div class="r-field"><label class="r-label" for="${filterFormId}-v">Nilai</label>
-            <input class="r-input" id="${filterFormId}-v" name="${P(r, 'fv')}" form="${filterFormId}" placeholder="angka, teks, atau HH-BB-TTTT"></div>
-          <button type="submit" class="r-btn r-btn--primary" form="${filterFormId}">Terapkan</button>
+          <div class="r-field"><label class="r-label" for="${filterFormId}-v">${T('Nilai')}</label>
+            <input class="r-input" id="${filterFormId}-v" name="${P(r, 'fv')}" form="${filterFormId}" placeholder="${T('angka, teks, atau HH-BB-TTTT')}"></div>
+          <button type="submit" class="r-btn r-btn--primary" form="${filterFormId}">${T('Terapkan')}</button>
         </div>
       </details>
       ${colChooser.panel}
@@ -597,26 +600,26 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
       ${sumPanel}
       ${reportUi ? reportUi.panel : ''}
       <div class="r-ir-toolbar__end">
-        ${chips.length || st.sort ? html`<a class="r-btn r-btn--ghost" href="${url({ reset: '1' })}" data-ir-link title="${current ? `Kembali ke pengaturan laporan ${current.name}` : 'Kembali ke pengaturan laporan utama'}">Atur ulang</a>` : ''}
+        ${chips.length || st.sort ? html`<a class="r-btn r-btn--ghost" href="${url({ reset: '1' })}" data-ir-link title="${current ? T('Kembali ke pengaturan laporan %0', current.name) : T('Kembali ke pengaturan laporan utama')}">${T('Atur ulang')}</a>` : ''}
         <a class="r-btn r-btn--ghost" href="${downloadUrl(ctx, page.no, r, 'csv')}" download>${icon('download')} CSV</a>
         <a class="r-btn r-btn--ghost" href="${downloadUrl(ctx, page.no, r, 'xlsx')}" download>${icon('download')} Excel</a>
       </div>
    </div>
    ${problem ? html`<div class="r-ir-problem">${alert('warning', problem)}</div>` : ''}
    ${done ? html`<div class="r-ir-problem">${alert('success', done)}</div>` : ''}
-   ${chips.length ? html`<div class="r-chips" aria-label="Filter aktif">${chips}</div>` : ''}`;
+   ${chips.length ? html`<div class="r-chips" aria-label="${T('Filter aktif')}">${chips}</div>` : ''}`;
 
    if (sum) return html`${toolbar}${await summaryView(v, r, cols, st, sum, sumText, url)}`;
 
    const first = (st.page - 1) * size + 1;
    const last = first + rows.length - 1;
-   const status = rows.length ? `Baris ${first}–${last}${hasMore ? '' : ` dari ${last}`}` : 'Tidak ada baris';
+   const status = rows.length ? (hasMore ? T('Baris %0–%1', first, last) : T('Baris %0–%1 dari %1', first, last)) : T('Tidak ada baris');
    if (!rows.length) {
       const filtered = !!(st.q.trim() || st.filters.length || st.page > 1);
       return html`${toolbar}<p class="r-sr-only" aria-live="polite" data-ir-status>${status}</p>
-         <div class="r-empty">${icon('inbox')}<p class="r-empty__title">${filtered ? 'Tidak ada data yang cocok' : 'Belum ada data'}</p>
-         <p>${r.emptyText ?? (filtered ? 'Ubah pencarian atau filter untuk melihat data lain.' : 'Data akan tampil di sini setelah ditambahkan.')}</p>
-         ${filtered ? html`<a class="r-btn r-btn--sm" href="${url({ reset: '1' })}" data-ir-link>Hapus pencarian &amp; filter</a>` : ''}</div>`;
+         <div class="r-empty">${icon('inbox')}<p class="r-empty__title">${filtered ? T('Tidak ada data yang cocok') : T('Belum ada data')}</p>
+         <p>${r.emptyText ?? (filtered ? T('Ubah pencarian atau filter untuk melihat data lain.') : T('Data akan tampil di sini setelah ditambahkan.'))}</p>
+         ${filtered ? html`<a class="r-btn r-btn--sm" href="${url({ reset: '1' })}" data-ir-link>${T('Hapus pencarian & filter')}</a>` : ''}</div>`;
    }
 
    const head = visible.map(col => {
@@ -626,7 +629,7 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
       const nextDir = active && st.sort!.dir === 'asc' ? 'desc' : 'asc';
       const ariaSort = active ? raw(` aria-sort="${st.sort!.dir === 'asc' ? 'ascending' : 'descending'}"`) : html``;
       const ic = active ? icon(st.sort!.dir === 'asc' ? 'arrow-up' : 'arrow-down') : html``;
-      return html`<th scope="col"${num}${ariaSort}><a class="r-sort" href="${url({ sort: col.name, dir: nextDir })}" data-ir-link data-ir-key="sort-${col.name}">${col.label}${ic}<span class="r-sr-only">, urutkan ${nextDir === 'asc' ? 'naik' : 'turun'}</span></a></th>`;
+      return html`<th scope="col"${num}${ariaSort}><a class="r-sort" href="${url({ sort: col.name, dir: nextDir })}" data-ir-link data-ir-key="sort-${col.name}">${col.label}${ic}<span class="r-sr-only">${nextDir === 'asc' ? T(', urutkan naik') : T(', urutkan turun')}</span></a></th>`;
    });
    // an aggregate row: each column shows its aggregates with their names; the first cell names the row
    const aggRow = (label: string, vals: (string | null)[]) => html`<tr class="r-table__agg">${visible.map((col, ci) => {
@@ -657,7 +660,7 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
    rows.forEach((row, i) => {
       if (!grp.breaks.length) { (bodies[0] ??= []).push(bodyRow(row, i)); return; }
       if (!sameKey(keys[i], keys[i - 1])) {
-         bodies.push([html`<tr class="r-table__break"><th scope="rowgroup" colspan="${visible.length}">${grp.breaks.map((b, j) => html`${j ? ' · ' : ''}${b.label}: ${row[b.name] === null ? '(kosong)' : formatValue(row[b.name], b.format)}`)}</th></tr>`]);
+         bodies.push([html`<tr class="r-table__break"><th scope="rowgroup" colspan="${visible.length}">${grp.breaks.map((b, j) => html`${j ? ' · ' : ''}${b.label}: ${row[b.name] === null ? T('(kosong)') : formatValue(row[b.name], b.format)}`)}</th></tr>`]);
       }
       bodies.at(-1)!.push(bodyRow(row, i));
    });
@@ -668,14 +671,14 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
        <caption class="r-sr-only">${r.title ?? r.staticId}</caption>
        <thead><tr>${head}</tr></thead>
        ${bodies.map(g => html`<tbody>${g}</tbody>`)}
-       ${totals ? html`<tfoot>${aggRow('Total', totals)}</tfoot>` : ''}
+       ${totals ? html`<tfoot>${aggRow(T('Total'), totals)}</tfoot>` : ''}
      </table>
    </div>
    <div class="r-pagination">
      <span>${status}</span>
-     <nav class="r-pagination__nav" aria-label="Halaman ${r.title ?? ''}">
-       ${st.page > 1 ? html`<a class="r-btn r-btn--sm r-btn--icon" href="${url({ p: String(st.page - 1) })}" data-ir-link data-ir-key="prev" aria-label="Halaman sebelumnya">${icon('chevron-left')}</a>` : html`<span class="r-btn r-btn--sm r-btn--icon" aria-disabled="true">${icon('chevron-left')}</span>`}
-       ${hasMore ? html`<a class="r-btn r-btn--sm r-btn--icon" href="${url({ p: String(st.page + 1) })}" data-ir-link data-ir-key="next" aria-label="Halaman berikutnya">${icon('chevron-right')}</a>` : html`<span class="r-btn r-btn--sm r-btn--icon" aria-disabled="true">${icon('chevron-right')}</span>`}
+     <nav class="r-pagination__nav" aria-label="${T('Halaman %0', r.title ?? '')}">
+       ${st.page > 1 ? html`<a class="r-btn r-btn--sm r-btn--icon" href="${url({ p: String(st.page - 1) })}" data-ir-link data-ir-key="prev" aria-label="${T('Halaman sebelumnya')}">${icon('chevron-left')}</a>` : html`<span class="r-btn r-btn--sm r-btn--icon" aria-disabled="true">${icon('chevron-left')}</span>`}
+       ${hasMore ? html`<a class="r-btn r-btn--sm r-btn--icon" href="${url({ p: String(st.page + 1) })}" data-ir-link data-ir-key="next" aria-label="${T('Halaman berikutnya')}">${icon('chevron-right')}</a>` : html`<span class="r-btn r-btn--sm r-btn--icon" aria-disabled="true">${icon('chevron-right')}</span>`}
      </nav>
    </div>`;
 }
@@ -687,20 +690,20 @@ async function summaryView(v: View, r: RegionDef, cols: Col[], st: IrState, s: N
    const c = v.ev.c;
    const q = summaryQuery(v.ctx, r, cols, st);
    const res = await inSavepoint(c, () => c.query({ text: q.sql, values: q.params, rowMode: 'array' }));
-   const back = html`<a class="r-btn r-btn--sm" href="${url({ rs: '1' })}" data-ir-link data-ir-key="summary-back">${icon('table')} Kembali ke baris laporan</a>`;
-   if (!res.ok) return html`${alert('warning', `Ringkasan tidak dapat dibuat: ${pgMessage(res.error)}`)}${back}`;
+   const back = html`<a class="r-btn r-btn--sm" href="${url({ rs: '1' })}" data-ir-link data-ir-key="summary-back">${icon('table')} ${T('Kembali ke baris laporan')}</a>`;
+   if (!res.ok) return html`${alert('warning', T('Ringkasan tidak dapat dibuat: %0', pgMessage(res.error)))}${back}`;
    const all = (res.value.rows as unknown[][]).map(x => ({ label: toText(x[0]), value: toText(x[1]) }));
    const more = all.length > MAX_GROUPS;
    const groups = all.slice(0, MAX_GROUPS);
-   const status = groups.length ? `Ringkasan: ${groups.length}${more ? '+' : ''} kelompok` : 'Tidak ada baris';
+   const status = groups.length ? T('Ringkasan: %0 kelompok', `${groups.length}${more ? '+' : ''}`) : T('Tidak ada baris');
    const name = `${r.title ?? r.staticId}: ${title}`;
-   const measure = s.fn === 'count' && !s.ofCol ? 'Banyaknya baris' : `${AGGS[s.fn]!.label} ${s.ofCol?.label ?? ''}`.trim();
-   const label = (x: string | null) => x === null ? '(kosong)' : formatValue(x, s.byCol.format ?? (s.byCol.kind === 'date' ? 'date' : null));
+   const measure = s.fn === 'count' && !s.ofCol ? T('Banyaknya baris') : `${AGGS[s.fn]!.label} ${s.ofCol?.label ?? ''}`.trim();
+   const label = (x: string | null) => x === null ? T('(kosong)') : formatValue(x, s.byCol.format ?? (s.byCol.kind === 'date' ? 'date' : null));
    const shown = (x: string | null) => s.ofCol ? aggValue(x, s.fn, s.ofCol) : aggValue(x, 'count', s.byCol);
    let body: SafeHtml;
-   if (!groups.length) body = html`<div class="r-empty">${icon('inbox')}<p class="r-empty__title">Tidak ada data yang cocok</p></div>`;
+   if (!groups.length) body = html`<div class="r-empty">${icon('inbox')}<p class="r-empty__title">${T('Tidak ada data yang cocok')}</p></div>`;
    else if (s.as === 'table') {
-      body = html`<div class="r-table-wrap" tabindex="0" role="group" aria-label="Tabel ${name}"><table class="r-table">
+      body = html`<div class="r-table-wrap" tabindex="0" role="group" aria-label="${T('Tabel %0', name)}"><table class="r-table">
          <caption class="r-sr-only">${name}</caption>
          <thead><tr><th scope="col">${s.byCol.label}</th><th scope="col" class="r-num">${measure}</th></tr></thead>
          <tbody>${groups.map(g => html`<tr><th scope="row">${label(g.label)}</th><td class="r-num">${shown(g.value)}</td></tr>`)}</tbody>
@@ -708,15 +711,15 @@ async function summaryView(v: View, r: RegionDef, cols: Col[], st: IrState, s: N
    } else {
       const points = groups.map(g => ({ label: label(g.label), value: Number(g.value ?? 0) })).filter(p => Number.isFinite(p.value));
       const fmt = (n: number) => s.fn === 'count' || (s.ofCol?.format === 'integer' && s.fn !== 'avg') ? INT.format(n) : NUM.format(n);
-      body = points.every(p => p.value === 0) ? html`<div class="r-empty"><p class="r-empty__title">Semua nilai nol.</p></div>`
+      body = points.every(p => p.value === 0) ? html`<div class="r-empty"><p class="r-empty__title">${T('Semua nilai nol.')}</p></div>`
          : chartFigure(points, s.as === 'pie' ? 'pie' : 'bar', fmt, name, s.byCol.label, measure);
    }
    return html`<p class="r-sr-only" aria-live="polite" data-ir-status>${status}</p>
       <div class="r-ir-summary">
-        <h3 class="r-ir-summary__title">${measure} per ${s.byCol.label}</h3>
+        <h3 class="r-ir-summary__title">${T('%0 per %1', measure, s.byCol.label)}</h3>
         ${body}
-        ${more ? html`<p class="r-help">Hanya ${MAX_GROUPS} kelompok pertama yang ditampilkan; persempit dengan filter.</p>` : ''}
-        <p class="r-help">Dihitung dari semua baris yang lolos pencarian dan filter. Unduhan CSV/Excel tetap berisi baris laporan.</p>
+        ${more ? html`<p class="r-help">${T('Hanya %0 kelompok pertama yang ditampilkan; persempit dengan filter.', MAX_GROUPS)}</p>` : ''}
+        <p class="r-help">${T('Dihitung dari semua baris yang lolos pencarian dan filter. Unduhan CSV/Excel tetap berisi baris laporan.')}</p>
         ${back}
       </div>`;
 }

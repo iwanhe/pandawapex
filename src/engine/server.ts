@@ -10,6 +10,7 @@ import type pg from 'pg';
 import { safeEqual } from './checksum.ts';
 import { loadApp, type AppDef, type PageDef } from './model.ts';
 import { LANG_COOKIE, localize, pickLang } from './i18n.ts';
+import { runWithUi, setUiLang, T } from './ui-text.ts';
 import { acceptPage, appBase, langLinks, callDynamicAction, applyUrlArgs, HttpError, renderPage, storedFile, type Ctx, type RenderState } from './runtime.ts';
 import type { Upload } from './usercode.ts';
 import { cookieName, cookiePath, createSession, deleteSession, loadSession, saveState, type Session } from './session.ts';
@@ -183,6 +184,8 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       console.warn('[rpx] RPX_WS_LOGIN=off: kode developer berjalan dengan SET ROLE di koneksi server dan bisa keluar dari role workspace. Hanya untuk darurat.');
    }
    app.addHook('onClose', async () => { await closeUserLogins(opts.pool); });
+   // built-in texts follow the application's language for the whole request (set in resolveApp)
+   app.addHook('onRequest', (_req, _reply, done) => { runWithUi(done); });
    app.register(formbody);
    // multipart only for page forms with a file item; the parts are read in that route, after the session check
    app.register(multipart);
@@ -222,7 +225,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       app.addHook('onRequest', async (req, reply) => {
          if (!/^\/builder(\/|\?|$)/.test(req.url)) return;
          const host = String(req.headers.host ?? '').toLowerCase().replace(/:\d+$/, '');
-         if (!allowed.has(host)) return html(reply, errorPage(404, 'Halaman tidak ditemukan', 'Alamat yang Anda buka tidak ada.', null).value, 404);
+         if (!allowed.has(host)) return html(reply, errorPage(404, T('Halaman tidak ditemukan'), T('Alamat yang Anda buka tidak ada.'), null).value, 404);
       });
    }
    registerBuilder(app, { pool: opts.pool, secureCookies: opts.secureCookies ?? false, loginLimit });
@@ -236,14 +239,16 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
    async function resolveApp(req: FastifyRequest): Promise<AppDef> {
       const { ws, app: alias } = req.params as { ws: string; app: string };
       const def = await loadApp(opts.pool, ws, alias);
-      if (!def) throw new HttpError(404, 'Aplikasi tidak ditemukan', `Aplikasi "${alias}" tidak ada di workspace "${ws}".`);
-      return localize(def, pickLang(def.i18n, req.cookies[LANG_COOKIE], req.headers['accept-language']));
+      if (!def) throw new HttpError(404, T('Aplikasi tidak ditemukan'), T('Aplikasi "%0" tidak ada di workspace "%1".', alias, ws));
+      const lang = pickLang(def.i18n, req.cookies[LANG_COOKIE], req.headers['accept-language']);
+      setUiLang(lang, def.i18n.translations[lang]);
+      return localize(def, lang);
    }
 
    function resolvePage(appDef: AppDef, raw: string): PageDef {
       const no = /^\d+$/.test(raw) ? Number(raw) : appDef.pageAliases.get(raw);
       const page = no === undefined ? undefined : appDef.pages.get(no);
-      if (!page) throw new HttpError(404, 'Halaman tidak ditemukan', `Halaman "${raw}" tidak ada di aplikasi ini.`);
+      if (!page) throw new HttpError(404, T('Halaman tidak ditemukan'), T('Halaman "%0" tidak ada di aplikasi ini.', raw));
       return page;
    }
 
@@ -278,7 +283,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
    // ---------- login / logout ----------
    function renderLogin(appDef: AppDef, s: Session, a: { username?: string; error?: string | null; info?: string | null; returnTo: string }) {
       const sso = appDef.oidc
-         ? { label: appDef.oidc.buttonLabel, href: `${appBase(appDef)}/oidc/start?${new URLSearchParams({ return: a.returnTo })}` }
+         ? { label: appDef.oidc.buttonLabel || T('Masuk dengan akun organisasi'), href: `${appBase(appDef)}/oidc/start?${new URLSearchParams({ return: a.returnTo })}` }
          : null;
       return loginPage({ appName: appDef.name, action: `${appBase(appDef)}/login`, csrf: s.csrf, username: a.username ?? '',
          error: a.error ?? null, info: a.info ?? null, returnTo: a.returnTo, sso, showForm: builtinAllowed(appDef),
@@ -287,8 +292,8 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
    const dialogParent = (appDef: AppDef, page: PageDef) => page.breadcrumbParent ?? appDef.homePage;
    const builtinAllowed = (appDef: AppDef) => appDef.authScheme === 'builtin_accounts' || !!appDef.oidc?.allowBuiltin;
    const LOGIN_INFO: Record<string, string> = {
-      expired: 'Sesi Anda berakhir. Silakan masuk lagi.',
-      logout: 'Anda sudah keluar.',
+      get expired() { return T('Sesi Anda berakhir. Silakan masuk lagi.'); },
+      get logout() { return T('Anda sudah keluar.'); },
    };
 
    // the language a user chose: remembered in a cookie for this application (also before signing in), then back
@@ -296,7 +301,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const appDef = await resolveApp(req);
       const q = req.query as Record<string, unknown>;
       const code = typeof q.l === 'string' && appDef.i18n.available.includes(q.l) ? q.l : null;
-      if (!code) throw new HttpError(400, 'Bahasa tidak tersedia', 'Aplikasi ini tidak menyediakan bahasa itu.');
+      if (!code) throw new HttpError(400, T('Bahasa tidak tersedia'), T('Aplikasi ini tidak menyediakan bahasa itu.'));
       reply.setCookie(LANG_COOKIE, code, { path: cookiePath(appDef), httpOnly: true, sameSite: 'lax', secure: opts.secureCookies ?? false, maxAge: 365 * 24 * 3600 });
       const back = typeof q.return === 'string' && q.return.startsWith(`${appBase(appDef)}/login`) && !q.return.includes('//')
          ? q.return : safeReturn(appDef, q.return);
@@ -321,7 +326,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
 
    app.post('/r/:ws/:app/login', { config: { rateLimit: loginLimit } }, async (req, reply) => {
       const appDef = await resolveApp(req);
-      if (!builtinAllowed(appDef)) throw new HttpError(403, 'Tidak tersedia', 'Aplikasi ini hanya menerima masuk lewat SSO.');
+      if (!builtinAllowed(appDef)) throw new HttpError(403, T('Tidak tersedia'), T('Aplikasi ini hanya menerima masuk lewat SSO.'));
       const body = req.body as Record<string, string>;
       const s = await loadSession(opts.pool, appDef, req.cookies[cookieName(appDef)]);
       if (!s || !safeEqual(s.csrf, body.__csrf)) return reply.redirect(loginUrl(appDef, safeReturn(appDef, body.return), 'expired'), 303);
@@ -333,13 +338,13 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const user = u.rows[0];
       const ok = await verifyPassword(user?.pwd_hash ?? await getDummyHash(), password).catch(() => false);
       const fail = (msg: string) => html(reply, renderLogin(appDef, s, { username, error: msg, returnTo: safeReturn(appDef, body.return) }), 401);
-      if (!user || !user.pwd_hash) return fail('Nama pengguna atau kata sandi salah.');
-      if (user.locked) return fail('Akun ini dikunci. Hubungi administrator aplikasi.');
+      if (!user || !user.pwd_hash) return fail(T('Nama pengguna atau kata sandi salah.'));
+      if (user.locked) return fail(T('Akun ini dikunci. Hubungi administrator aplikasi.'));
       if (!ok) {
          const r = await opts.pool.query(
             `update rpx.app_users set failed_logins = failed_logins + 1, locked = failed_logins + 1 >= $2
              where id = $1 returning locked`, [user.id, MAX_FAILED_LOGINS]);
-         return fail(r.rows[0].locked ? 'Terlalu banyak percobaan gagal. Akun dikunci.' : 'Nama pengguna atau kata sandi salah.');
+         return fail(r.rows[0].locked ? T('Terlalu banyak percobaan gagal. Akun dikunci.') : T('Nama pengguna atau kata sandi salah.'));
       }
       return signIn(reply, appDef, s, { id: user.id, username: user.username, groups: user.groups }, safeReturn(appDef, body.return));
    });
@@ -351,12 +356,12 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
    const OIDC_KEYS = ['__oidc_state', '__oidc_nonce', '__oidc_verifier', '__oidc_return'];
 
    async function oidcSetup(appDef: AppDef) {
-      if (!appDef.oidc) throw new HttpError(404, 'Tidak tersedia', 'Aplikasi ini tidak memakai SSO.');
+      if (!appDef.oidc) throw new HttpError(404, T('Tidak tersedia'), T('Aplikasi ini tidak memakai SSO.'));
       try {
          return await oidcConfiguration(appDef.oidc, opts.allowInsecureOidc ?? false);
       } catch (e) {
-         if (e instanceof OidcSetupError) throw new HttpError(500, 'Konfigurasi SSO belum lengkap', e.message);
-         throw new HttpError(502, 'Penyedia identitas tidak dapat dihubungi', 'Coba lagi beberapa saat lagi atau hubungi administrator.');
+         if (e instanceof OidcSetupError) throw new HttpError(500, T('Konfigurasi SSO belum lengkap'), e.message);
+         throw new HttpError(502, T('Penyedia identitas tidak dapat dihubungi'), T('Coba lagi beberapa saat lagi atau hubungi administrator.'));
       }
    }
 
@@ -389,14 +394,14 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const q = req.query as Record<string, string>;
       if (q.error) {
          req.log.warn({ oidcError: q.error }, 'oidc error from IdP');
-         return fail(q.error === 'access_denied' ? 'Masuk dibatalkan di penyedia identitas.' : 'Penyedia identitas menolak permintaan masuk.');
+         return fail(q.error === 'access_denied' ? T('Masuk dibatalkan di penyedia identitas.') : T('Penyedia identitas menolak permintaan masuk.'));
       }
       let claims: Record<string, unknown>;
       try {
          claims = await finishLogin(cfg, new URL(`${publicBase(req)}${req.url}`), checks);
       } catch (e) {
          req.log.warn({ err: (e as Error).message }, 'oidc code exchange failed');
-         return fail('Verifikasi masuk dari penyedia identitas gagal. Silakan coba lagi.');
+         return fail(T('Verifikasi masuk dari penyedia identitas gagal. Silakan coba lagi.'));
       }
       const id = identityFrom(appDef.oidc!, claims);
       if ('rejected' in id) return fail(id.rejected, 403);
@@ -406,7 +411,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
          [appDef.workspaceId, id.issuer, id.subject]);
       let user = found.rows[0] as { id: string; username: string; locked: boolean; groups: string[] } | undefined;
       if (!user) {
-         if (!appDef.oidc!.provision) return fail('Akun Anda belum didaftarkan untuk aplikasi ini. Hubungi administrator.', 403);
+         if (!appDef.oidc!.provision) return fail(T('Akun Anda belum didaftarkan untuk aplikasi ini. Hubungi administrator.'), 403);
          const ins = await opts.pool.query(
             `insert into rpx.app_users (workspace_id, username, email, oidc_issuer, oidc_subject, groups)
              values ($1, $2, $3, $4, $5, $6)
@@ -415,14 +420,14 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
             [appDef.workspaceId, id.username, id.email, id.issuer, id.subject, id.groups ?? []]);
          if (!ins.rowCount) {
             // the name is taken by a local account: never merge identities silently
-            return fail(`Nama pengguna "${id.username}" sudah dipakai akun lain di workspace ini. Hubungi administrator.`, 409);
+            return fail(T('Nama pengguna "%0" sudah dipakai akun lain di workspace ini. Hubungi administrator.', id.username), 409);
          }
          user = ins.rows[0];
       } else if (id.groups) {
          await opts.pool.query('update rpx.app_users set groups = $2, email = coalesce($3, email) where id = $1', [user.id, id.groups, id.email]);
          user.groups = id.groups;
       }
-      if (user!.locked) return fail('Akun ini dikunci. Hubungi administrator aplikasi.', 403);
+      if (user!.locked) return fail(T('Akun ini dikunci. Hubungi administrator aplikasi.'), 403);
       return signIn(reply, appDef, s, { id: user!.id, username: user!.username, groups: user!.groups }, returnTo);
    });
 
@@ -484,7 +489,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       if (!session || (page.requiresAuth && !session.appUserId)) return reply.redirect(loginUrl(appDef, `${appBase(appDef)}/${page.no}`, 'expired'), 303);
       const sid = (req.params as { sid: string }).sid;
       const region = page.regions.find(r => r.staticId === sid && r.type === 'interactive_report');
-      if (!region) throw new HttpError(404, 'Laporan tidak ditemukan', 'Unduhan hanya tersedia untuk interactive report.');
+      if (!region) throw new HttpError(404, T('Laporan tidak ditemukan'), T('Unduhan hanya tersedia untuk interactive report.'));
       const format = (req.query as Record<string, string>).format === 'xlsx' ? 'xlsx' : 'csv';
       const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session };
       const t0 = performance.now();
@@ -499,8 +504,8 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
          await enterUserCode(c, { dbRole: appDef.dbRole, parsingSchema: appDef.parsingSchema, items: bindValues(appDef, session),
             appUser: session.username, appAlias: appDef.alias, sessionId: session.id, timezone: appDef.timezone });
          const denial = await ev.pageDenial(page);
-         if (denial) throw new HttpError(403, 'Akses ditolak', denial.errorMsg);
-         if (!(await ev.allows(region))) throw new HttpError(403, 'Akses ditolak', 'Anda tidak berhak mengunduh laporan ini.');
+         if (denial) throw new HttpError(403, T('Akses ditolak'), denial.errorMsg);
+         if (!(await ev.allows(region))) throw new HttpError(403, T('Akses ditolak'), T('Anda tidak berhak mengunduh laporan ini.'));
          data = await downloadRows(c, ctx, region);
       } catch (e) {
          await logDownload(e instanceof HttpError ? e.status : 500, errorText(e));
@@ -526,13 +531,13 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const page = resolvePage(appDef, (req.params as { page: string }).page);
       const sid = (req.params as { sid: string }).sid;
       const region = page.regions.find(r => r.staticId === sid && r.type === 'interactive_report');
-      if (!region) throw new HttpError(404, 'Laporan tidak ditemukan', 'Laporan tersimpan hanya tersedia untuk interactive report.');
+      if (!region) throw new HttpError(404, T('Laporan tidak ditemukan'), T('Laporan tersimpan hanya tersedia untuk interactive report.'));
       const back = `${appBase(appDef)}/${page.no}#${sid}`;
       const session = await loadSession(opts.pool, appDef, req.cookies[cookieName(appDef)]);
       if (!session || (page.requiresAuth && !session.appUserId)) return reply.redirect(loginUrl(appDef, `${appBase(appDef)}/${page.no}`, 'expired'), 303);
       const body = (req.body ?? {}) as Record<string, string>;
       if (!safeEqual(session.csrf, typeof body.__csrf === 'string' ? body.__csrf : undefined)) {
-         throw new HttpError(403, 'Formulir kedaluwarsa', 'Formulir ini berasal dari sesi lain atau sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.');
+         throw new HttpError(403, T('Formulir kedaluwarsa'), T('Formulir ini berasal dari sesi lain atau sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.'));
       }
       const str = (k: string) => (typeof body[k] === 'string' ? body[k] : '');
       const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session, dev: await devFor(opts.pool, req, appDef) };
@@ -545,8 +550,8 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
          await enterUserCode(c, { dbRole: appDef.dbRole, parsingSchema: appDef.parsingSchema, items: bindValues(appDef, session),
             appUser: session.username, appAlias: appDef.alias, sessionId: session.id, timezone: appDef.timezone });
          const denial = await ev.pageDenial(page);
-         if (denial) throw new HttpError(403, 'Akses ditolak', denial.errorMsg);
-         if (!(await ev.allows(region))) throw new HttpError(403, 'Akses ditolak', 'Anda tidak berhak memakai laporan ini.');
+         if (denial) throw new HttpError(403, T('Akses ditolak'), denial.errorMsg);
+         if (!(await ev.allows(region))) throw new HttpError(403, T('Akses ditolak'), T('Anda tidak berhak memakai laporan ini.'));
          rights = await reportRights(ev, ctx, region);
       } finally {
          await c.query('rollback').catch(() => {});
@@ -574,11 +579,11 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const appDef = await resolveApp(req);
       const page = resolvePage(appDef, (req.params as { page: string }).page);
       const session = await loadSession(opts.pool, appDef, req.cookies[cookieName(appDef)]);
-      if (!session || (page.requiresAuth && !session.appUserId)) throw new HttpError(401, 'Sesi berakhir', 'Sesi Anda sudah berakhir. Muat ulang halaman lalu masuk lagi.');
+      if (!session || (page.requiresAuth && !session.appUserId)) throw new HttpError(401, T('Sesi berakhir'), T('Sesi Anda sudah berakhir. Muat ulang halaman lalu masuk lagi.'));
       const sid = (req.params as { sid: string }).sid;
       const region = page.regions.find(r => r.staticId === sid && (r.type === 'cards' || r.type === 'content_row') && r.display?.image);
       const q = req.query as Record<string, string | undefined>;
-      if (!region || typeof q.k !== 'string' || q.k.length > 200) throw new HttpError(404, 'Gambar tidak ditemukan', 'Gambar ini tidak ada.');
+      if (!region || typeof q.k !== 'string' || q.k.length > 200) throw new HttpError(404, T('Gambar tidak ditemukan'), T('Gambar ini tidak ada.'));
       const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session };
       const c = await connectUserCode(opts.pool, appDef.dbRole);
       const ev = new Evaluator(c, ctx);
@@ -587,15 +592,15 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
          await c.query('begin');
          await enterUserCode(c, { dbRole: appDef.dbRole, parsingSchema: appDef.parsingSchema, items: bindValues(appDef, session),
             appUser: session.username, appAlias: appDef.alias, sessionId: session.id, timezone: appDef.timezone });
-         if (await ev.pageDenial(page)) throw new HttpError(403, 'Akses ditolak', 'Anda tidak berhak membuka gambar ini.');
-         if (!(await ev.allows(region))) throw new HttpError(403, 'Akses ditolak', 'Anda tidak berhak membuka gambar ini.');
+         if (await ev.pageDenial(page)) throw new HttpError(403, T('Akses ditolak'), T('Anda tidak berhak membuka gambar ini.'));
+         if (!(await ev.allows(region))) throw new HttpError(403, T('Akses ditolak'), T('Anda tidak berhak membuka gambar ini.'));
          img = await collectionImage(c, ctx, region, q.k, q.s);
       } finally {
          await c.query('rollback').catch(() => {});
          c.release();
       }
       await ev.flush();
-      if (!img) throw new HttpError(404, 'Gambar tidak ditemukan', 'Gambar ini tidak ada atau bukan gambar yang didukung.');
+      if (!img) throw new HttpError(404, T('Gambar tidak ditemukan'), T('Gambar ini tidak ada atau bukan gambar yang didukung.'));
       reply.header('Cache-Control', 'private, max-age=300');
       reply.header('Content-Disposition', 'inline');
       return reply.type(img.mime).send(img.data);
@@ -606,7 +611,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const appDef = await resolveApp(req);
       const page = resolvePage(appDef, (req.params as { page: string }).page);
       const session = await loadSession(opts.pool, appDef, req.cookies[cookieName(appDef)]);
-      if (!session || (page.requiresAuth && !session.appUserId)) throw new HttpError(401, 'Sesi berakhir', 'Sesi Anda sudah berakhir. Muat ulang halaman lalu masuk lagi.');
+      if (!session || (page.requiresAuth && !session.appUserId)) throw new HttpError(401, T('Sesi berakhir'), T('Sesi Anda sudah berakhir. Muat ulang halaman lalu masuk lagi.'));
       const f = await storedFile({ pool: opts.pool, secret: opts.secret, app: appDef, session }, page, (req.params as { item: string }).item);
       const ascii = f.filename.replace(/[^\w.\- ]+/g, '_').slice(0, 120) || 'berkas';
       reply.header('Content-Disposition', `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(f.filename)}`);
@@ -620,7 +625,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
          const appDef = await resolveApp(req);
          const page = resolvePage(appDef, (req.params as { page: string }).page);
          const session = await loadSession(opts.pool, appDef, req.cookies[cookieName(appDef)]);
-         if (!session || (page.requiresAuth && !session.appUserId)) throw new HttpError(401, 'Sesi berakhir', 'Sesi Anda sudah berakhir. Muat ulang halaman lalu masuk lagi.');
+         if (!session || (page.requiresAuth && !session.appUserId)) throw new HttpError(401, T('Sesi berakhir'), T('Sesi Anda sudah berakhir. Muat ulang halaman lalu masuk lagi.'));
          const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session };
          const out = await itemEndpoint(ctx, page, (req.params as { item: string }).item, what, req.query as Record<string, unknown>);
          reply.header('Cache-Control', 'no-store');
@@ -633,7 +638,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const appDef = await resolveApp(req);
       const page = resolvePage(appDef, (req.params as { page: string }).page);
       const dev = await devFor(opts.pool, req, appDef);
-      if (!dev) throw new HttpError(404, 'Halaman tidak ditemukan', 'Alamat ini hanya untuk developer workspace yang sudah masuk ke builder.');
+      if (!dev) throw new HttpError(404, T('Halaman tidak ditemukan'), T('Alamat ini hanya untuk developer workspace yang sudah masuk ke builder.'));
       const session = await loadSession(opts.pool, appDef, req.cookies[cookieName(appDef)]);
       if (!session) return reply.redirect(`${appBase(appDef)}/${page.no}`, 303);
       const rows = (names: string[]) => names.sort().map(n => {
@@ -669,11 +674,11 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const appDef = await resolveApp(req);
       const page = resolvePage(appDef, (req.params as { page: string }).page);
       const dev = await devFor(opts.pool, req, appDef);
-      if (!dev) throw new HttpError(404, 'Halaman tidak ditemukan', 'Alamat ini hanya untuk developer workspace yang sudah masuk ke builder.');
+      if (!dev) throw new HttpError(404, T('Halaman tidak ditemukan'), T('Alamat ini hanya untuk developer workspace yang sudah masuk ke builder.'));
       const session = await loadSession(opts.pool, appDef, req.cookies[cookieName(appDef)]);
       if (!session) return reply.redirect(`${appBase(appDef)}/${page.no}`, 303);
       if (!safeEqual(session.csrf, ((req.body ?? {}) as Record<string, string>).__csrf)) {
-         throw new HttpError(403, 'Formulir kedaluwarsa', 'Formulir ini berasal dari sesi lain atau sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.');
+         throw new HttpError(403, T('Formulir kedaluwarsa'), T('Formulir ini berasal dari sesi lain atau sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.'));
       }
       await opts.pool.query('update rpx.sessions set debug_level = case when debug_level > 0 then 0 else 4 end where id = $1', [session.id]);
       return reply.redirect(`${appBase(appDef)}/${page.no}`, 303);
@@ -686,11 +691,11 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const page = resolvePage(appDef, (req.params as { page: string }).page);
       const session = await loadSession(opts.pool, appDef, req.cookies[cookieName(appDef)]);
       if (!session || (page.requiresAuth && !session.appUserId)) {
-         return reply.code(401).send({ error: 'Sesi Anda sudah berakhir. Muat ulang halaman lalu masuk lagi.' });
+         return reply.code(401).send({ error: T('Sesi Anda sudah berakhir. Muat ulang halaman lalu masuk lagi.') });
       }
       const body = (req.body ?? {}) as Record<string, unknown>;
       if (!safeEqual(session.csrf, typeof body.__csrf === 'string' ? body.__csrf : undefined)) {
-         return reply.code(403).send({ error: 'Halaman ini sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.' });
+         return reply.code(403).send({ error: T('Halaman ini sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.') });
       }
       try {
          const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session, debug: debugFor(session) };
@@ -708,14 +713,14 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const appDef = await resolveApp(req);
       const page = resolvePage(appDef, (req.params as { page: string }).page);
       const region = page.regions.find(x => x.staticId === (req.params as { sid: string }).sid && x.type === 'interactive_grid');
-      if (!region) return reply.code(404).send({ error: 'Grid tidak ditemukan. Muat ulang halaman.' });
+      if (!region) return reply.code(404).send({ error: T('Grid tidak ditemukan. Muat ulang halaman.') });
       const session = await loadSession(opts.pool, appDef, req.cookies[cookieName(appDef)]);
       if (!session || (page.requiresAuth && !session.appUserId)) {
-         return reply.code(401).send({ error: 'Sesi Anda sudah berakhir. Muat ulang halaman lalu masuk lagi.' });
+         return reply.code(401).send({ error: T('Sesi Anda sudah berakhir. Muat ulang halaman lalu masuk lagi.') });
       }
       const body = (req.body ?? {}) as Record<string, unknown>;
       if (!safeEqual(session.csrf, typeof body.__csrf === 'string' ? body.__csrf : undefined)) {
-         return reply.code(403).send({ error: 'Halaman ini sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.' });
+         return reply.code(403).send({ error: T('Halaman ini sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.') });
       }
       try {
          const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session, debug: debugFor(session) };
@@ -741,7 +746,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const multi = req.isMultipart() ? await readMultipart(req, page) : null;
       const body = (multi?.body ?? req.body ?? {}) as Record<string, string>;
       if (!safeEqual(session.csrf, body.__csrf)) {
-         throw new HttpError(403, 'Formulir kedaluwarsa', 'Formulir ini berasal dari sesi lain atau sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.');
+         throw new HttpError(403, T('Formulir kedaluwarsa'), T('Formulir ini berasal dari sesi lain atau sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.'));
       }
       const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session, uploads: multi?.uploads,
                          dev: dialog ? undefined : await devFor(opts.pool, req, appDef), debug: debugFor(session) };
@@ -769,17 +774,17 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       }
       const code = (err as { statusCode?: number }).statusCode;
       if (code === 429) {
-         return html(reply, errorPage(429, 'Terlalu banyak percobaan', 'Tunggu sekitar satu menit lalu coba lagi.', back).value, 429);
+         return html(reply, errorPage(429, T('Terlalu banyak percobaan'), T('Tunggu sekitar satu menit lalu coba lagi.'), back).value, 429);
       }
       if (code && code >= 400 && code < 500) {
-         return html(reply, errorPage(code, 'Permintaan tidak valid', 'Permintaan tidak dapat diproses.', back).value, code);
+         return html(reply, errorPage(code, T('Permintaan tidak valid'), T('Permintaan tidak dapat diproses.'), back).value, code);
       }
       const ref = refOf(err);
       req.log.error({ err, ref }, 'unhandled error');
       if (!opts.logger) console.error(`[${ref}]`, err);
-      return html(reply, errorPage(500, 'Terjadi kesalahan', `Permintaan tidak dapat diproses. Sebutkan kode referensi ${ref} saat melapor.`, back).value, 500);
+      return html(reply, errorPage(500, T('Terjadi kesalahan'), T('Permintaan tidak dapat diproses. Sebutkan kode referensi %0 saat melapor.', ref), back).value, 500);
    });
-   app.setNotFoundHandler((req, reply) => html(reply, errorPage(404, 'Halaman tidak ditemukan', 'Alamat yang Anda buka tidak ada.', req.url.startsWith('/builder') ? '/builder' : null).value, 404));
+   app.setNotFoundHandler((req, reply) => html(reply, errorPage(404, T('Halaman tidak ditemukan'), T('Alamat yang Anda buka tidak ada.'), req.url.startsWith('/builder') ? '/builder' : null).value, 404));
 
    return app;
 }

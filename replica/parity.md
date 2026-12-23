@@ -1,5 +1,9 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Paket B tampilan sesi 3 (2026-12-23, teks bawaan dalam bahasa Inggris):** feature parity **89.7** (dari 89.0),
+> must-have **30/30**. *Translations* `partial` → `yes`: tombol, toolbar laporan, pesan bawaan, login, halaman error, dan
+> teks browser ikut bahasa halaman. Sisa *should*: theme per aplikasi, drag-drop Page Designer, kunci halaman.
+
 > **Paket B tampilan sesi 2 (2026-12-23, terjemahan ID/EN):** feature parity **89.0** (dari 88.4), must-have **30/30**.
 > *Translations* `no` → `partial`: teks developer, pesan teks, pilihan bahasa, halaman Terjemahan. Belum: teks bawaan
 > engine dalam bahasa Inggris. Sisa *should*: theme per aplikasi, drag-drop Page Designer, kunci halaman.

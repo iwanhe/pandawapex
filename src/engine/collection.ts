@@ -6,6 +6,7 @@ import type { DisplayDef, RegionDef } from './model.ts';
 import { appBase, canOpen, dialogAttrs, pageUrl, pagination, rowSubstitute, targetUrl, type View } from './runtime.ts';
 import { alert, hasIcon, icon } from './templates.ts';
 import { inSavepoint, pgMessage, runSql, substitute, values, type Ctx } from './usercode.ts';
+import { T } from './ui-text.ts';
 
 // List, content row and cards regions: a collection of entries, each made of the same few parts.
 //
@@ -76,7 +77,7 @@ export async function renderCollection(v: View, r: RegionDef): Promise<SafeHtml>
          return `select * from (${s}) rpx_q${where ? ` where ${where.replaceAll('$X', `$${n}`)}` : ''} limit $${k} offset $${k + 1}`;
       });
    });
-   if (!res.ok) return alert('danger', 'Data gagal dimuat.', html`<p class="r-mono">${pgMessage(res.error)}</p>`);
+   if (!res.ok) return alert('danger', T('Data gagal dimuat.'), html`<p class="r-mono">${pgMessage(res.error)}</p>`);
    const fields = res.value.fields.map(f => f.name.toUpperCase());
    // a bytea value is not text: whether the row has an image is read from the raw value
    const imgAt = d.image && r.type !== 'list' ? fields.indexOf(d.image.column.toUpperCase()) : -1;
@@ -129,11 +130,11 @@ function searchBar(v: View, r: RegionDef, q: string, count: number): SafeHtml {
    const title = r.title ?? r.staticId;
    const reset = pageUrl(v.ctx, v.page.no, {}, '', { [P(r, 'reset')]: '1' }) + `#${r.staticId}`;
    return html`<div class="r-ir-toolbar r-collection__toolbar">
-      <label class="r-search"><span class="r-sr-only">Cari di ${title}</span>${icon('search')}
-        <input class="r-input" type="search" name="${P(r, 'q')}" value="${q}" form="${formId}" maxlength="${MAX_SEARCH}" placeholder="Cari…"></label>
-      <button type="submit" class="r-btn" form="${formId}">Cari</button>
-      ${q ? html`<a class="r-btn r-btn--ghost" href="${reset}">Atur ulang</a>` : ''}
-      ${q ? html`<p class="r-collection__status" role="status">${count ? `Hasil pencarian "${q}"` : `Tidak ada yang cocok dengan "${q}"`}</p>` : ''}
+      <label class="r-search"><span class="r-sr-only">${T('Cari di %0', title)}</span>${icon('search')}
+        <input class="r-input" type="search" name="${P(r, 'q')}" value="${q}" form="${formId}" maxlength="${MAX_SEARCH}" placeholder="${T('Cari…')}"></label>
+      <button type="submit" class="r-btn" form="${formId}">${T('Cari')}</button>
+      ${q ? html`<a class="r-btn r-btn--ghost" href="${reset}">${T('Atur ulang')}</a>` : ''}
+      ${q ? html`<p class="r-collection__status" role="status">${count ? T('Hasil pencarian "%0"', q) : T('Tidak ada yang cocok dengan "%0"', q)}</p>` : ''}
    </div>`;
 }
 
@@ -192,13 +193,13 @@ async function fixedEntries(v: View, r: RegionDef): Promise<Entry[]> {
 function entriesHtml(v: View, r: RegionDef, entries: Entry[], pageNo: number, hasMore: boolean, search: string | null): SafeHtml {
    const bar = search !== null ? searchBar(v, r, search, entries.length) : html``;
    if (!entries.length) {
-      const title = search ? 'Tidak ada yang cocok' : pageNo > 1 ? 'Tidak ada data lagi' : 'Belum ada data';
+      const title = search ? T('Tidak ada yang cocok') : pageNo > 1 ? T('Tidak ada data lagi') : T('Belum ada data');
       return html`${bar}<div class="r-empty">${icon('inbox')}
          <p class="r-empty__title">${title}</p>
-         ${search ? html`<p>Coba kata lain, atau klik Atur ulang.</p>` : r.emptyText ? html`<p>${r.emptyText}</p>` : ''}</div>`;
+         ${search ? html`<p>${T('Coba kata lain, atau klik Atur ulang.')}</p>` : r.emptyText ? html`<p>${r.emptyText}</p>` : ''}</div>`;
    }
    const name = r.title ?? r.staticId;
-   const pager = pagination(v, r, pageNo, entries.length, hasMore, r.type === 'cards' ? 'Kartu' : 'Baris');
+   const pager = pagination(v, r, pageNo, entries.length, hasMore, r.type === 'cards' ? T('Kartu') : T('Baris'));
    if (r.type === 'list') {
       return html`${bar}<ul class="r-list" role="list" aria-label="${name}">${entries.map(e => {
          const inner = html`${avatar(e, 'sm')}<span class="r-list__text"><span class="r-list__title">${e.title}</span>${e.subtitle ? html`<span class="r-list__desc">${e.subtitle}</span>` : ''}</span>${e.badge ? html`<span class="r-badge">${e.badge}</span>` : ''}`;
@@ -253,7 +254,7 @@ function actionsHtml(e: Entry, cls: string): SafeHtml {
    if (!e.actions?.length) return html``;
    const style = (s?: string) => s === 'primary' ? ' r-btn--primary' : s === 'danger' ? ' r-btn--danger' : s === 'ghost' ? ' r-btn--ghost' : '';
    // a group named after the entry, so "Ubah" is read as "Ubah, Dewi Lestari" by screen readers
-   return html`<div class="${cls}" role="group" aria-label="Aksi ${e.title}">${e.actions.map(a =>
+   return html`<div class="${cls}" role="group" aria-label="${T('Aksi %0', e.title)}">${e.actions.map(a =>
       html`<a class="r-btn r-btn--sm${style(a.style)}" href="${a.href}"${a.dialog ?? html``}>${a.icon && hasIcon(a.icon) ? icon(a.icon) : ''}${a.label}</a>`)}</div>`;
 }
 

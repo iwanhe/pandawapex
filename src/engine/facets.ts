@@ -7,6 +7,7 @@ import type { ItemDef, RegionDef } from './model.ts';
 import { syncItems, inSavepoint, pgMessage, runSql } from './usercode.ts';
 import { alert, icon } from './templates.ts';
 import { pageUrl, type View } from './runtime.ts';
+import { T } from './ui-text.ts';
 
 // Faceted search (padanan Faceted Search APEX): a region of facets beside a report. Each facet keeps its value in
 // session state under its own name, like a page item; the report's query was wrapped with the facets' conditions
@@ -32,9 +33,9 @@ function isoDate(v: string): string | null {
 function bound(f: FacetDef, raw: string): string | null | { problem: string } {
    const v = raw.trim();
    if (!v) return null;
-   if (f.dataType === 'date') return isoDate(v) ?? { problem: `${f.label}: ${v} bukan tanggal (HH-BB-TTTT).` };
+   if (f.dataType === 'date') return isoDate(v) ?? { problem: T('%0: %1 bukan tanggal (HH-BB-TTTT).', f.label, v) };
    const n = numberFromId(v);
-   return NUM.test(n) ? n : { problem: `${f.label}: ${v} bukan angka.` };
+   return NUM.test(n) ? n : { problem: T('%0: %1 bukan angka.', f.label, v) };
 }
 const list = (q: Record<string, string | string[]>, k: string): string[] => {
    const x = q[k];
@@ -74,7 +75,7 @@ export async function applyFacets(v: View, shown: Map<string, RegionDef>): Promi
                if (from !== null || to !== null) {
                   const a = from as string | null, b = to as string | null;
                   if (a !== null && b !== null && (f.dataType === 'date' ? a > b : Number(a) > Number(b))) {
-                     problems.push(`${f.label}: nilai "dari" lebih besar dari "sampai".`);
+                     problems.push(T('%0: nilai "dari" lebih besar dari "sampai".', f.label));
                      continue;
                   }
                   next.set(f.name, `${a ?? ''}|${b ?? ''}|i`);
@@ -113,7 +114,7 @@ export async function renderFacets(v: View, r: RegionDef): Promise<SafeHtml> {
    const { ctx, ev } = v;
    const c = ev.c;
    const target = v.page.regions.find(x => x.staticId === r.filteredRegion);
-   if (!target || !r.facetBase) return alert('danger', 'Pencarian tidak dapat dipakai.', html`<p>Region yang disaring (${r.filteredRegion ?? '-'}) tidak ada di halaman ini.</p>`);
+   if (!target || !r.facetBase) return alert('danger', T('Pencarian tidak dapat dipakai.'), html`<p>${T('Region yang disaring (%0) tidak ada di halaman ini.', r.filteredRegion ?? '-')}</p>`);
    const st = ctx.session.state;
    const base = pageUrl(ctx, v.page.no);
    const fid = formId(r);
@@ -125,7 +126,7 @@ export async function renderFacets(v: View, r: RegionDef): Promise<SafeHtml> {
    if (v.rs.irParamsApplied) problem = null;   // shown after the redirect
 
    const total = await inSavepoint(c, () => runSql(c, ctx, `select count(*) from (${target.source}) rpx_t`));
-   if (!total.ok) return alert('danger', 'Pencarian gagal dimuat.', html`<p class="r-mono">${pgMessage(total.error)}</p>`);
+   if (!total.ok) return alert('danger', T('Pencarian gagal dimuat.'), html`<p class="r-mono">${pgMessage(total.error)}</p>`);
    const count = Number(total.value.rows[0][0]);
 
    const parts: SafeHtml[] = [];
@@ -133,7 +134,7 @@ export async function renderFacets(v: View, r: RegionDef): Promise<SafeHtml> {
       const value = st.get(f.name) ?? null;
       const id = `${fid}-${f.name.toLowerCase()}`;
       const clearLink = value !== null
-         ? html`<a class="r-facet__clear" href="${link({ clear: f.name })}" data-facets-link aria-label="Hapus pilihan ${f.label}">Hapus</a>` : html``;
+         ? html`<a class="r-facet__clear" href="${link({ clear: f.name })}" data-facets-link aria-label="${T('Hapus pilihan %0', f.label)}">${T('Hapus||facet')}</a>` : html``;
       const help = f.help ? html`<p class="r-help" id="${id}-help">${f.help}</p>` : html``;
       if (f.type === 'search') {
          parts.push(html`<div class="r-facet">
@@ -158,14 +159,14 @@ export async function renderFacets(v: View, r: RegionDef): Promise<SafeHtml> {
          parts.push(html`<fieldset class="r-facet" id="${id}"${attrIf('aria-describedby', f.help ? `${id}-help` : null)}>
             <legend class="r-facet__label">${f.label}</legend>${help}
             ${opts.length ? html`<div class="r-facet__options">${opts.map((o, i) => choice('radio', `${id}-${i}`, P(r, f.name), fid, o, `${f.name}`))}</div>`
-               : f.ranges.length ? html`<p class="r-facet__none">Tidak ada nilai.</p>` : html``}
+               : f.ranges.length ? html`<p class="r-facet__none">${T('Tidak ada nilai.')}</p>` : html``}
             ${f.manual ? html`<div class="r-facet__range">
-               <div class="r-field"><label class="r-label" for="${id}-from">Dari</label>
+               <div class="r-field"><label class="r-label" for="${id}-from">${T('Dari')}</label>
                  <input class="r-input" id="${id}-from" name="${P(r, `${f.name}__from`)}" form="${fid}" value="${manual?.[0] ? fmt(manual[0]) : ''}"
-                   ${f.dataType === 'date' ? html`placeholder="HH-BB-TTTT"` : html`inputmode="decimal"`} data-facet-manual="${f.name}"></div>
-               <div class="r-field"><label class="r-label" for="${id}-to">Sampai</label>
+                   ${f.dataType === 'date' ? html`placeholder="${T('HH-BB-TTTT')}"` : html`inputmode="decimal"`} data-facet-manual="${f.name}"></div>
+               <div class="r-field"><label class="r-label" for="${id}-to">${T('Sampai')}</label>
                  <input class="r-input" id="${id}-to" name="${P(r, `${f.name}__to`)}" form="${fid}" value="${manual?.[1] ? fmt(manual[1]) : ''}"
-                   ${f.dataType === 'date' ? html`placeholder="HH-BB-TTTT"` : html`inputmode="decimal"`} data-facet-manual="${f.name}"></div>
+                   ${f.dataType === 'date' ? html`placeholder="${T('HH-BB-TTTT')}"` : html`inputmode="decimal"`} data-facet-manual="${f.name}"></div>
             </div>` : html``}${clearLink}
          </fieldset>`);
          continue;
@@ -193,18 +194,18 @@ export async function renderFacets(v: View, r: RegionDef): Promise<SafeHtml> {
       parts.push(html`<fieldset class="r-facet" id="${id}"${attrIf('aria-describedby', f.help ? `${id}-help` : null)}>
          <legend class="r-facet__label">${f.label}</legend>${help}
          ${opts.length ? html`<div class="r-facet__options">${first.map(item)}
-            ${rest.length ? html`<details class="r-facet__more"><summary>Tampilkan ${rest.length} lainnya</summary>${rest.map((o, i) => item(o, first.length + i))}</details>` : ''}
-            ${res.value.rows.length > MAX_LIST ? html`<p class="r-facet__none">Hanya ${MAX_LIST} nilai pertama yang ditampilkan.</p>` : ''}
-         </div>` : html`<p class="r-facet__none">Tidak ada nilai.</p>`}${clearLink}
+            ${rest.length ? html`<details class="r-facet__more"><summary>${T('Tampilkan %0 lainnya', rest.length)}</summary>${rest.map((o, i) => item(o, first.length + i))}</details>` : ''}
+            ${res.value.rows.length > MAX_LIST ? html`<p class="r-facet__none">${T('Hanya %0 nilai pertama yang ditampilkan.', MAX_LIST)}</p>` : ''}
+         </div>` : html`<p class="r-facet__none">${T('Tidak ada nilai.')}</p>`}${clearLink}
       </fieldset>`);
    }
    const any = r.facets.some(f => st.has(f.name));
    return html`<div class="r-facets">
       <div class="r-facets__head">
-        <p class="r-facets__total" data-facets-status>${count.toLocaleString('id-ID')} hasil</p>
-        ${any ? html`<a class="r-facet__clear" href="${link({ clear: '*' })}" data-facets-link>Hapus semua</a>` : ''}
+        <p class="r-facets__total" data-facets-status>${T(count === 1 ? '%0 hasil||1' : '%0 hasil', count.toLocaleString('id-ID'))}</p>
+        ${any ? html`<a class="r-facet__clear" href="${link({ clear: '*' })}" data-facets-link>${T('Hapus semua')}</a>` : ''}
       </div>
-      ${problem ? alert('danger', 'Pilihan tidak dapat dipakai.', html`<p>${problem}</p>`) : ''}
+      ${problem ? alert('danger', T('Pilihan tidak dapat dipakai.'), html`<p>${problem}</p>`) : ''}
       <input type="hidden" name="${P(r, 'go')}" value="1" form="${fid}">
       ${parts}
       <button type="submit" class="r-btn r-facets__apply" form="${fid}">${icon('search')} Terapkan</button>
@@ -215,12 +216,12 @@ function choice(type: 'checkbox' | 'radio', id: string, name: string, fid: strin
    return html`<label class="r-choice r-facet__option" for="${id}">
       <input type="${type}" id="${id}" name="${name}" value="${o.key}" form="${fid}"${attrIf('checked', o.selected)} data-facet="${facet}">
       <span class="r-facet__text">${o.text}</span>
-      <span class="r-facet__count">${o.count.toLocaleString('id-ID')}<span class="r-sr-only"> baris</span></span>
+      <span class="r-facet__count">${o.count.toLocaleString('id-ID')}<span class="r-sr-only"> ${T('baris')}</span></span>
    </label>`;
 }
 
 function facetError(f: FacetDef, e: Error): SafeHtml {
-   return html`<div class="r-facet">${alert('danger', `${f.label} tidak dapat dimuat.`, html`<p class="r-mono">${pgMessage(e)}</p>`)}</div>`;
+   return html`<div class="r-facet">${alert('danger', T('%0 tidak dapat dimuat.', f.label), html`<p class="r-mono">${pgMessage(e)}</p>`)}</div>`;
 }
 
 /** the type of a column of the query (to show dates and numbers the way they are read) */
@@ -231,7 +232,7 @@ async function columnType(c: View['ev']['c'], ctx: View['ctx'], source: string, 
 const NUMERIC = new Set([20, 21, 23, 26, 700, 701, 1700]);
 function shownValue(k: string, oid: number | null, format: string | null): string {
    if (format) return formatValue(k, format);
-   if (oid === 16) return k === 'true' ? 'Ya' : k === 'false' ? 'Tidak' : k;
+   if (oid === 16) return k === 'true' ? T('Ya') : k === 'false' ? T('Tidak') : k;
    if (oid === 1082) return formatValue(k, 'date');
    if (oid !== null && NUMERIC.has(oid)) return formatValue(k, 'number');
    return k;

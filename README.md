@@ -12,7 +12,7 @@ Clean-room: dibangun dari dokumentasi publik dan pengamatan perilaku, tanpa kode
 > Interactive Report. Semua 30 must-have terpenuhi; feature parity 81.2/100.
 > Sesudahnya: kelompok & total, sorot, ringkasan/grafik di Interactive Report, **faceted search**, **activity log**, dan
 > **collections** (`rpx_rt.collection_*`, padanan APEX_COLLECTION), dan **penanganan error** per aplikasi.
-> Belum ada: terjemahan teks bawaan engine, drag-drop tata letak ([daftar lengkap](docs/checkpoint-fase5.md#yang-belum-ada)).
+> Belum ada: theme per aplikasi, drag-drop tata letak ([daftar lengkap](docs/checkpoint-fase5.md#yang-belum-ada)).
 
 ## Mulai dari sini
 
@@ -158,6 +158,11 @@ npm run e2e              # tes browser (desktop 1440 px + mobile 390 px), dengan
 
 Tes e2e menjalankan server sendiri di port 8099 dengan database `rpx_e2e`. CI (`.github/workflows`) menjalankan semua
 langkah di atas plus instalasi Docker untuk setiap pull request.
+
+**Menambah teks bawaan di engine.** Tulis teks yang dibaca pengguna dalam bahasa Indonesia di dalam `T('...')` dari
+`src/engine/ui-text.ts` (di `rpx.js`: `T('...')` milik skrip itu), nilai dengan `%0`, `%1`: `T('Baris %0–%1', a, b)`.
+Lalu tambahkan bahasa Inggrisnya di `src/engine/ui-text-en.ts`. `test/ui-text.test.ts` gagal bila ada teks yang lupa
+diterjemahkan.
 
 ## Struktur
 

@@ -844,3 +844,22 @@ Yang belum: teks bawaan engine (tombol dan pesan pandawapex sendiri) dalam bahas
 
 Verifikasi: `npm test` 460/460 (+`test/i18n.test.ts` 14), e2e 210/210 (2 sengaja dilewati; +I18N-H1, I18N-H2, I18N-B1 × 2
 viewport), typecheck bersih. Screenshot `I18N-en-1440/390.png`, `I18N-builder-1440/390.png`. Parity 89.0 (dari 88.4).
+
+## Paket B tampilan sesi 3: teks bawaan pandawapex dalam bahasa Inggris (2026-12-23), done
+
+| bagian | isi |
+| --- | --- |
+| Cara kerja | `src/engine/ui-text.ts`: setiap teks bawaan ditulis dalam bahasa Indonesia di dalam `T('...')`, dan teks itu sekaligus kunci terjemahannya. Nilai diisi dengan `%0`, `%1`. Bahasa per permintaan disimpan di `AsyncLocalStorage` (hook `onRequest`), diisi `resolveApp` begitu aplikasi dan bahasa pengguna diketahui; di luar permintaan aplikasi (builder, CLI, tes) hasilnya bahasa Indonesia. Kata yang sama dengan dua padanan Inggris memakai konteks setelah `\|\|` yang tidak pernah tampil (`Kolom\|\|filter`); bentuk tunggal juga begitu (`%0 baris disimpan (%1).\|\|1`) |
+| Katalog | `src/engine/ui-text-en.ts`, ±370 teks: header (Keluar), login, halaman error, Interactive Report (toolbar, panel, chip, operator, agregat, warna, ringkasan, laporan tersimpan), grid, kartu/list, facet, item (placeholder tanggal `DD-MM-YYYY`, popup LOV, berkas), pesan validasi bawaan, pesan error engine, grafik |
+| Browser | `rpx.js` memakai `T` yang sama; server membaca kunci `T('...')` di `rpx.js` sekali saat mulai, lalu menaruh terjemahannya di halaman sebagai `<script type="application/json" id="rpx-ui">` (tidak dijalankan, aman untuk CSP) hanya bila halaman tidak berbahasa Indonesia |
+| Penggantian per aplikasi | `translations.en: { "Atur ulang": "Clear" }` mengganti teks bawaan untuk aplikasi itu |
+| Tetap Indonesia | toolbar developer, session state, log debug, Aktivitas, data dari tabel |
+| Lain-lain | label tombol SSO bawaan kini mengikuti bahasa; filter boolean menerima `yes`/`no` |
+
+Lebih sulit dari perkiraan: teks tersebar di 15 berkas engine dan `rpx.js`. Teks yang dibuat sekali saat modul dimuat
+(label operator, agregat, warna, bentuk ringkasan, pesan login) harus menjadi *getter* agar dibaca dalam bahasa
+permintaan. Tes katalog memeriksa setiap `T('...')` (juga kedua sisi `T(x ? 'a' : 'b')`) punya bahasa Inggris dengan
+`%n` yang sama, jadi teks baru yang lupa diterjemahkan langsung ketahuan.
+
+Verifikasi: `npm test` 470/470 (+`test/ui-text.test.ts` 10), e2e 212/212 (2 sengaja dilewati; +I18N-H3 × 2 viewport),
+typecheck bersih. Screenshot `I18N-en-1440/390.png` diperbarui. Parity 89.7 (dari 89.0).

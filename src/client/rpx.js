@@ -3,6 +3,10 @@
 // No inline handlers anywhere (CSP script-src 'self').
 (() => {
   'use strict';
+  // built-in texts: written in Indonesian and translated with the block the server puts in a page in another language
+  let UI = {};
+  try { const el = document.getElementById('rpx-ui'); if (el) UI = JSON.parse(el.textContent); } catch { UI = {}; }
+  const T = (s, ...a) => (Object.prototype.hasOwnProperty.call(UI, s) ? UI[s] : s.split('||')[0]).replace(/%(\d)/g, (m, n) => (n < a.length ? String(a[n]) : m));
   let submitting = false;
 
   document.addEventListener('click', (e) => {
@@ -78,7 +82,7 @@
       dlg.className = 'r-dialog';
       dlg.setAttribute('aria-labelledby', 'r-dlg-title');
       dlg.innerHTML = '<div class="r-dialog__header"><h2 class="r-dialog__title" id="r-dlg-title"></h2>'
-        + '<button type="button" class="r-btn r-btn--ghost r-btn--icon" aria-label="Tutup dialog" data-dlg-x>'
+        + '<button type="button" class="r-btn r-btn--ghost r-btn--icon" aria-label="' + T('Tutup dialog') + '" data-dlg-x>'
         + '<svg class="r-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>'
         + '<iframe class="r-dialog__frame"></iframe>';
       dlg.querySelector('[data-dlg-x]').addEventListener('click', close);
@@ -282,11 +286,11 @@
       if (!fresh || !document.contains(field)) throw new Error('cascade');
       field.replaceWith(fresh);
       document.dispatchEvent(new CustomEvent('rpx:field-replaced', { detail: fresh.getAttribute('data-item') }));
-      announce('Pilihan ' + labelText(fresh) + ' diperbarui.');
+      announce(T('Pilihan %0 diperbarui.', labelText(fresh)));
       cascadeFrom(fresh.getAttribute('data-item'), fresh);   // its value is now empty: its own children follow
     } catch {
       field.removeAttribute('aria-busy');
-      announce('Pilihan ' + labelText(field) + ' gagal dimuat ulang.');
+      announce(T('Pilihan %0 gagal dimuat ulang.', labelText(field)));
     }
   };
   document.addEventListener('change', (e) => {
@@ -338,7 +342,7 @@
       const st = lov.results.querySelector('[data-lov-status]');
       if (st) announce(st.textContent);
     } catch {
-      if (seq === lov.seq) lov.results.textContent = 'Daftar pilihan gagal dimuat. Coba lagi.';
+      if (seq === lov.seq) lov.results.textContent = T('Daftar pilihan gagal dimuat. Coba lagi.');
     } finally {
       if (seq === lov.seq) lov.results.removeAttribute('aria-busy');
     }
@@ -349,8 +353,8 @@
     dlg.className = 'r-dialog r-dialog--sm r-lov-dialog';
     dlg.setAttribute('aria-labelledby', 'r-lov-title');
     dlg.innerHTML = '<div class="r-dialog__header"><h2 class="r-dialog__title" id="r-lov-title"></h2>'
-      + '<button type="button" class="r-btn r-btn--ghost r-btn--icon" aria-label="Tutup" data-lov-x>' + X_SVG + '</button></div>'
-      + '<div class="r-dialog__body"><label class="r-label" for="r-lov-q">Cari</label>'
+      + '<button type="button" class="r-btn r-btn--ghost r-btn--icon" aria-label="' + T('Tutup') + '" data-lov-x>' + X_SVG + '</button></div>'
+      + '<div class="r-dialog__body"><label class="r-label" for="r-lov-q">' + T('Cari') + '</label>'
       + '<input type="search" class="r-input" id="r-lov-q" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="r-lov-list">'
       + '<div data-lov-results></div></div>';
     document.body.appendChild(dlg);
@@ -649,7 +653,7 @@
       document.dispatchEvent(new Event('rpx:region-replaced'));
     } catch {
       region.removeAttribute('aria-busy');
-      announce('Region gagal dimuat ulang.');
+      announce(T('Region gagal dimuat ulang.'));
     }
   };
   // a message for a failed server call, shown at the top of the form (replaced by the next call)
@@ -665,7 +669,7 @@
     body.className = 'r-alert__body';
     const title = document.createElement('p');
     title.className = 'r-alert__title';
-    title.textContent = 'Aksi tidak berhasil.';
+    title.textContent = T('Aksi tidak berhasil.');
     const detail = document.createElement('p');
     detail.textContent = text;
     body.append(title, detail);
@@ -707,7 +711,7 @@
       form.removeAttribute('aria-busy');
     }
     if (!res || !res.ok) {
-      daError(form, data.error || 'Server tidak dapat dihubungi. Coba lagi.');
+      daError(form, data.error || T('Server tidak dapat dihubungi. Coba lagi.'));
       // what the items to return still show belongs to an earlier call, not to what is on screen now: clear it
       for (const n of a.items_to_return || []) {
         if (controls(n).length) daSet(n, '');
@@ -815,7 +819,7 @@
   const gridShown = (col, v) => {
     if (v === undefined || v === null || v === '') return '';
     if (col.edit === 'select') { const o = (col.options || []).find((x) => x[0] === v); return o ? o[1] : v; }
-    if (col.edit === 'switch') return v === 'Y' ? 'Ya' : 'Tidak';
+    if (col.edit === 'switch') return v === 'Y' ? T('Ya') : T('Tidak');
     if (col.edit === 'date') { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v); return m ? m[3] + '-' + m[2] + '-' + m[1] : v; }
     if (col.edit === 'datetime') { const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2})/.exec(v); return m ? m[3] + '-' + m[2] + '-' + m[1] + ' ' + m[4] : v; }
     if ((col.format === 'number' || col.format === 'integer') && /^-?\d+(\.\d+)?$/.test(v)) {
@@ -827,7 +831,7 @@
   const gridCells = (tr) => [...tr.cells];
   const gridRows = (g) => [...g.table.tBodies[0].rows];
   const rowLabel = (g, tr) => {
-    if (tr.dataset.new) return 'baru ' + tr.dataset.new.slice(1);
+    if (tr.dataset.new) return T('baru %0', tr.dataset.new.slice(1));
     const pk = [...g.cols.values()].find((c) => c.pk);
     const cell = pk && tr.querySelector('td[data-col="' + pk.name + '"]');
     return cell ? cell.textContent.trim() : String(gridRows(g).indexOf(tr) + 1);
@@ -865,7 +869,7 @@
   const showCell = (g, td) => {
     const col = g.cols.get(td.dataset.col);
     const tr = td.parentElement;
-    if (col.pk && tr.dataset.new) { td.textContent = '(baru)'; return; }
+    if (col.pk && tr.dataset.new) { td.textContent = T('(baru)'); return; }
     td.textContent = gridShown(col, td.dataset.value);
   };
   const prepRow = (g, tr) => {
@@ -887,8 +891,8 @@
     b.className = 'r-btn r-btn--sm r-btn--ghost';
     b.setAttribute('data-grid-delete', '');
     b.tabIndex = -1;
-    b.textContent = 'Hapus';
-    b.setAttribute('aria-label', 'Hapus baris ' + rowLabel(g, tr));
+    b.textContent = T('Hapus');
+    b.setAttribute('aria-label', T('Hapus baris %0', rowLabel(g, tr)));
     act.appendChild(b);
   };
   const initGrids = () => {
@@ -947,7 +951,7 @@
     }
     if (col.max && 'maxLength' in input && input.tagName !== 'SELECT') input.maxLength = col.max;
     input.className = 'r-input r-grid__editor';
-    input.setAttribute('aria-label', col.label + ', baris ' + rowLabel(g, td.parentElement));
+    input.setAttribute('aria-label', T('%0, baris %1', col.label, rowLabel(g, td.parentElement)));
     if (col.required) input.setAttribute('aria-required', 'true');
     // a number column shown as id-ID is edited as id-ID too; the server reads "7.250.000" and "1.234,5"
     const idNum = col.edit === 'number' && (col.format === 'number' || col.format === 'integer');
@@ -1013,7 +1017,7 @@
     const firstEditable = [...tr.cells].find((td) => { const c = g.cols.get(td.dataset.col); return c && c.edit && c.edit !== 'switch'; });
     gridActive(g, firstEditable || tr.cells[0], true);
     if (firstEditable) startEdit(g, firstEditable);
-    announce('Baris baru ditambahkan di atas.');
+    announce(T('Baris baru ditambahkan di atas.'));
   };
   const toggleDelete = (g, tr) => {
     if (g.editing) endEdit(g, false, false);
@@ -1025,19 +1029,19 @@
       g.active = null;
       if (next) gridActive(g, next.cells[next.cells.length - 1], true);
       else { const add = g.root.querySelector('[data-grid-add]'); if (add) add.focus(); }
-      announce('Baris baru dibuang.');
+      announce(T('Baris baru dibuang.'));
     } else if (tr.dataset.deleted) {
       delete tr.dataset.deleted;
       tr.classList.remove('r-grid__row--deleted');
-      btn.textContent = 'Hapus';
-      btn.setAttribute('aria-label', 'Hapus baris ' + rowLabel(g, tr));
-      announce('Baris ' + rowLabel(g, tr) + ' batal dihapus.');
+      btn.textContent = T('Hapus');
+      btn.setAttribute('aria-label', T('Hapus baris %0', rowLabel(g, tr)));
+      announce(T('Baris %0 batal dihapus.', rowLabel(g, tr)));
     } else {
       tr.dataset.deleted = '1';
       tr.classList.add('r-grid__row--deleted');
-      btn.textContent = 'Batal hapus';
-      btn.setAttribute('aria-label', 'Batal hapus baris ' + rowLabel(g, tr));
-      announce('Baris ' + rowLabel(g, tr) + ' akan dihapus saat disimpan.');
+      btn.textContent = T('Batal hapus');
+      btn.setAttribute('aria-label', T('Batal hapus baris %0', rowLabel(g, tr)));
+      announce(T('Baris %0 akan dihapus saat disimpan.', rowLabel(g, tr)));
     }
     updateDirty(g);
   };
@@ -1078,7 +1082,7 @@
       const td = tr && (x.col ? tr.querySelector('td[data-col="' + x.col + '"]') : tr.cells[0]);
       const col = x.col && g.cols.get(x.col);
       const li = document.createElement('li');
-      const text = 'Baris ' + (tr ? rowLabel(g, tr) : '?') + (col ? ', ' + col.label : '') + ': ' + x.message;
+      const text = (col ? T('Baris %0, %1: %2', tr ? rowLabel(g, tr) : '?', col.label, x.message) : T('Baris %0: %1', tr ? rowLabel(g, tr) : '?', x.message));
       if (td) {
         td.setAttribute('aria-invalid', 'true');
         td.classList.add('r-grid__cell--error');
@@ -1133,14 +1137,14 @@
       g.root.removeAttribute('aria-busy');
     }
     if (!res || !res.ok) {
-      showProblems(g, data.error || 'Perubahan gagal disimpan. Periksa koneksi lalu coba lagi.', data.problems);
+      showProblems(g, data.error || T('Perubahan gagal disimpan. Periksa koneksi lalu coba lagi.'), data.problems);
       updateDirty(g);
       return;
     }
     const n = (data.inserted || 0) + (data.updated || 0) + (data.deleted || 0);
     // the grid's row processes may add their success message
-    const msg = n + ' baris disimpan' + ' (' + [data.inserted ? data.inserted + ' baru' : '', data.updated ? data.updated + ' diubah' : '',
-      data.deleted ? data.deleted + ' dihapus' : ''].filter(Boolean).join(', ') + ').' + (data.message ? ' ' + data.message : '');
+    const msg = T(n === 1 ? '%0 baris disimpan (%1).||1' : '%0 baris disimpan (%1).', n, [data.inserted ? T('%0 baru', data.inserted) : '', data.updated ? T('%0 diubah', data.updated) : '',
+      data.deleted ? T('%0 dihapus', data.deleted) : ''].filter(Boolean).join(', ')) + (data.message ? ' ' + data.message : '');
     const section = g.root.closest('section[id]');
     grids.delete(g.root);
     g.root.removeAttribute('data-grid-ready');
@@ -1175,7 +1179,7 @@
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('a[data-grid-dialog]');
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
-    if ([...grids.values()].some((x) => document.contains(x.root) && gridDirty(x)) && !window.confirm('Perubahan di grid belum disimpan dan akan hilang. Lanjutkan?')) {
+    if ([...grids.values()].some((x) => document.contains(x.root) && gridDirty(x)) && !window.confirm(T('Perubahan di grid belum disimpan dan akan hilang. Lanjutkan?'))) {
       e.preventDefault();
       e.stopImmediatePropagation();
     }
@@ -1189,7 +1193,7 @@
     if (del) { toggleDelete(g, del.closest('tr')); return; }
     const nav = e.target.closest('a[data-grid-nav], button[data-grid-nav]');
     // the link reloads the page: every grid on it loses its unsaved changes
-    if (nav && [...grids.values()].some((x) => document.contains(x.root) && gridDirty(x)) && !window.confirm('Perubahan di grid belum disimpan dan akan hilang. Lanjutkan?')) { e.preventDefault(); return; }
+    if (nav && [...grids.values()].some((x) => document.contains(x.root) && gridDirty(x)) && !window.confirm(T('Perubahan di grid belum disimpan dan akan hilang. Lanjutkan?'))) { e.preventDefault(); return; }
     const td = e.target.closest('[data-grid-table] tbody td');
     if (td && !td.contains(g.editing && g.editing.input)) {
       if (g.active === td && td.dataset.col) startEdit(g, td);
@@ -1255,7 +1259,7 @@
     const id = fid && fid.match(/^grid-(.+)-q$/);
     const root = id && document.querySelector('[data-grid="' + CSS.escape(id[1]) + '"]');
     const g = root && grids.get(root);
-    if (g && [...grids.values()].some((x) => document.contains(x.root) && gridDirty(x)) && !window.confirm('Perubahan di grid belum disimpan dan akan hilang. Lanjutkan?')) e.preventDefault();
+    if (g && [...grids.values()].some((x) => document.contains(x.root) && gridDirty(x)) && !window.confirm(T('Perubahan di grid belum disimpan dan akan hilang. Lanjutkan?'))) e.preventDefault();
   }, true);
   window.addEventListener('beforeunload', (e) => {
     for (const g of grids.values()) if (document.contains(g.root) && gridDirty(g)) { e.preventDefault(); e.returnValue = ''; return; }

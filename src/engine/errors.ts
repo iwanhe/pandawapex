@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type pg from 'pg';
 import { inSavepoint, pgMessage, runFunctionBody, type Ctx } from './usercode.ts';
+import { T } from './ui-text.ts';
 
 // Error handling per application (padanan APEX Error Handling Function), spec `error_handling:`.
 //
@@ -67,7 +68,7 @@ export async function userMessage(c: pg.PoolClient, ctx: Ctx, e: unknown, at: Er
       const ref = randomBytes(4).toString('hex').toUpperCase();
       console.error(`[rpx] ${ref} ${ctx.app.alias} halaman ${at.page} ${at.component}: ${raw}`);
       dbg?.log('error handling', `${at.component}: kode referensi ${ref}: ${raw}`);
-      return { text: `Data tidak dapat diproses. Sampaikan kode referensi ${ref} kepada pengelola aplikasi.`, by: 'hidden' };
+      return { text: T('Data tidak dapat diproses. Sampaikan kode referensi %0 kepada pengelola aplikasi.', ref), by: 'hidden' };
    }
    return { text: raw, by: 'database' };
 }
