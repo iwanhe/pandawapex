@@ -54,9 +54,182 @@ error_handling:
   function: |
     -- data yang masih dirujuk data lain (foreign key), di halaman mana pun
     if rpx_rt.error() ->> 'code' = '23503' then
-       return 'Data ini masih dipakai oleh data lain, jadi belum bisa dihapus atau diubah.';
+       return rpx_rt.msg('DATA_MASIH_DIPAKAI');   -- teks per bahasa di text_messages
     end if;
     return null;   -- selain itu: pesan bawaan
+
+# Terjemahan (Paket B): spec ditulis dalam bahasa Indonesia; pengguna bisa memilih ID atau EN di kanan atas.
+# Daftar teks yang belum diterjemahkan: npm run rpx -- app texts emp --ws demo --lang en
+languages:
+  primary: id
+  available:
+  - id
+  - en
+text_messages:
+  DATA_MASIH_DIPAKAI:
+    id: Data ini masih dipakai oleh data lain, jadi belum bisa dihapus atau diubah.
+    en: Other data still uses this record, so it cannot be deleted or changed yet.
+  BANTUAN:
+    id: Ada pertanyaan tentang aplikasi ini? Hubungi tim IT &COMPANY..
+    en: Questions about this application? Contact the &COMPANY. IT team.
+  SEJAK:
+    id: sejak %0
+    en: since %0
+  LIMA_TERLAMA:
+    id: 'Lima karyawan aktif yang paling lama bekerja:'
+    en: 'The five longest-serving active employees:'
+translations:
+  en:
+    # sama di kedua bahasa: diisi sama supaya tidak muncul lagi di daftar `app texts`
+    KCSI: KCSI
+    SQL: SQL
+    APEX: APEX
+    Data Karyawan: Employee Data
+    Halaman ini hanya untuk tim SDM.: This page is for the HR team only.
+    Hanya admin SDM yang boleh menghapus.: Only HR admins may delete.
+    Nama departemen sudah dipakai. Pakai nama lain.: This department name is already used. Choose another name.
+    Gaji harus lebih dari 0.: Salary must be more than 0.
+    Karyawan: Employees
+    Cari karyawan: Find employees
+    Direktori: Directory
+    Ringkasan: Summary
+    Mutasi: Transfer
+    Edit cepat: Quick edit
+    Departemen dan tim: Departments and teams
+    Usulan gaji: Salary proposals
+    Tentang aplikasi: About
+    Daftar karyawan: Employee list
+    Belum ada karyawan. Tambahkan dengan tombol "Tambah karyawan".: No employees yet. Add one with the "Add employee" button.
+    No.: No.
+    Nama: Name
+    Jabatan: Position
+    Departemen: Department
+    Tanggal masuk: Start date
+    Gaji (Rp): Salary (Rp)
+    Status: Status
+    Tambah karyawan: Add employee
+    Form karyawan: Employee form
+    Data karyawan: Employee details
+    Nama lengkap: Full name
+    '- Pilih departemen -': '- Choose a department -'
+    Ketik tanggal seperti 13-12-2026; tanda pisah muncul sendiri.: Type the date like 13-12-2026; the dashes appear by themselves.
+    Gaji per bulan (Rp): Monthly salary (Rp)
+    Boleh pakai titik ribuan, mis. 7.250.000.: Thousands separators are fine, e.g. 7.250.000.
+    Aktif: Active
+    Status kerja: Employment status
+    Tetap: Permanent
+    Kontrak: Contract
+    Magang: Intern
+    Keahlian: Skills
+    Gudang: Warehouse
+    K3: Safety (K3)
+    Foto: Photo
+    PNG atau JPG.: PNG or JPG.
+    Masa kerja: Years of service
+    Batal: Cancel
+    Hapus: Delete
+    Hapus data karyawan ini?: Delete this employee?
+    Simpan: Save
+    Tanggal masuk tidak boleh di masa depan.: The start date cannot be in the future.
+    Data karyawan &P2_NAMA. tersimpan.: Employee &P2_NAMA. saved.
+    Isi halaman: On this page
+    Tentang: About
+    ? '<p>Aplikasi contoh untuk &COMPANY.: daftar dan form karyawan.</p>
+    
+      <p>Anda masuk sebagai <strong>&APP_USER.</strong> sejak &AI_MASUK_SEJAK..</p>
+    
+      '
+    : '<p>Sample application for &COMPANY.: employee list and form.</p>
+    
+      <p>You are signed in as <strong>&APP_USER.</strong> since &AI_MASUK_SEJAK..</p>
+    
+      '
+    Cara memakai: How to use
+    ? "<ol>\n  <li>Buka <strong>Karyawan</strong> untuk mencari, mengurutkan, dan mengunduh data.</li>\n  <li>Klik nomor karyawan untuk mengubah datanya di dialog.</li>\n  <li><strong>Ringkasan</strong> menampilkan jumlah per departemen dan per jabatan.</li>\n</ol>\n"
+    : "<ol>\n  <li>Open <strong>Employees</strong> to search, sort and download the data.</li>\n  <li>Click an employee number to change the details in a dialog.</li>\n  <li><strong>Summary</strong> shows the numbers per department and per position.</li>\n</ol>\n"
+    Bantuan: Help
+    Mutasi karyawan: Employee transfer
+    Mutasi jabatan: Position transfer
+    Departemen asal: From department
+    '- Semua departemen -': '- All departments -'
+    Posisi saat ini: Current position
+    Departemen tujuan: To department
+    Jabatan baru: New position
+    '- Pilih jabatan -': '- Choose a position -'
+    Berlaku mulai: Effective from
+    Atasan langsung sudah menyetujui mutasi ini: The direct manager has approved this transfer
+    Kosongkan isian: Clear the form
+    Proses mutasi: Process transfer
+    Data tidak valid.: The data is not valid.
+    Tanggal berlaku tidak boleh sebelum hari ini.: The effective date cannot be before today.
+    Mutasi karyawan tercatat.: Transfer recorded.
+    Kosongkan semua isian tujuan mutasi?: Clear all the transfer fields?
+    Belum ada departemen.: No departments yet.
+    'Gaji per bulan: Rp #TOTAL_GAJI#': 'Monthly salaries: Rp #TOTAL_GAJI#'
+    '#JUMLAH# orang': '#JUMLAH# people'
+    Karyawan terbaru: Newest employees
+    'Masuk #TGL#': 'Joined #TGL#'
+    Pintasan: Shortcuts
+    Cari dan unduh data karyawan: Search and download employee data
+    Pindahkan karyawan ke departemen lain: Move an employee to another department
+    Rincian: Details
+    Per jabatan: By position
+    Jumlah: Count
+    Rata-rata gaji (Rp): Average salary (Rp)
+    Masa kerja terlama: Longest serving
+    Belum ada karyawan aktif.: No active employees yet.
+    Edit cepat karyawan: Quick edit employees
+    Gaji pokok (Rp): Base salary (Rp)
+    Riwayat perubahan: Change history
+    Belum ada perubahan dari grid ini.: No changes from this grid yet.
+    Waktu: Time
+    Perubahan: Change
+    Oleh: By
+    Nama ini sudah dipakai karyawan lain.: Another employee already has this name.
+    Manajer harus punya departemen.: A manager must have a department.
+    Lokasi: Location
+    Tim: Team
+    Nama departemen ini sudah dipakai.: This department name is already used.
+    Saring: Filter
+    Cari nama atau jabatan: Search name or position
+    Di bawah 7 juta: Under 7 million
+    7–10 juta: 7–10 million
+    10 juta ke atas: 10 million and over
+    Sebelum 2016: Before 2016
+    2021 dan sesudahnya: 2021 and later
+    Usulan kenaikan gaji: Salary increase proposals
+    Tambah usulan: Add a proposal
+    Kenaikan (%): Increase (%)
+    Antara 1 dan 50. Desimal boleh, mis. 7,5.: Between 1 and 50. Decimals are fine, e.g. 7,5.
+    Tambah ke daftar: Add to list
+    Hapus dari daftar: Remove from list
+    Daftar usulan (belum diajukan): Proposals (not submitted yet)
+    Belum ada usulan. Pilih karyawan dan kenaikannya, lalu Tambah ke daftar.: No proposals yet. Choose an employee and the increase, then Add to list.
+    Gaji sekarang (Rp): Current salary (Rp)
+    Gaji baru (Rp): New salary (Rp)
+    Tambahan (Rp): Increase (Rp)
+    Ajukan: Submit
+    Jumlah usulan: Number of proposals
+    Tambahan biaya per bulan (Rp): Extra cost per month (Rp)
+    Kosongkan daftar: Clear the list
+    Ajukan semua: Submit all
+    Usulan yang sudah diajukan: Submitted proposals
+    Belum ada usulan yang diajukan.: No proposals submitted yet.
+    Diajukan: Submitted
+    Gaji lama (Rp): Old salary (Rp)
+    Pilih karyawan dulu.: Choose an employee first.
+    Pilih karyawan yang usulannya dihapus.: Choose the employee whose proposal to remove.
+    Isi besar kenaikan.: Enter the increase.
+    Kenaikan harus antara 1 dan 50 persen.: The increase must be between 1 and 50 percent.
+    Daftar usulan masih kosong.: The proposal list is empty.
+    Usulan masuk ke daftar.: Proposal added to the list.
+    Usulan dihapus dari daftar.: Proposal removed from the list.
+    Daftar usulan dikosongkan.: Proposal list cleared.
+    Usulan gaji diajukan.: Salary proposals submitted.
+    Direktori karyawan: Employee directory
+    'Foto #NAMA#': 'Photo of #NAMA#'
+    Ubah: Edit
+    Usulkan gaji: Propose salary
 
 navigation:
   - { label: Karyawan, icon: users, page: 1 }
@@ -204,7 +377,7 @@ pages:
         type: static
         source:
           html: |
-            <p>Ada pertanyaan tentang aplikasi ini? Hubungi tim IT &COMPANY..</p>
+            <p>&APP_TEXT$BANTUAN.</p>
 
   - page: 4
     alias: mutasi
@@ -407,13 +580,13 @@ pages:
                r      record;
             begin
                for r in (select nama, tgl_masuk from karyawan where aktif order by tgl_masuk, empno limit 5) loop
-                  l_html := l_html || '<li><strong>' || rpx_rt.esc(r.nama) || '</strong>, sejak '
-                         || to_char(r.tgl_masuk, 'DD-MM-YYYY') || '</li>';
+                  l_html := l_html || '<li><strong>' || rpx_rt.esc(r.nama) || '</strong>, '
+                         || rpx_rt.esc(rpx_rt.msg('SEJAK', to_char(r.tgl_masuk, 'DD-MM-YYYY'))) || '</li>';
                end loop;
                if l_html = '' then
                   return null;
                end if;
-               return '<p>Lima karyawan aktif yang paling lama bekerja:</p><ol>' || l_html || '</ol>';
+               return '<p>' || rpx_rt.esc(rpx_rt.msg('LIMA_TERLAMA')) || '</p><ol>' || l_html || '</ol>';
             end;
 
   # Interactive Grid: ubah banyak karyawan sekaligus langsung di tabel

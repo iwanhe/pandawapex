@@ -1,4 +1,5 @@
 import { facetedSql, type FacetDef } from './facet-sql.ts';
+import { i18nOf, type I18n } from './i18n.ts';
 import type pg from 'pg';
 
 // In-memory application definition, loaded from rpx.* and cached per spec_hash.
@@ -132,6 +133,8 @@ export interface AppDef {
    sessionTimeoutSec: number; idleTimeoutSec: number;
    substitutions: Record<string, string>; pages: Map<number, PageDef>; pageAliases: Map<string, number>;
    itemsByName: Map<string, { item: ItemDef; page: number | null }>; nav: NavDef[];
+   /** languages and translations; lang = the language this copy is in (see i18n.ts localize) */
+   i18n: I18n; lang: string;
 }
 
 const cache = new Map<string, AppDef>();
@@ -345,5 +348,6 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
          hideDatabaseMessages: a.error_handling?.hide_database_messages === true,
       },
       computations: compQ.filter(x => !x.page_id).map(computation),
+      i18n: i18nOf(a.i18n), lang: i18nOf(a.i18n).primary,
    };
 }

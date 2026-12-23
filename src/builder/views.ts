@@ -304,6 +304,7 @@ export function appView(dev: DevSession, flash: Flash | null, a: AppDetail, page
   <div class="r-region__footer"><button type="submit" class="r-btn r-btn--danger">${icon('trash-2')} Hapus aplikasi</button></div>
 </form>`;
    const actions = html`<a class="r-btn" href="${base}/properties">${icon('settings')} Properti aplikasi</a>
+      <a class="r-btn" href="${base}/translations">${icon('languages')} Terjemahan</a>
       <a class="r-btn" href="${base}/activity">${icon('chart-column')} Aktivitas</a>
       <a class="r-btn" href="${base}/debug">${icon('search')} Log debug</a>
       <a class="r-btn" href="${base}/export" download>${icon('file-text')} Ekspor YAML</a>

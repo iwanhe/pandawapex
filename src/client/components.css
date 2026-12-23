@@ -687,3 +687,29 @@ body:has(.r-devbar) .r-main { padding-bottom: calc(2 * var(--r-control-h-md) + v
 /* builder: activity of an application */
 .r-act__error { max-width: 40ch; overflow-wrap: anywhere; color: var(--r-color-text-muted); font-size: var(--r-text-sm-size); }
 .r-field--check { align-self: end; padding-bottom: var(--r-space-3); }
+
+/* ---------- language switch (Paket B: translations) ---------- */
+.r-lang ul { display: flex; gap: var(--r-space-1); margin: 0; padding: 0; list-style: none; }
+.r-lang a {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--r-space-3);
+  border-radius: var(--r-radius-sm); font-size: var(--r-text-sm-size); font-weight: 600; text-decoration: none;
+  color: var(--r-color-nav-text-muted);
+}
+.r-lang a:hover { color: var(--r-color-nav-text); }
+.r-lang a[aria-current="true"] { color: var(--r-color-nav-text); background: var(--r-color-nav-active-bg); }
+.r-lang--login { margin: calc(-1 * var(--r-space-4)) 0 var(--r-space-5); }
+.r-lang--login ul { justify-content: flex-end; }
+.r-lang--login a { color: var(--r-color-text-muted); }
+.r-lang--login a:hover, .r-lang--login a[aria-current="true"] { color: var(--r-color-text); background: var(--r-color-surface-sunken); }
+
+/* ---------- builder: translations ---------- */
+.r-tr-intro ol { margin: 0; padding-left: var(--r-space-6); display: flex; flex-direction: column; gap: var(--r-space-3); }
+.r-tr-intro pre { margin: var(--r-space-3) 0 0; padding: var(--r-space-3) var(--r-space-4); background: var(--r-color-surface-sunken); border-radius: var(--r-radius-sm); }
+.r-tr-progress { margin: var(--r-space-4) 0 var(--r-space-3); }
+.r-meter { display: block; width: 100%; height: 8px; margin: 0 0 var(--r-space-4); border: 0; border-radius: var(--r-radius-pill); background: var(--r-color-surface-sunken); overflow: hidden; appearance: none; }
+.r-meter::-webkit-progress-bar { background: var(--r-color-surface-sunken); }
+.r-meter::-webkit-progress-value { background: var(--r-color-accent); }
+.r-meter::-moz-progress-bar { background: var(--r-color-accent); }
+.r-tr-table td { vertical-align: top; width: 50%; }
+.r-tr-source { display: block; white-space: pre-wrap; overflow-wrap: anywhere; padding-top: var(--r-space-2); }
+.r-tr-input { width: 100%; }

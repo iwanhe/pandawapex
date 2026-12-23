@@ -18,8 +18,10 @@ export default defineConfig({
       launchOptions: chrome ? { executablePath: chrome, args: ['--no-sandbox'] } : {},
    },
    projects: [
-      { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
-      { name: 'mobile', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
+      // locale id-ID: the users of these applications; the example app also offers English, which a browser asking for
+      // English would get by itself (e2e/i18n.spec.ts tests that on purpose)
+      { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, locale: 'id-ID' } },
+      { name: 'mobile', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, locale: 'id-ID' } },
    ],
    webServer: {
       command: 'node e2e/serve.ts',
