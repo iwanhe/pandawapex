@@ -1,0 +1,89 @@
+# Aplikasi uji untuk e2e/layout.spec.ts: Page Designer → Tata letak dan kunci halaman. Tes mengubah tata letaknya; halaman 1–2 untuk tata letak (lebar, sempit), 3–4 untuk kunci halaman.
+app: tata
+name: Uji tata letak
+parsing_schema: demo_app
+pages:
+  - page: 1
+    name: Dasbor uji 1
+    regions:
+      - static_id: ringkasan
+        title: Ringkasan
+        type: static
+        col_span: 8
+        source: { html: "<p>Ringkasan bulan ini.</p>" }
+      - static_id: pengumuman
+        title: Pengumuman
+        type: static
+        col_span: 4
+        new_row: false
+        source: { html: "<p>Tidak ada pengumuman.</p>" }
+      - static_id: saring
+        title: Saringan
+        type: static
+        items:
+          - { name: P1_NAMA, type: text, label: Nama, col_span: 6 }
+          - { name: P1_KOTA, type: text, label: Kota, col_span: 6 }
+          - { name: P1_CATATAN, type: textarea, label: Catatan }
+  - page: 2
+    name: Dasbor uji 2
+    regions:
+      - static_id: ringkasan
+        title: Ringkasan
+        type: static
+        col_span: 8
+        source: { html: "<p>Ringkasan bulan ini.</p>" }
+      - static_id: pengumuman
+        title: Pengumuman
+        type: static
+        col_span: 4
+        new_row: false
+        source: { html: "<p>Tidak ada pengumuman.</p>" }
+      - static_id: saring
+        title: Saringan
+        type: static
+        items:
+          - { name: P2_NAMA, type: text, label: Nama, col_span: 6 }
+          - { name: P2_KOTA, type: text, label: Kota, col_span: 6 }
+          - { name: P2_CATATAN, type: textarea, label: Catatan }
+  - page: 3
+    name: Dasbor uji 3
+    regions:
+      - static_id: ringkasan
+        title: Ringkasan
+        type: static
+        col_span: 8
+        source: { html: "<p>Ringkasan bulan ini.</p>" }
+      - static_id: pengumuman
+        title: Pengumuman
+        type: static
+        col_span: 4
+        new_row: false
+        source: { html: "<p>Tidak ada pengumuman.</p>" }
+      - static_id: saring
+        title: Saringan
+        type: static
+        items:
+          - { name: P3_NAMA, type: text, label: Nama, col_span: 6 }
+          - { name: P3_KOTA, type: text, label: Kota, col_span: 6 }
+          - { name: P3_CATATAN, type: textarea, label: Catatan }
+  - page: 4
+    name: Dasbor uji 4
+    regions:
+      - static_id: ringkasan
+        title: Ringkasan
+        type: static
+        col_span: 8
+        source: { html: "<p>Ringkasan bulan ini.</p>" }
+      - static_id: pengumuman
+        title: Pengumuman
+        type: static
+        col_span: 4
+        new_row: false
+        source: { html: "<p>Tidak ada pengumuman.</p>" }
+      - static_id: saring
+        title: Saringan
+        type: static
+        items:
+          - { name: P4_NAMA, type: text, label: Nama, col_span: 6 }
+          - { name: P4_KOTA, type: text, label: Kota, col_span: 6 }
+          - { name: P4_CATATAN, type: textarea, label: Catatan }

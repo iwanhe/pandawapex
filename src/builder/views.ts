@@ -8,7 +8,7 @@ import type { DevSession, Flash } from './session.ts';
 export interface AppRow {
    alias: string; name: string; version: string; parsingSchema: string; pages: number; changedAt: Date | null; changedBy: string | null;
 }
-export interface PageRow { no: number; name: string; title: string | null; alias: string | null; mode: string; regions: number; requiresAuth: boolean }
+export interface PageRow { no: number; name: string; title: string | null; alias: string | null; mode: string; regions: number; requiresAuth: boolean; lock?: { by: string; mine: boolean } | null }
 export interface VersionRow { id: string; importedAt: Date; importedBy: string; engineVersion: string; specHash: string; size: number }
 export interface AppDetail extends AppRow { homePage: number; authScheme: string }
 
@@ -252,7 +252,7 @@ export function appView(dev: DevSession, flash: Flash | null, a: AppDetail, page
      <thead><tr><th scope="col" class="r-num">No</th><th scope="col">Nama</th><th scope="col">Alias</th><th scope="col">Jenis</th><th scope="col" class="r-num">Region</th><th scope="col">Akses</th><th scope="col"><span class="r-sr-only">Aksi</span></th></tr></thead>
      <tbody>${pages.map(p => html`<tr>
        <td class="r-num">${p.no}</td>
-       <td><a class="r-cell-link" href="${base}/pages/${p.no}" aria-label="Ubah halaman ${p.no}: ${p.title ?? p.name}">${p.title ?? p.name}</a>${p.title && p.title !== p.name ? html` <span class="r-muted">(${p.name})</span>` : ''}${p.no === a.homePage ? html` <span class="r-badge">Beranda</span>` : ''}</td>
+       <td><a class="r-cell-link" href="${base}/pages/${p.no}" aria-label="Ubah halaman ${p.no}: ${p.title ?? p.name}">${p.title ?? p.name}</a>${p.title && p.title !== p.name ? html` <span class="r-muted">(${p.name})</span>` : ''}${p.no === a.homePage ? html` <span class="r-badge">Beranda</span>` : ''}${p.lock ? html` <span class="r-badge r-badge--${p.lock.mine ? 'info' : 'warning'}">${icon('lock')} ${p.lock.mine ? 'Dikunci Anda' : `Dikunci ${p.lock.by}`}</span>` : ''}</td>
        <td class="r-mono">${p.alias ?? ''}</td>
        <td>${MODE_LABEL[p.mode] ?? p.mode}</td>
        <td class="r-num">${p.regions}</td>

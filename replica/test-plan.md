@@ -831,3 +831,22 @@ Tes: `test/theme.test.ts` (unit + int, 15) dan `e2e/theme.spec.ts` (THEME-H1, TH
 
 Run: `npm test` 485/485, e2e 216/216 (2 sengaja dilewati), typecheck bersih. Bug baru: tidak ada. Temuan saat membangun: contoh tombol
 di pratinjau ikut terbaca sebagai tombol sungguhan (dua tombol **Simpan**); pratinjau kini `inert`.
+
+## Paket B builder: tata letak dan kunci halaman (2026-12-23)
+
+Tes: `test/layout.test.ts` (int, 5) dan `e2e/layout.spec.ts` (LAYOUT-H1, LOCK-H1; desktop + mobile). Contoh: emp halaman
+2, 5, 9, 10; aplikasi e2e `tata`.
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| LO-V1 | tampil | baris seperti runtime, lebar `n/12`, region tab di selector-nya, item di region, tombol yang tidak berlaku nonaktif, *Baris baru* tertekan untuk region pertama baris, form tersembunyi tanpa JS; tab di Page Designer | int | ✅ |
+| LO-O1 | tombol | sebelum/sesudah antarbaris, baris baru memecah/menggabung, lebar ±1 (12 tidak ditulis), langkah mustahil tidak menyimpan versi; item: urutan dan lebar, runtime mengikuti; fokus kembali ke tombol | int, e2e | ✅ |
+| LO-O2 | seret | seluruh tata letak sebagai JSON; region tab tetap ada; urutan dan `r-col-N` runtime mengikuti; fokus ke kotak yang dipindah | int, e2e | ✅ |
+| LO-N1 | negatif | region hilang, region tab di grid, ganda, lebar 13, kunci tak dikenal, item asing, baris kosong → 400; versi lama → pesan, tidak tersimpan; tanpa CSRF 403 | int | ✅ |
+| LOCK-1 | kunci | pemilik melihat *Dikunci Anda*; developer lain: peringatan, isian nonaktif, tanpa tambah/hapus, tata letak baca saja, lencana di beranda; simpan designer, tata letak, hapus halaman, impor spec → 422 dengan pesan kunci; halaman lain tetap bisa; pemilik tetap bisa; kunci milik orang lain tidak bisa diambil/dibuka developer biasa, bisa oleh administrator; kunci halaman yang tidak ada dibersihkan | int, e2e | ✅ |
+| LAYOUT-H1 | browser | tombol dengan Enter (fokus kembali), seret ke samping region lain, catatan baris > 12 kolom, ubah lebar dengan menarik tepi, Esc membatalkan; ponsel tanpa pegangan lebar; runtime mengikuti; axe | e2e | ✅ |
+| LOCK-H1 | browser | dua developer: kunci dengan catatan, yang lain baca saja (Simpan nonaktif, tanpa tombol tata letak), buka kunci, bisa mengubah lagi; axe | e2e | ✅ |
+
+Run: `npm test` 490/490, e2e 220/220 (2 sengaja dilewati), typecheck bersih. Bug baru: tidak ada. Temuan saat membangun:
+judul region tata letak sama dengan judul halaman (dua heading bernama sama); region kini berjudul *Region dan item*.
+

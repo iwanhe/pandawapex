@@ -881,3 +881,23 @@ saja. Formulir multipart (logo) belum punya isi saat pemeriksaan CSRF builder, j
 
 Verifikasi: `npm test` 485/485 (+`test/theme.test.ts` 15), e2e 216/216 (2 sengaja dilewati; +THEME-H1, THEME-H2 × 2 viewport, axe di mode gelap
 bersih), typecheck bersih. Screenshot `THEME-builder`, `THEME-app-dark`, `THEME-auto-dark` (1440/390). Parity 90.4 (dari 89.7).
+
+## Paket B builder: tata letak seret-dan-lebar, kunci halaman (2026-12-23), done
+
+| bagian | isi |
+| --- | --- |
+| Tata letak | `src/builder/layout.ts`: tab **Tata letak** (`/builder/apps/:alias/pages/:page/layout`) di samping **Properti**. Region tingkat atas dalam baris seperti `layout()` runtime (`new_row`, `col_span`, kelas `r-row`/`r-col-N` yang sama); region tab di dalam selector-nya; item region di dalam kotaknya (`r-form`). Model `{ rows, spans, items }`; `applyLayout` menulis urutan, `new_row` (pertama baris = bawaan), `col_span` (12 = tidak ditulis), urutan item; region tab tetap di indeksnya |
+| Tombol | satu form tersembunyi `layout-op`, setiap tombol `form=` + `name="op"`: `r:<sid>:prev/next/row/wider/narrower`, `i:<region>:<item>:prev/next/wider/narrower`. Langkah yang tidak bisa = tidak ada simpan. Redirect `?op=` → tombol yang sama `autofocus` |
+| Seret | `rpx.js`: pointer events (mouse, pen, sentuh) pada pegangan; tanda jatuh kiri/kanan kotak; celah antar baris (`data-layout-gap`, juga jarak antarbaris) = baris baru; tepi kanan = lebar, dibulatkan ke kolom baris itu; Esc membatalkan. Seluruh tata letak dikirim sebagai JSON (`layout`), server memeriksa isinya persis komponen halaman (400 bila tidak) |
+| Kunci | migrasi `0019` `rpx.page_locks` (aplikasi, nomor halaman, developer, catatan ≤ 200, waktu). `src/builder/locks.ts`: kunci/buka (pemilik atau administrator). Penegakan di `importText` builder: bila ada kunci developer lain, aplikasi diekspor sebelum dan sesudah impor dalam transaksi yang sama, halaman terkunci dibandingkan; berubah = `SpecError` (pesan menyebut pemilik, waktu, catatan), semua dibatalkan. Kunci halaman yang sudah tidak ada dihapus. Page Designer: peringatan, `fieldset disabled`, tanpa tombol tambah/hapus; beranda aplikasi: lencana *Dikunci* |
+| Contoh e2e | aplikasi `tata` (`e2e/layout-app.yaml`, 4 halaman) dan developer `budi` di `e2e/serve.ts` |
+
+Lebih sulit dari perkiraan: celah "baris baru" semula disisipkan saat mulai menyeret, sehingga seluruh kanvas bergeser
+dan titik jatuh meleset; kini celah selalu ada sebagai jarak antarbaris. Penegakan kunci tidak bisa membandingkan file
+yang diimpor dengan spec tersimpan (format dan nilai bawaan berbeda), jadi yang dibandingkan dua hasil ekspor. Baris yang
+lebarnya lebih dari 12 turun ke bawah di runtime; tata letak meniru itu dan memberi catatan. Yang belum: memindah item
+antar region, kunci yang berakhir sendiri.
+
+Verifikasi: `npm test` 490/490 (+`test/layout.test.ts` 5), e2e 220/220 (2 sengaja dilewati; +LAYOUT-H1, LOCK-H1 × 2
+viewport, axe bersih), typecheck bersih. Screenshot `LAYOUT-1440/390.png`, `LOCK-1440/390.png`. Parity 92.5 (dari 90.4).
+

@@ -1,5 +1,10 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Paket B builder (2026-12-23, tata letak dan kunci halaman):** feature parity **92.5** (dari 90.4), must-have **30/30**.
+> *Page Designer: layout grid drag-drop* `no` → `yes` (tab Tata letak: seret, ubah lebar, tombol keyboard) dan *Page locking
+> antar developer* `partial` → `yes` (kunci eksplisit, ditegakkan di semua simpan builder). Semua *should* selesai; sisa
+> hanya *could* (grafik lain, SQL Workshop, REST data source, SMTP, diff spec, plugin, importer/konverter, AI).
+
 > **Paket B tampilan sesi 4 (2026-12-23, theme per aplikasi):** feature parity **90.4** (dari 89.7), must-have **30/30**.
 > *Theme/template engine sendiri* `partial` → `yes`: warna utama, mode terang/gelap/ikuti perangkat, kepadatan, sudut,
 > navigasi, logo, dengan pemeriksaan kontras. Sisa *should*: drag-drop Page Designer, kunci halaman.
