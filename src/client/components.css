@@ -558,6 +558,46 @@ circle.r-chart-s6 { stroke: var(--r-chart-6); } rect.r-chart-s6 { fill: var(--r-
 circle.r-chart-s7 { stroke: var(--r-chart-7); } rect.r-chart-s7 { fill: var(--r-chart-7); }
 circle.r-chart-s8 { stroke: var(--r-chart-8); } rect.r-chart-s8 { fill: var(--r-chart-8); }
 circle.r-chart-other { stroke: var(--r-chart-other); } rect.r-chart-other { fill: var(--r-chart-other); }
+/* line, area, stacked bar (Paket C): an SVG stretched to the width, PLOT_H (200px) high; axis text is HTML around it */
+.r-chart-keys { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--r-space-2) var(--r-space-5); font-size: var(--r-text-sm-size); }
+.r-chart-keys li { display: flex; align-items: center; gap: var(--r-space-2); }
+.r-chart-key-line { stroke-width: 2px; stroke-linecap: round; }
+.r-chart-xy { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--r-space-3); }
+.r-chart-xy__unit { grid-column: 1 / -1; margin: 0 0 var(--r-space-3); font-size: var(--r-text-sm-size); color: var(--r-color-text-muted); }
+.r-chart-xy__y { display: flex; flex-direction: column-reverse; justify-content: space-between; height: 200px; text-align: right; font-size: 12px; color: var(--r-color-text-muted); font-variant-numeric: tabular-nums; }
+.r-chart-xy__y span { height: 0; line-height: 0; }
+.r-chart-xy__main { min-width: 0; }
+.r-chart-xy__plot { display: block; width: 100%; height: 200px; overflow: visible; }
+.r-chart-xy__x { display: flex; margin-top: var(--r-space-2); font-size: 12px; color: var(--r-color-text-muted); }
+/* a label breaks only at spaces; wider than its band, it spills evenly to both sides (the bands beside it are empty) */
+.r-chart-xy__tick { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; padding: 0 2px; text-align: center; line-height: 1.3; }
+.r-chart-grid { stroke: var(--r-color-border); stroke-width: 1px; }
+.r-chart-axis { stroke: var(--r-color-border-strong); stroke-width: 1px; }
+.r-chart-hit { fill: transparent; }
+.r-chart-hit:hover { fill: var(--r-color-surface-sunken); }
+.r-chart-marks, .r-chart-grid, .r-chart-axis { pointer-events: none; }
+.r-chart-line { fill: none; stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
+.r-chart-area { stroke: none; opacity: .12; }
+.r-chart-dot { stroke-width: 8px; stroke-linecap: round; }
+.r-chart-dot-ring { stroke: var(--r-color-surface); stroke-width: 12px; stroke-linecap: round; }
+.r-chart-col { stroke-width: 24px; stroke-linecap: butt; }
+.r-chart-col--thin { stroke-width: 10px; }
+g.r-chart-s1 .r-chart-line, g.r-chart-s1 .r-chart-dot, line.r-chart-s1, path.r-chart-s1 { stroke: var(--r-chart-1); } g.r-chart-s1 .r-chart-area { fill: var(--r-chart-1); }
+g.r-chart-s2 .r-chart-line, g.r-chart-s2 .r-chart-dot, line.r-chart-s2, path.r-chart-s2 { stroke: var(--r-chart-2); } g.r-chart-s2 .r-chart-area { fill: var(--r-chart-2); }
+g.r-chart-s3 .r-chart-line, g.r-chart-s3 .r-chart-dot, line.r-chart-s3, path.r-chart-s3 { stroke: var(--r-chart-3); } g.r-chart-s3 .r-chart-area { fill: var(--r-chart-3); }
+g.r-chart-s4 .r-chart-line, g.r-chart-s4 .r-chart-dot, line.r-chart-s4, path.r-chart-s4 { stroke: var(--r-chart-4); } g.r-chart-s4 .r-chart-area { fill: var(--r-chart-4); }
+g.r-chart-s5 .r-chart-line, g.r-chart-s5 .r-chart-dot, line.r-chart-s5, path.r-chart-s5 { stroke: var(--r-chart-5); } g.r-chart-s5 .r-chart-area { fill: var(--r-chart-5); }
+g.r-chart-s6 .r-chart-line, g.r-chart-s6 .r-chart-dot, line.r-chart-s6, path.r-chart-s6 { stroke: var(--r-chart-6); } g.r-chart-s6 .r-chart-area { fill: var(--r-chart-6); }
+g.r-chart-s7 .r-chart-line, g.r-chart-s7 .r-chart-dot, line.r-chart-s7, path.r-chart-s7 { stroke: var(--r-chart-7); } g.r-chart-s7 .r-chart-area { fill: var(--r-chart-7); }
+g.r-chart-s8 .r-chart-line, g.r-chart-s8 .r-chart-dot, line.r-chart-s8, path.r-chart-s8 { stroke: var(--r-chart-8); } g.r-chart-s8 .r-chart-area { fill: var(--r-chart-8); }
+@media (max-width: 639px) {
+   .r-chart-col { stroke-width: 14px; }
+   .r-chart-col--thin { stroke-width: 6px; }
+   .r-chart-xy__tick--odd { visibility: hidden; }
+}
+@media (forced-colors: active) {
+   .r-chart-line, .r-chart-dot, .r-chart-col { stroke: CanvasText; }
+}
 
 /* ---------- builder (B1) ---------- */
 .r-builder-stack { display: flex; flex-direction: column; gap: var(--r-grid-gap); }

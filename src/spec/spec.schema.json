@@ -511,13 +511,40 @@
           "required": [
             "type"
           ],
-          "description": "chart region: source.sql returns label, value",
+          "description": "chart region: source.sql returns label, value (bar, pie) or label, then one column per series (line, area, stacked_bar)",
           "properties": {
             "type": {
               "enum": [
                 "bar",
-                "pie"
+                "pie",
+                "line",
+                "area",
+                "stacked_bar"
               ]
+            },
+            "series": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "description": "line / area / stacked_bar: which value columns to draw, in this order, and their names (default: every column after the label, named as in the query)",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "column",
+                  "label"
+                ],
+                "properties": {
+                  "column": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
             },
             "format": {
               "enum": [

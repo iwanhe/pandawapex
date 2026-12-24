@@ -387,4 +387,11 @@ export const EN: Record<string, string> = {
    'Belum ada yang dipilih': 'Nothing selected',
    '%0 dipilih': '%0 selected',
    'Pilih %0': 'Select %0',
+   'kolom seri %0 tidak ada di query': 'series column %0 is not in the query',
+   'query perlu kolom label lalu minimal satu kolom nilai': 'the query needs a label column and then at least one value column',
+   'paling banyak %0 seri; gabungkan sisanya menjadi "Lainnya" di query': 'at most %0 series; fold the rest into "Other" in the query',
+   'Grafik garis': 'Line chart',
+   'Grafik area': 'Area chart',
+   'Grafik batang bertumpuk': 'Stacked bar chart',
+   '%0 %1: %2 seri (%3), %4 titik dari %5 sampai %6. Angkanya ada di tabel.': '%0 %1: %2 series (%3), %4 points from %5 to %6. The numbers are in the table.',
 };

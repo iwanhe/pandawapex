@@ -60,7 +60,7 @@ export interface RegionDef {
    columns: ColumnDef[]; items: ItemDef[]; buttons: ButtonDef[]; condition: Condition | null; authzId: string | null;
    /** interactive report sort until the user picks one */
    defaultSort: { col: string; dir: 'asc' | 'desc' } | null;
-   chart: { type: 'bar' | 'pie'; format?: string; value_label?: string } | null;
+   chart: { type: 'bar' | 'pie' | 'line' | 'area' | 'stacked_bar'; format?: string; value_label?: string; series?: { column: string; label: string }[] } | null;
    /** list / content_row / cards from SQL: text templates with #COLUMN# */
    display: DisplayDef | null;
    /** list region with fixed entries */

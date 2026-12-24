@@ -81,6 +81,9 @@ export const DARK: Record<string, string> = {
    'color-nav-bg': '#0b0e12', 'color-nav-active-bg': '#232a34', 'color-nav-text': '#eef1f5', 'color-nav-text-muted': '#a7b0bc',
    'shadow-region': '0 1px 2px rgba(0,0,0,.4)', 'shadow-pop': '0 8px 24px rgba(0,0,0,.5), 0 2px 6px rgba(0,0,0,.4)',
    'shadow-dialog': '0 24px 48px rgba(0,0,0,.6)',
+   // chart palette, the same eight hues stepped for the dark surface (all >= 3:1 on #171c23; worst adjacent CVD ΔE 10.1)
+   'chart-1': '#338ced', 'chart-2': '#e76624', 'chart-3': '#00a888', 'chart-4': '#d28e05',
+   'chart-5': '#e24d8b', 'chart-6': '#0aac23', 'chart-7': '#9887ef', 'chart-8': '#eb6263', 'chart-other': '#7d848e',
 };
 export const DEFAULT_ACCENT = '#2456c4';
 const DARK_ON_ACCENT = '#0b1220';

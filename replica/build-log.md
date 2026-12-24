@@ -930,3 +930,25 @@ hanya untuk baris di halaman yang tampil; pindah halaman membuang centang yang b
 Verifikasi: `npm test` 500/500 (+`test/selection.test.ts` 10; tes jumlah halaman emp disesuaikan karena halaman 11
 baru), e2e SEL-H1 dan SEL-N1 × 2 viewport, axe bersih, typecheck bersih. Screenshot `SEL-pilih-1440/390.png`,
 `SEL-kosong-1440/390.png`. Parity 93.2 (dari 92.5).
+
+## Paket C sesi 2: grafik garis, area, batang bertumpuk (2026-12-24), done
+
+| bagian | isi |
+| --- | --- |
+| Spec | `chart.type` kini juga `line`, `area`, `stacked_bar`. `chart.series: [{ column, label }]` (1–8, khusus tiga jenis itu; kolom ganda ditolak). Tanpa `series`: semua kolom sesudah label, nama dari query |
+| Gambar | `chart.ts` `xyFigure`: SVG `viewBox 0 0 1000 200` dengan `preserveAspectRatio="none"` dan tinggi CSS 200px, jadi satuan tegak = piksel. Garis 2px dan titik 8px tetap ukurannya lewat `vector-effect: non-scaling-stroke` (titik = garis nol panjang berujung bulat, dengan cincin 2px warna permukaan); batang = stroke tebal 24px (14px di ponsel, lebih tipis bila > 12 label), celah 2px antar bagian. Area = isi 12% warna seri di bawah garis. Teks sumbu berupa HTML di samping/bawah SVG supaya tidak ikut gepeng |
+| Sumbu | satu sumbu, `niceTicks` ±4 langkah dari nol (garis/area turun bila ada negatif); `format: integer` tanpa langkah pecahan; angka ≥ 10.000 diringkas (`20 jt`). Label bawah paling banyak ±8, di ponsel separuh bila lebih dari 4; label pindah baris hanya di spasi |
+| Interaksi | per label satu pita setinggi plot dengan `<title>` berisi semua seri; pita di bawah kursor diberi latar (CSS, tanpa skrip). Legenda HTML untuk ≥ 2 seri. `aria-label` ringkasan (jenis, judul, seri, rentang) dan tabel yang bisa digulir dengan keyboard |
+| Warna | delapan warna tetap; mode gelap: versi gelap yang sama di `theme.ts` (`--r-chart-1..8`), diperiksa validator palet: semua ≥ 3:1 di `#171c23`, CVD ΔE terburuk 10.1 |
+| Kesalahan | kolom `series` tidak ada, tidak ada kolom nilai, atau > 8 kolom nilai = pesan di region |
+| Builder | `chart` dipecah jadi isian terpisah, `chart.series` sebagai YAML dengan bantuan |
+| Contoh | emp halaman 12 **Grafik karyawan** (menu *Grafik*, ikon `chart-line` dari lucide-static 1.72.0): garis dua seri, area kumulatif gaji, batang bertumpuk per departemen menurut tahun masuk |
+
+Lebih sulit dari perkiraan: teks di SVG yang direntangkan ikut gepeng, jadi label sumbu dipindah ke HTML dan disejajarkan
+dengan flex (`space-between` untuk sumbu nilai, pita sama lebar untuk label). Sumbu bilangan bulat semula menampilkan
+`1, 1, 2, 2` (langkah 0,5 dibulatkan); kini langkah minimal 1. Garis grid menutupi pita hover sehingga hover tidak
+sampai; kini grid dan tanda tidak menangkap pointer.
+
+Verifikasi: `npm test` 511/511 (+`test/chart-xy.test.ts` 11; tes jumlah halaman emp disesuaikan karena halaman 12 baru),
+e2e CHART-H1 × 2 viewport, axe bersih, typecheck bersih. Screenshot `CHART-xy-1440/390.png`. Parity tetap 93.2 (fitur
+*could*, masih `partial`).

@@ -869,3 +869,22 @@ halaman 11.
 | SEL-N3 | negatif | pengguna tanpa grup SDM tidak bisa membuka halaman | int | ✅ |
 
 Bug baru: tidak ada.
+
+## Paket C sesi 2: grafik garis, area, batang bertumpuk (2026-12-24)
+
+Tes: `test/chart-xy.test.ts` (unit + int, 11) dan `e2e/chart-xy.spec.ts` (CHART-H1; desktop + mobile). Contoh: emp
+halaman 12.
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| CH-U1 | sumbu | tick bersih ±4 langkah, lewat nol, negatif, data datar, bilangan bulat tanpa 0,5 | unit | ✅ |
+| CH-U2 | garis | nilai kosong memutus garis (tanda `-` di tabel), sumbu di bawah nol, teks label di-escape, satu seri tanpa legenda | unit | ✅ |
+| CH-U3 | batang | satu bagian per nilai positif, negatif = nol di gambar tapi angka asli di tooltip, kolom Total, kunci persegi | unit | ✅ |
+| CH-U4 | padat | 30 label: titik hanya di akhir, 8 label bawah, batang tipis | unit | ✅ |
+| CH-S1 | spec | `series` di bar/pie ditolak, kolom ganda ditolak, lebih dari 8 ditolak; ekspor sama | int | ✅ |
+| CH-V1 | tampil | emp halaman 12: dua seri berurutan warna, legenda, 24 titik, ringkasan pembaca layar, tooltip per tahun, baris tabel; area tanpa legenda dengan sumbu `jt`; batang 7 bagian dan Total; bahasa Inggris | int | ✅ |
+| CH-N1 | negatif | kolom seri tidak ada, 9 kolom nilai → pesan di region, halaman tetap 200 | int | ✅ |
+| CHART-H1 | browser | tiga grafik bernama `img`, tinggi 200px, garis tetap 2px, tooltip 2019, hover memberi latar, tabel dibuka dengan Enter, tanpa geser horizontal; axe | e2e | ✅ |
+
+Bug baru: tidak ada. Temuan saat membangun: sumbu bulat `1, 1, 2, 2`; hover tertutup garis grid; label tahun terpotong
+di ponsel. Ketiganya diperbaiki sebelum PR.
