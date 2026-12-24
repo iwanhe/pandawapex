@@ -230,6 +230,19 @@ translations:
     'Foto #NAMA#': 'Photo of #NAMA#'
     Ubah: Edit
     Usulkan gaji: Propose salary
+    Pelatihan: Training
+    Peserta pelatihan: Training participants
+    '- Pilih pelatihan -': '- Choose a training -'
+    K3 dasar: Basic workplace safety
+    Excel lanjutan: Advanced Excel
+    Komunikasi asertif: Assertive communication
+    Daftarkan yang dipilih: Enroll the selected
+    Pilih peserta: Choose participants
+    Sudah terdaftar: Enrolled
+    Belum ada peserta.: No participants yet.
+    Peserta: Participant
+    'Centang minimal satu karyawan di "Pilih peserta".': 'Tick at least one employee in "Choose participants".'
+    Peserta pelatihan tercatat.: Training participants recorded.
 
 # Tampilan (theme): warna utama hijau toska, mengikuti mode terang/gelap perangkat, logo contoh (gambar buatan sendiri)
 theme:
@@ -248,6 +261,7 @@ navigation:
   - { label: Edit cepat, icon: table, page: 6, authorization: pengelola_sdm }
   - { label: Departemen dan tim, icon: building-2, page: 7, authorization: pengelola_sdm }
   - { label: Usulan gaji, icon: wallet, page: 9, authorization: pengelola_sdm }
+  - { label: Pelatihan, icon: clipboard-list, page: 11, authorization: pengelola_sdm }
   - { label: Tentang aplikasi, icon: info, page: 3 }
 
 pages:
@@ -949,3 +963,86 @@ pages:
           actions:
             - { label: Ubah, icon: pencil, link: { page: 2, items: { P2_EMPNO: "#EMPNO#" }, clear_cache: "2" }, authorization: pengelola_sdm }
             - { label: Usulkan gaji, icon: wallet, style: ghost, link: { page: 9, items: { P9_EMPNO: "#EMPNO#" } }, authorization: pengelola_sdm }
+
+  # Pilihan baris di content row: centang beberapa karyawan, lalu daftarkan sekaligus ke satu pelatihan
+  - page: 11
+    alias: pelatihan
+    name: Peserta pelatihan
+    authorization: pengelola_sdm
+    regions:
+      - static_id: pelatihan
+        title: Pelatihan
+        type: static
+        items:
+          - name: P11_PELATIHAN
+            type: select
+            label: Pelatihan
+            required: true
+            col_span: 6
+            lov:
+              static:
+                - { display: K3 dasar, return: K3 }
+                - { display: Excel lanjutan, return: EXCEL }
+                - { display: Komunikasi asertif, return: ASERTIF }
+            null_display: "- Pilih pelatihan -"
+          # kunci karyawan yang dicentang di region "Pilih peserta", dipisah titik dua (mis. 3:5:7)
+          - { name: P11_PILIH, type: hidden }
+        buttons:
+          - { name: DAFTAR, label: Daftarkan yang dipilih, hot: true }
+      - static_id: calon
+        title: Pilih peserta
+        type: content_row
+        col_span: 7
+        page_size: 5
+        empty_text: Belum ada karyawan aktif.
+        source:
+          sql: |
+            select k.empno, k.nama, coalesce(k.jabatan, '-') as jabatan, coalesce(d.nama, '-') as departemen
+                 , k.foto, k.foto_mime
+            from karyawan k
+            left join departemen d on d.deptno = k.deptno
+            where k.aktif
+            order by k.nama
+        display:
+          title: "#NAMA#"
+          subtitle: "#JABATAN# · #DEPARTEMEN#"
+          initials: "#NAMA#"
+          image: { column: FOTO, key: EMPNO, mime_column: FOTO_MIME, alt: "" }
+          search: [NAMA, JABATAN, DEPARTEMEN]
+          selection: { item: P11_PILIH, key: EMPNO }
+      - static_id: peserta
+        title: Sudah terdaftar
+        type: classic_report
+        col_span: 5
+        new_row: false
+        page_size: 10
+        empty_text: Belum ada peserta.
+        source:
+          sql: |
+            select case p.pelatihan when 'K3' then 'K3 dasar' when 'EXCEL' then 'Excel lanjutan' else 'Komunikasi asertif' end as pelatihan
+                 , k.nama
+            from peserta_pelatihan p
+            join karyawan k on k.empno = p.empno
+            order by p.pelatihan, k.nama
+        columns:
+          - { name: PELATIHAN, label: Pelatihan }
+          - { name: NAMA, label: Peserta }
+    validations:
+      - name: ada_yang_dipilih
+        type: not_null
+        item: P11_PILIH
+        when_button: DAFTAR
+        error_msg: Centang minimal satu karyawan di "Pilih peserta".
+    processes:
+      - name: daftarkan
+        type: plpgsql
+        when_button: DAFTAR
+        code: |
+          insert into peserta_pelatihan (pelatihan, empno, didaftar_oleh)
+          select :P11_PELATIHAN, x::int, rpx_rt.app_user()
+          from unnest(string_to_array(:P11_PILIH, ':')) as x
+          on conflict do nothing;
+          perform rpx_rt.set_item('P11_PILIH', null);
+        success_msg: Peserta pelatihan tercatat.
+    branches:
+      - { page: 11 }

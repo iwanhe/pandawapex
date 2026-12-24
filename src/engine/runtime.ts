@@ -6,7 +6,7 @@ import { connectUserCode, enterUserCode, leaveUserCode, quoteIdent, quoteQualifi
 import { Evaluator, runComputations } from './guard.ts';
 import { formatValue, renderInteractiveReport } from './ir.ts';
 import { renderChart } from './chart.ts';
-import { renderCollection } from './collection.ts';
+import { renderCollection, selectionProblem } from './collection.ts';
 import { applyFacets, renderFacets } from './facets.ts';
 import { isGridRowProcess, renderGrid } from './grid.ts';
 import { absentMeansEmpty, checkValue, itemsHtml, postedValue, REMOVE_FILE, shownText, typeChecks, uploadProblem } from './items.ts';
@@ -100,7 +100,8 @@ interface Rendered { items: Set<string>; buttons: Set<string>; das?: Set<string>
 function formStateMessage(page: PageDef, names: { i: string[]; b: string[]; d?: string[] }, protectedVals: Record<string, string | null>): string {
    return `fs|${page.no}|${JSON.stringify(names)}|${itemsMessage(page.no, protectedVals)}`;
 }
-const isProtectedHidden = (it: ItemDef) => it.type === 'hidden' && it.protection !== 'unrestricted';
+// a content row selection is changed by the user on purpose: its keys are checked against the query instead
+const isProtectedHidden = (it: ItemDef) => it.type === 'hidden' && it.protection !== 'unrestricted' && !it.selectionOf;
 
 function formState(ctx: Ctx, page: PageDef, rendered: Rendered): string {
    const names = { i: [...rendered.items].sort(), b: [...rendered.buttons].sort(), d: [...rendered.das ?? []].sort() };
@@ -920,6 +921,10 @@ async function validate(ev: Evaluator, page: PageDef, request: string, rendered:
          } else if (it.maxLength !== null && x !== null && [...x].length > it.maxLength) {
             // the browser's maxlength is only a hint (and counts UTF-16 units); the server counts characters
             errors.push({ item: it.name, message: T('%0 maksimal %1 karakter.', it.label ?? it.name, it.maxLength) });
+         } else if (it.selectionOf) {
+            const region = page.regions.find(r => r.staticId === it.selectionOf);
+            const problem = region ? await selectionProblem(c, ctx, region, x) : null;
+            if (problem) errors.push({ item: null, message: problem });
          } else if (it.type !== 'hidden' && it.type !== 'display_only') {
             // type of the value, and list items only accept values from their list
             const problem = await checkValue(c, ctx, it, x);

@@ -1356,6 +1356,30 @@
             "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
           },
           "description": "cards / content_row / list from SQL: columns the search box looks in (contains, any case)"
+        },
+        "selection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "item",
+            "key"
+          ],
+          "description": "content_row: a box per row; the keys of the ticked rows go into a hidden page item (several separated by ':')",
+          "properties": {
+            "item": {
+              "$ref": "#/definitions/itemName",
+              "description": "hidden item on this page that holds the selection; the content row shows it, not its own region"
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+              "description": "column that identifies the row (usually the primary key)"
+            },
+            "multiple": {
+              "type": "boolean",
+              "description": "true (default): check boxes, any number of rows; false: one row (radio buttons)"
+            }
+          }
         }
       }
     },

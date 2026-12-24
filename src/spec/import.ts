@@ -43,6 +43,8 @@ export interface DisplaySpec {
    image?: { column: string; key: string; mime_column?: string; alt?: string; position?: 'top' | 'start'; fit?: 'cover' | 'contain' };
    actions?: { label: string; link: Target; icon?: string; style?: 'normal' | 'primary' | 'ghost' | 'danger'; authorization?: string }[];
    search?: string[];
+   /** content_row: tick boxes whose row keys go into a hidden item */
+   selection?: { item: string; key: string; multiple?: boolean };
 }
 /** a fixed entry of a list region */
 export interface ListEntrySpec {
@@ -460,6 +462,23 @@ function checkSemantics(spec: AppSpec): void {
       checkFacets(spec, page, byId, itemPage, p);
       const onPage = new Map<string, ItemSpec>();
       for (const r of page.regions ?? []) for (const it of r.items ?? []) onPage.set(it.name, it);
+      // content row selection: a hidden item of this page, shown by the content row as boxes (one region per item)
+      const selectionItems = new Set<string>();
+      for (const r of page.regions ?? []) {
+         const sel = r.display?.selection;
+         if (!sel) continue;
+         const where = `page ${page.page} region ${r.static_id}`;
+         if (r.type !== 'content_row') { p.push(`${where}: display.selection applies to content_row`); continue; }
+         const it = onPage.get(sel.item);
+         if (!it) p.push(`${where}: display.selection.item ${sel.item} is not an item on page ${page.page}`);
+         else {
+            if (it.type !== 'hidden') p.push(`${where}: display.selection.item ${sel.item} must be a hidden item (the content row shows the boxes)`);
+            if (it.protection === 'restricted' || it.protection === 'checksum_session') p.push(`${where}: display.selection.item ${sel.item}: leave protection out (the user changes the selection; the keys are checked against the query)`);
+            if (it.source) p.push(`${where}: display.selection.item ${sel.item} cannot have a source column`);
+         }
+         if (selectionItems.has(sel.item)) p.push(`${where}: display.selection.item ${sel.item} is already the selection of another region`);
+         selectionItems.add(sel.item);
+      }
       for (const it of onPage.values()) {
          for (const parent of it.cascade ?? []) {
             if (parent === it.name) p.push(`item ${it.name}: cannot cascade from itself`);

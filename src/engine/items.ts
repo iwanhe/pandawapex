@@ -107,12 +107,12 @@ export async function lovMissing(c: pg.PoolClient, ctx: Ctx, it: ItemDef, vals: 
 // ---------------------------------------------------------------------------
 
 /** Items for which the browser sends nothing when no option is chosen (so "absent" means empty / off). */
-export const absentMeansEmpty = (it: ItemDef) => ['radio', 'checkbox', 'switch', 'checkbox_group'].includes(it.type);
+export const absentMeansEmpty = (it: ItemDef) => ['radio', 'checkbox', 'switch', 'checkbox_group'].includes(it.type) || !!it.selectionOf;
 
 /** Turn what the browser sent for an item into its session-state value. */
 export function postedValue(it: ItemDef, sent: unknown): string | null {
    const list = (Array.isArray(sent) ? sent : sent === undefined ? [] : [sent]).filter((x): x is string => typeof x === 'string');
-   if (it.type === 'checkbox_group') {
+   if (it.type === 'checkbox_group' || it.selectionOf) {
       const vals = list.flatMap(x => x.split(SEP)).filter(x => x !== '');
       return vals.length ? [...new Set(vals)].join(SEP) : null;
    }
@@ -248,6 +248,8 @@ export async function fieldHtml(v: View, it: ItemDef, bar = false): Promise<Safe
    if (!(await ev.allows(it))) return null;
    const stored = ctx.session.state.get(it.name) ?? null;
    const val = stored ?? '';
+   // a content row selection: its boxes are drawn by the content row (collection.ts), not here
+   if (it.selectionOf) return null;
    if (it.type !== 'hidden' && it.readOnly && (await ev.holds(it.readOnly))) {
       // not added to the rendered items: a value posted for it is ignored, the stored one stays
       const col = bar ? '' : ` r-col-${it.colSpan}`;
