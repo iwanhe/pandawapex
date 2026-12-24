@@ -628,7 +628,7 @@
         "saved_reports": {
           "type": "object",
           "additionalProperties": false,
-          "description": "interactive_report: who may save report settings (search, filters, sort, columns). private defaults to true (any signed-in user), public to false",
+          "description": "interactive_report and interactive_grid: who may save report settings (search, filters, sort, columns, totals). private defaults to true (any signed-in user), public to false",
           "properties": {
             "private": {
               "$ref": "#/definitions/gridOperation"

@@ -2,7 +2,9 @@ import type pg from 'pg';
 import { createHash } from 'node:crypto';
 import { connectUserCode, quoteIdent, quoteQualified, toText, enterUserCode } from './db.ts';
 import { html, raw, type SafeHtml } from './html.ts';
-import { applyParams, buildQuery, describe, formatValue, P, readState, stateKey, type Col, type IrState } from './ir.ts';
+import { aggregateQuery, AGGS, aggValue, applyParams, buildQuery, conditionText, describe, downloadUrl, filterPanel, formatValue, grouping,
+   irState, okMessageKey, P, stateKey, type Col, type IrState } from './ir.ts';
+import { columnPanel, listReports, reportPanel, reportRights, type SavedReport } from './saved-report.ts';
 import { checkValue, lovOptions, numberFromId } from './items.ts';
 import type { GridOp, ItemDef, PageDef, ProcessDef, RegionDef } from './model.ts';
 import { translateBinds, wrapDoBlock } from './bind.ts';
@@ -26,6 +28,12 @@ import { T } from './ui-text.ts';
 //   can be changed, and a row someone else changed meanwhile is refused instead of overwritten);
 // - the page's validations for the grid run once per new or changed row, with the row's columns as binds;
 // - nothing is saved unless every row is fine.
+//
+// The toolbar offers what an interactive report does, minus what does not fit an editable table (Paket C): Filter,
+// Kolom (the key and required columns always stay), Total (aggregates over every row the search and filters keep, on the
+// last page), Laporan (saved reports, same table and rights as a report: saved_reports), and CSV/Excel downloads. Columns
+// with a list of values are left out of Filter and Total: their cells show names but hold codes. The state lives in the
+// same session key as a report's; control breaks, highlights and summaries are not offered and are ignored.
 
 export const GRID_TYPES = new Set(['text', 'textarea', 'number', 'date', 'datetime', 'select', 'switch', 'display_only']);
 
@@ -109,7 +117,22 @@ export function gridSaveUrl(ctx: Ctx, pageNo: number, r: RegionDef): string {
 }
 
 // --- loading: the rows a grid shows (shared by a master grid and its details, once per page view) -------------
-interface Loaded { cols: GridCol[]; st: IrState; rows: (string | null)[][]; hasMore: boolean; master: Selection | null }
+interface Loaded {
+   cols: GridCol[]; st: IrState; rows: (string | null)[][]; hasMore: boolean; master: Selection | null;
+   /** the aggregates over every row kept by search, filters and the master row (last page only), and what went wrong */
+   totals: (string | null)[] | null; problem: string | null; done: string | null; reports: SavedReport[];
+}
+/** a grid's key and required columns: always shown (and so always sent with a new row) */
+const fixedCol = (col: GridCol) => col.isPk || !!(col.editType && col.edit?.required);
+/** the columns shown: those not hidden by the spec, less those the user switched off in Kolom */
+export function gridShown(cols: GridCol[], st: IrState): GridCol[] {
+   const visible = cols.filter(c => !c.hidden);
+   if (!st.cols) return visible;
+   const chosen = new Set(st.cols);
+   return visible.filter(c => fixedCol(c) || chosen.has(c.name));
+}
+/** what Filter and Total offer: shown columns, except a list of values (the cell shows a name, the column holds a code) */
+const filterableCols = (cols: GridCol[]) => cols.filter(c => c.editType !== 'select');
 /** a detail grid's master: its region, the selected row's key (null = nothing to select) and a label for that row */
 interface Selection { region: RegionDef; pk: string | null; label: string | null }
 type Load = { ok: true; value: Loaded } | { ok: false; error: SafeHtml };
@@ -160,11 +183,31 @@ async function loadUncached(v: View, r: RegionDef): Promise<Load> {
    const cols = desc.value;
    const report = asReport(r);
 
-   // search / sort / page: the interactive report's commands and session state
-   const applied = applyParams(report, cols, readState(ctx, report), v.rs.query ?? {});
+   // search / sort / filter / columns / aggregates / page / saved report: the interactive report's commands and state
+   const reports = await listReports(ctx, r);
+   const applied = applyParams(report, cols, await irState(ctx, report, reports), v.rs.query ?? {}, reports);
    if (Object.keys(v.rs.query ?? {}).some(k => k.startsWith(`${r.staticId}__`))) v.rs.irParamsApplied = true;
-   const st: IrState = applied.state;
+   // not offered on a grid: control breaks, highlights, summaries (a saved report or a typed URL may still carry them)
+   const st: IrState = { ...applied.state, breaks: [], highlights: [], summary: null };
    let changed = applied.changed;
+   // a problem found while applying a command survives the redirect to the clean URL; a report action's message too
+   const msgKey = `__irmsg_${r.staticId}`;
+   let problem = applied.problem;
+   if (problem && v.rs.irParamsApplied) { ctx.session.state.set(msgKey, problem); v.changes[msgKey] = problem; }
+   else if (!problem && ctx.session.state.get(msgKey)) {
+      problem = ctx.session.state.get(msgKey)!;
+      ctx.session.state.delete(msgKey);
+      v.changes[msgKey] = null;
+   }
+   const done = ctx.session.state.get(okMessageKey(r)) ?? null;
+   if (done) { ctx.session.state.delete(okMessageKey(r)); v.changes[okMessageKey(r)] = null; }
+   // a filter or aggregate on a list-of-values column is not offered; one carried in anyway is dropped
+   const lov = new Set(cols.filter(c => !filterableCols([c]).length).map(c => c.name));
+   if (st.filters.some(f => lov.has(f.col)) || st.aggs.some(a => lov.has(a.col))) {
+      st.filters = st.filters.filter(f => !lov.has(f.col));
+      st.aggs = st.aggs.filter(a => !lov.has(a.col));
+      changed = true;
+   }
 
    // a detail grid: only the rows of the selected master row, from its first page when that row changes
    const sel = await selection(v, r);
@@ -181,16 +224,76 @@ async function loadUncached(v: View, r: RegionDef): Promise<Load> {
       ctx.session.state.set(stateKey(r), JSON.stringify(st));
       v.changes[stateKey(r)] = JSON.stringify(st);
    }
-   if (master && master.pk === null) return { ok: true, value: { cols, st, rows: [], hasMore: false, master } };
+   const empty = { totals: null, problem, done, reports };
+   if (master && master.pk === null) return { ok: true, value: { cols, st, rows: [], hasMore: false, master, ...empty } };
 
    const size = r.pageSize;
-   const query = master ? { ...st, filters: [...st.filters, { col: r.master!.column, op: 'eq', val: master.pk }] } : st;
-   const { sql, params } = buildQuery(ctx, report, cols, query, size + 1, (st.page - 1) * size);
-   const res = await inSavepoint(c, () => c.query({ text: sql, values: params, rowMode: 'array' }));
+   const withMaster = (s: IrState) => master ? { ...s, filters: [...s.filters, { col: r.master!.column, op: 'eq', val: master.pk }] } : s;
+   const run = (s: IrState) => {
+      const { sql, params } = buildQuery(ctx, report, cols, withMaster(s), size + 1, (s.page - 1) * size);
+      return inSavepoint(c, () => c.query({ text: sql, values: params, rowMode: 'array' }));
+   };
+   let res = await run(st);
+   if (!res.ok && st.filters.length) {
+      // a saved filter that no longer fits the data: drop the filters, keep the grid usable
+      problem = T('Filter tidak dapat diterapkan dan dilepas: %0', pgMessage(res.error));
+      st.filters = [];
+      st.page = 1;
+      ctx.session.state.set(stateKey(r), JSON.stringify(st));
+      v.changes[stateKey(r)] = JSON.stringify(st);
+      res = await run(st);
+   }
    if (!res.ok) return failed(pgMessage(res.error));
    const idx = new Map(res.value.fields.map((f, i) => [f.name, i]));
    const rows = res.value.rows.slice(0, size).map(arr => cols.map(col => toText(arr[idx.get(col.field)!])));
-   return { ok: true, value: { cols, st, rows, hasMore: res.value.rows.length > size, master } };
+   const hasMore = res.value.rows.length > size;
+   // Total: over every row kept, once the last page is shown (as in a report)
+   let totals: (string | null)[] | null = null;
+   if (!hasMore && grouping(cols, st).aggs.length) {
+      const q = aggregateQuery(ctx, report, cols, withMaster(st), null);
+      const a = await inSavepoint(c, () => c.query({ text: q.sql, values: q.params, rowMode: 'array' }));
+      if (a.ok) totals = (a.value.rows[0] as unknown[]).map(toText);
+      else problem = T('Agregat tidak dapat dihitung: %0', pgMessage(a.error));
+   }
+   return { ok: true, value: { cols, st, rows, hasMore, master, totals, problem, done, reports } };
+}
+
+/**
+ * The rows of a grid for CSV/Excel: what the user sees in it (search, filters, sort, the columns shown, the master row
+ * the detail grid last showed), every page, up to the region's download limit. A list-of-values cell is its name.
+ */
+export async function gridDownloadRows(c: pg.PoolClient, ctx: Ctx, ev: { allows(r: RegionDef): Promise<boolean> }, page: { regions: RegionDef[] }, r: RegionDef):
+      Promise<{ cols: { name: string; label: string; numeric: boolean }[]; rows: (string | null)[][]; truncated: boolean }> {
+   const cols = await gridColumns(c, ctx, r);
+   const report = asReport(r);
+   const stored = await irState(ctx, report, await listReports(ctx, r));
+   const st: IrState = { ...stored, breaks: [], highlights: [], summary: null };
+   const shown = gridShown(cols, st);
+   const out = (rows: (string | null)[][], truncated: boolean) =>
+      ({ cols: shown.map(col => ({ name: col.name, label: col.label, numeric: isNum(col) })), rows, truncated });
+   let query = st;
+   if (r.master) {
+      // a detail grid: the rows of the master row it showed last; none when its master is not open to this user
+      const m = page.regions.find(x => x.staticId === r.master!.region && x.type === 'interactive_grid');
+      const pk = ctx.session.state.get(shownMasterKey(r)) ?? null;
+      if (!m || !(await ev.allows(m)) || pk === null) return out([], false);
+      query = { ...st, filters: [...st.filters, { col: r.master.column, op: 'eq', val: pk }] };
+   }
+   const { sql, params } = buildQuery(ctx, report, cols, query, r.maxDownloadRows + 1, 0);
+   const res = await c.query({ text: sql, values: params, rowMode: 'array' });
+   const options = new Map<string, Map<string, string>>();
+   for (const col of shown) {
+      if (col.editType !== 'select' || !col.item) continue;
+      const o = await lovOptions(c, ctx, col.item);
+      if (o instanceof Error) throw o;
+      options.set(col.name, new Map(o.map(x => [x.ret, x.display])));
+   }
+   const idx = new Map(res.fields.map((f, i) => [f.name, i]));
+   const rows = res.rows.slice(0, r.maxDownloadRows).map(arr => shown.map(col => {
+      const x = toText(arr[idx.get(col.field)!]);
+      return x !== null && col.editType === 'select' ? options.get(col.name)?.get(x) ?? x : x;
+   }));
+   return out(rows, res.rows.length > r.maxDownloadRows);
 }
 
 export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
@@ -198,8 +301,9 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
    const c = ev.c;
    const load = await loadGrid(v, r);
    if (!load.ok) return load.error;
-   const { cols, st, rows, hasMore, master } = load.value;
-   const visible = cols.filter(col => !col.hidden);
+   const { cols, st, rows, hasMore, master, totals, problem, done, reports } = load.value;
+   const visible = gridShown(cols, st);
+   const allVisible = cols.filter(col => !col.hidden);
 
    // the lists of select cells, once per column
    const options = new Map<string, Map<string, string>>();
@@ -232,19 +336,74 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
 
    const base = pageUrl(ctx, page.no);
    const url = (q: Record<string, string>) => pageUrl(ctx, page.no, {}, '', Object.fromEntries(Object.entries(q).map(([k, x]) => [P(r, k), x]))) + `#${r.staticId}`;
-   const formId = `grid-${r.staticId}-q`;
-   v.extraForms.push(html`<form id="${formId}" method="get" action="${base}#${r.staticId}"></form>`);
+   const formId = `grid-${r.staticId}-q`, filterFormId = `ir-${r.staticId}-f`, aggFormId = `ir-${r.staticId}-agg`;
+   v.extraForms.push(html`<form id="${formId}" method="get" action="${base}#${r.staticId}" data-grid-form></form>
+      <form id="${filterFormId}" method="get" action="${base}#${r.staticId}" data-grid-form></form>
+      <form id="${aggFormId}" method="get" action="${base}#${r.staticId}" data-grid-form></form>`);
    const title = r.title ?? r.staticId;
+   // Actions: Filter, Kolom, Total, Laporan (as a report has them), then the downloads
+   const Pr = (k: string) => P(r, k);
+   const filterable = filterableCols(visible);
+   const colChooser = columnPanel(r, allVisible, new Set(visible.map(col => col.name)), base, Pr, true,
+      new Set(allVisible.filter(fixedCol).map(col => col.name)));
+   v.extraForms.push(colChooser.forms);
+   const rights = await reportRights(ev, ctx, r);
+   const showReports = rights.savePrivate || rights.savePublic || rights.dev || reports.some(x => x.kind !== 'primary');
+   const reportUi = showReports ? reportPanel(ctx, r, st, reports, rights, base, Pr, true) : null;
+   if (reportUi) v.extraForms.push(reportUi.forms);
+   const current = st.report ? reports.find(x => x.id === st.report) ?? null : null;
+   const aggs = grouping(cols, st).aggs;
+   const aggregable = filterable.filter(col => Object.values(AGGS).some(f => f.kinds.includes(col.kind)));
+   const totalPanel = html`<details class="r-ir-filter">
+        <summary class="r-btn">${icon('sigma')} ${T('Total')}</summary>
+        <div class="r-ir-filter__panel">
+          <div class="r-field"><label class="r-label" for="${aggFormId}-f">${T('Fungsi')}</label>
+            <select class="r-input" id="${aggFormId}-f" name="${P(r, 'af')}" form="${aggFormId}">${Object.entries(AGGS).map(([k, f]) => html`<option value="${k}">${f.label}</option>`)}</select></div>
+          <div class="r-field"><label class="r-label" for="${aggFormId}-c">${T('Hitung dari')}</label>
+            <select class="r-input" id="${aggFormId}-c" name="${P(r, 'ag')}" form="${aggFormId}">${aggregable.map(col => html`<option value="${col.name}">${col.label}</option>`)}</select></div>
+          <p class="r-ir-panel__note">${T('Total dihitung dari semua baris yang lolos pencarian dan filter, tampil di bawah tabel pada halaman terakhir.')}</p>
+          <button type="submit" class="r-btn r-btn--primary" form="${aggFormId}">${T('Hitung')}</button>
+        </div>
+      </details>`;
+   const chip = (text: SafeHtml | string, q: Record<string, string>, label: string) =>
+      html`<span class="r-chip">${text} <a href="${url(q)}" data-grid-nav aria-label="${label}">${icon('x')}</a></span>`;
+   const chips: SafeHtml[] = [];
+   if (current) chips.push(html`<span class="r-chip r-chip--report">${icon('save')} ${T('Laporan: %0', current.name)}</span>`);
+   if (st.cols && visible.length < allVisible.length) chips.push(chip(T('Kolom: %0 dari %1', visible.length, allVisible.length), { cols: 'all' }, T('Tampilkan semua kolom')));
+   aggs.forEach(a => {
+      const text = `${AGGS[a.fn]!.label} ${a.c.label}`;
+      chips.push(chip(text, { ra: String(st.aggs.findIndex(x => x.col === a.col && x.fn === a.fn)) }, T('Hapus %0', text)));
+   });
+   if (st.q.trim()) chips.push(chip(T('Cari: “%0”', st.q), { rf: '-1' }, T('Hapus pencarian %0', st.q)));
+   st.filters.forEach((f, i) => { const text = conditionText(cols, f); chips.push(chip(text, { rf: String(i) }, T('Hapus filter %0', text))); });
+   const changedSort = JSON.stringify(st.sort) !== JSON.stringify(r.defaultSort);
    const toolbar = html`<div class="r-ir-toolbar r-grid__toolbar">
       <label class="r-search"><span class="r-sr-only">${T('Cari di %0', title)}</span>${icon('search')}
-        <input class="r-input" type="search" name="${P(r, 'q')}" value="${st.q}" form="${formId}" placeholder="${T('Cari…')}" data-grid-nav></label>
-      <button type="submit" class="r-btn" form="${formId}" data-grid-nav>${T('Cari')}</button>
-      ${st.q.trim() || JSON.stringify(st.sort) !== JSON.stringify(r.defaultSort) ? html`<a class="r-btn r-btn--ghost" href="${url({ reset: '1' })}" data-grid-nav>${T('Atur ulang')}</a>` : ''}
+        <input class="r-input" type="search" name="${P(r, 'q')}" value="${st.q}" form="${formId}" placeholder="${T('Cari…')}"></label>
+      <button type="submit" class="r-btn" form="${formId}">${T('Cari')}</button>
+      ${filterable.length ? filterPanel(r, filterable, filterFormId) : ''}
+      ${colChooser.panel}
+      ${aggregable.length ? totalPanel : ''}
+      ${reportUi ? reportUi.panel : ''}
+      ${chips.length || changedSort ? html`<a class="r-btn r-btn--ghost" href="${url({ reset: '1' })}" data-grid-nav>${T('Atur ulang')}</a>` : ''}
+      <a class="r-btn r-btn--ghost" href="${downloadUrl(ctx, page.no, r, 'csv')}" download>${icon('download')} CSV</a>
+      <a class="r-btn r-btn--ghost" href="${downloadUrl(ctx, page.no, r, 'xlsx')}" download>${icon('download')} Excel</a>
       ${editable ? html`<div class="r-ir-toolbar__end" data-grid-edit-tools hidden>
         ${ops.insert ? html`<button type="button" class="r-btn" data-grid-add>${icon('plus')} ${T('Tambah baris')}</button>` : ''}
         <button type="button" class="r-btn r-btn--primary" data-grid-save disabled>${T('Simpan')}</button>
       </div>` : ''}
-   </div>`;
+   </div>
+   ${problem ? html`<div class="r-ir-problem">${alert('warning', problem)}</div>` : ''}
+   ${done ? html`<div class="r-ir-problem">${alert('success', done)}</div>` : ''}
+   ${chips.length ? html`<div class="r-chips" aria-label="${T('Filter aktif')}">${chips}</div>` : ''}`;
+   // Total: one row under the rows, each column with its aggregates (as a report's total row)
+   const foot = totals && rows.length ? html`<tfoot><tr class="r-table__agg">${visible.map((col, ci) => {
+      const lines = aggs.flatMap((a, ai) => a.col === col.name
+         ? [html`<span class="r-agg"><span class="r-agg__fn">${AGGS[a.fn]!.label}</span> ${aggValue(totals[ai] ?? null, a.fn, col)}</span>`] : []);
+      const cls = raw(` class="${isNum(col) ? 'r-num ' : ''}r-table__agg-cell"`);
+      const inner = html`${ci === 0 ? html`<span class="r-agg__row">${T('Total')}</span>` : ''}${lines}`;
+      return ci === 0 ? html`<th scope="row"${cls}>${inner}</th>` : html`<td${cls}>${inner}</td>`;
+   })}${detail ? html`<td class="r-grid__detail"></td>` : ''}<td class="r-grid__act"></td></tr></tfoot>` : html``;
 
    const first = (st.page - 1) * size + 1;
    const status = rows.length ? (hasMore ? T('Baris %0–%1', first, first + rows.length - 1) : T('Baris %0–%1 dari %1', first, first + rows.length - 1)) : T('Tidak ada baris');
@@ -288,7 +447,7 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
          : html`<p class="r-grid__context" data-grid-context>${masterTitle ?? ''}: <strong>${master.label ?? ''}</strong></p>`;
    const emptyText = master && master.pk === null
       ? (masterTitle ? T('Pilih baris di %0 untuk melihat %1.', masterTitle, title) : T('Belum ada baris yang dipilih.'))
-      : r.emptyText ?? (st.q.trim() ? T('Tidak ada data yang cocok.') : T('Belum ada data.'));
+      : r.emptyText ?? (st.q.trim() || st.filters.length ? T('Tidak ada data yang cocok.') : T('Belum ada data.'));
 
    return html`<div class="r-grid" data-grid="${r.staticId}" data-grid-url="${gridSaveUrl(ctx, page.no, r)}"${master && master.region !== r ? html` data-grid-master="${master.region.staticId}"` : ''}>
    ${editable ? html`<script type="application/json" data-grid-meta>${raw(jsonForHtml(clean({ columns: meta, ops, master: master?.pk ?? undefined })))}</script>` : ''}
@@ -301,6 +460,7 @@ export async function renderGrid(v: View, r: RegionDef): Promise<SafeHtml> {
        <caption class="r-sr-only">${title}</caption>
        <thead><tr>${head}${detail ? html`<th scope="col" class="r-grid__detail"><span class="r-sr-only">${detailTitle}</span></th>` : ''}<th scope="col" class="r-grid__act"><span class="r-sr-only">${T('Aksi baris')}</span></th></tr></thead>
        <tbody>${body}</tbody>
+       ${foot}
      </table>
    </div>
    ${rows.length ? '' : html`<p class="r-grid__empty" data-grid-empty>${emptyText}</p>`}

@@ -1193,13 +1193,28 @@
     if (del) { toggleDelete(g, del.closest('tr')); return; }
     const nav = e.target.closest('a[data-grid-nav], button[data-grid-nav]');
     // the link reloads the page: every grid on it loses its unsaved changes
-    if (nav && [...grids.values()].some((x) => document.contains(x.root) && gridDirty(x)) && !window.confirm(T('Perubahan di grid belum disimpan dan akan hilang. Lanjutkan?'))) { e.preventDefault(); return; }
+    if (nav && !leaveGrids()) { e.preventDefault(); return; }
     const td = e.target.closest('[data-grid-table] tbody td');
     if (td && !td.contains(g.editing && g.editing.input)) {
       if (g.active === td && td.dataset.col) startEdit(g, td);
       else gridActive(g, td, true);
     }
   });
+  // leaving the page with unsaved grid changes: ask once (the browser's own question is then skipped)
+  let leaving = false;
+  function leaveGrids() {
+    if (![...grids.values()].some((x) => document.contains(x.root) && gridDirty(x))) return true;
+    if (!window.confirm(T('Perubahan di grid belum disimpan dan akan hilang. Lanjutkan?'))) return false;
+    leaving = true;
+    setTimeout(() => { leaving = false; }, 3000);  // a download or a cancelled load leaves the page open
+    return true;
+  }
+  // a grid's toolbar forms (search, filter, columns, totals, saved reports) reload the page: confirm unsaved changes
+  // (capture: before the double-submit guard, so a cancelled report form can still be sent later)
+  document.addEventListener('submit', (e) => {
+    if (!e.target.matches || !e.target.matches('form[data-grid-form]')) return;
+    if (!leaveGrids()) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
   document.addEventListener('dblclick', (e) => {
     const g = gridOf(e.target);
     const td = g && e.target.closest('[data-grid-table] tbody td[data-col]');
@@ -1253,15 +1268,8 @@
       startEdit(g, td, k);
     }
   });
-  // search / sort / paging reload the page: unsaved changes are confirmed first
-  document.addEventListener('submit', (e) => {
-    const fid = e.target.getAttribute && e.target.getAttribute('id');
-    const id = fid && fid.match(/^grid-(.+)-q$/);
-    const root = id && document.querySelector('[data-grid="' + CSS.escape(id[1]) + '"]');
-    const g = root && grids.get(root);
-    if (g && [...grids.values()].some((x) => document.contains(x.root) && gridDirty(x)) && !window.confirm(T('Perubahan di grid belum disimpan dan akan hilang. Lanjutkan?'))) e.preventDefault();
-  }, true);
   window.addEventListener('beforeunload', (e) => {
+    if (leaving) return;  // already confirmed (a grid link or toolbar form)
     for (const g of grids.values()) if (document.contains(g.root) && gridDirty(g)) { e.preventDefault(); e.returnValue = ''; return; }
   });
   initGrids();

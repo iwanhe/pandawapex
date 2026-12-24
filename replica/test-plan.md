@@ -888,3 +888,26 @@ halaman 12.
 
 Bug baru: tidak ada. Temuan saat membangun: sumbu bulat `1, 1, 2, 2`; hover tertutup garis grid; label tahun terpotong
 di ponsel. Ketiganya diperbaiki sebelum PR.
+
+## Paket C sesi 3: menu Actions di Interactive Grid (2026-12-24)
+
+Alat toolbar grid di emp halaman 6 (`grid_karyawan`, 7 baris seed) dan halaman 7 (grid detail `grid_tim`).
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| GA-S1 | spec | `saved_reports` boleh di `interactive_grid`, tetap ditolak di classic report | int | ✅ |
+| GA-V1 | toolbar | Filter, Kolom, Total, Laporan, CSV, Excel tampil; kolom daftar pilihan tidak ada di Filter; semua form toolbar bertanda `data-grid-form` | int | ✅ |
+| GA-F1 | filter | dua filter berlaku bersama, chip melepas satu, hasil kosong = "Tidak ada data yang cocok", Atur ulang membersihkan | int | ✅ |
+| GA-F2 | filter | filter pada kolom daftar pilihan lewat URL dibuang | int | ✅ |
+| GA-K1 | kolom | kolom kunci/wajib tercentang dan nonaktif; kolom tersembunyi hilang dari tabel dan meta editor; URL tanpa kolom wajib tetap menampilkannya | int | ✅ |
+| GA-K2 | kolom | baris baru dengan kolom tersembunyi mendapat nilai bawaan tabel | int | ✅ |
+| GA-T1 | total | Jumlah dan Banyaknya di `<tfoot>`, ikut filter, chip melepas; kolom daftar pilihan ditolak | int | ✅ |
+| GA-D1 | unduh | CSV berisi baris dan kolom yang tampil, Departemen sebagai nama; Excel berupa ZIP | int | ✅ |
+| GA-D2 | unduh | tanpa login → login; pengguna di luar SDM → 403 | int | ✅ |
+| GA-D3 | unduh | grid detail mengunduh baris milik master yang dipilih, tanpa kolom link tersembunyi | int | ✅ |
+| GA-R1 | laporan | simpan laporan pribadi (filter + total), pesan sekali, buka lagi lewat `rpt`, laporan utama; staf tidak bisa menyimpan publik dan tidak melihat laporan iwan | int | ✅ |
+| GRID-A1 | browser | Filter, Kolom, Total lewat panel; chip dan Atur ulang; axe | e2e | ✅ |
+| GRID-A2 | browser | perubahan belum disimpan: Cari bertanya sekali, batal menyimpan isian, lanjut memuat ulang tanpa peringatan kedua; unduh CSV | e2e | ✅ |
+
+Bug baru: tidak ada yang lolos ke PR. Temuan saat membangun: konfirmasi ganda pada Cari (pendengar lama + baru) yang
+membatalkan muat ulang; diperbaiki dengan satu pendengar.

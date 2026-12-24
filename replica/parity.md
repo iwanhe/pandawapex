@@ -1,5 +1,10 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Paket C sesi 3 (2026-12-24, menu Actions Interactive Grid):** feature parity tetap **93.2** (fiturnya sudah `yes`).
+> Toolbar grid kini punya Filter, Kolom (kolom kunci dan wajib selalu tampil), Total di baris bawah, laporan tersimpan
+> (`saved_reports`), dan unduh CSV/Excel termasuk grid detail. Catatan *IR saved reports* dan *Interactive Grid editable*
+> diperbarui. Belum: filter dan total pada kolom daftar pilihan; control break, sorot, ringkasan tetap khusus IR.
+
 > **Paket C sesi 2 (2026-12-24, grafik garis, area, batang bertumpuk):** feature parity tetap **93.2**. *Charts region*
 > masih `partial` (fitur *could*), dengan catatan diperbarui: garis, area, dan batang bertumpuk sampai 8 seri, legenda,
 > hover per label, palet mode gelap. Belum: scatter/bubble, kombinasi, gauge, funnel, garis referensi.

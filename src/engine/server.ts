@@ -18,7 +18,7 @@ import { cookieName, cookiePath, createSession, deleteSession, loadSession, save
 import { Evaluator } from './guard.ts';
 import { downloadRows, initial, irState, okMessageKey, stateKey } from './ir.ts';
 import { listReports, reportAction, reportRights } from './saved-report.ts';
-import { saveGrid } from './grid.ts';
+import { gridDownloadRows, saveGrid } from './grid.ts';
 import { collectionImage } from './collection.ts';
 import { itemEndpoint } from './items.ts';
 import { toCsv, toXlsx } from './export.ts';
@@ -498,8 +498,8 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const session = await loadSession(opts.pool, appDef, req.cookies[cookieName(appDef)]);
       if (!session || (page.requiresAuth && !session.appUserId)) return reply.redirect(loginUrl(appDef, `${appBase(appDef)}/${page.no}`, 'expired'), 303);
       const sid = (req.params as { sid: string }).sid;
-      const region = page.regions.find(r => r.staticId === sid && r.type === 'interactive_report');
-      if (!region) throw new HttpError(404, T('Laporan tidak ditemukan'), T('Unduhan hanya tersedia untuk interactive report.'));
+      const region = page.regions.find(r => r.staticId === sid && (r.type === 'interactive_report' || r.type === 'interactive_grid'));
+      if (!region) throw new HttpError(404, T('Laporan tidak ditemukan'), T('Unduhan hanya tersedia untuk interactive report dan interactive grid.'));
       const format = (req.query as Record<string, string>).format === 'xlsx' ? 'xlsx' : 'csv';
       const ctx: Ctx = { pool: opts.pool, secret: opts.secret, app: appDef, session };
       const t0 = performance.now();
@@ -516,7 +516,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
          const denial = await ev.pageDenial(page);
          if (denial) throw new HttpError(403, T('Akses ditolak'), denial.errorMsg);
          if (!(await ev.allows(region))) throw new HttpError(403, T('Akses ditolak'), T('Anda tidak berhak mengunduh laporan ini.'));
-         data = await downloadRows(c, ctx, region);
+         data = region.type === 'interactive_grid' ? await gridDownloadRows(c, ctx, ev, page, region) : await downloadRows(c, ctx, region);
       } catch (e) {
          await logDownload(e instanceof HttpError ? e.status : 500, errorText(e));
          throw e;
@@ -540,8 +540,8 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const appDef = await resolveApp(req);
       const page = resolvePage(appDef, (req.params as { page: string }).page);
       const sid = (req.params as { sid: string }).sid;
-      const region = page.regions.find(r => r.staticId === sid && r.type === 'interactive_report');
-      if (!region) throw new HttpError(404, T('Laporan tidak ditemukan'), T('Laporan tersimpan hanya tersedia untuk interactive report.'));
+      const region = page.regions.find(r => r.staticId === sid && (r.type === 'interactive_report' || r.type === 'interactive_grid'));
+      if (!region) throw new HttpError(404, T('Laporan tidak ditemukan'), T('Laporan tersimpan hanya tersedia untuk interactive report dan interactive grid.'));
       const back = `${appBase(appDef)}/${page.no}#${sid}`;
       const session = await loadSession(opts.pool, appDef, req.cookies[cookieName(appDef)]);
       if (!session || (page.requiresAuth && !session.appUserId)) return reply.redirect(loginUrl(appDef, `${appBase(appDef)}/${page.no}`, 'expired'), 303);

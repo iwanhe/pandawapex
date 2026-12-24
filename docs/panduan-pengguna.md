@@ -1380,7 +1380,42 @@ Di emp halaman 6, nomor karyawan membuka form lengkapnya:
 - Dengan keyboard: pindah ke sel link (panah atau Home), lalu Enter.
 - Bila pengguna tidak boleh membuka halaman tujuan, nilainya tampil sebagai teks biasa.
 
-Yang belum ada untuk grid: saved report, kolom link tanpa kolom tabel (teks atau ikon saja).
+#### Langkah 10. Toolbar Actions: Filter, Kolom, Total, Laporan, unduh
+
+Toolbar grid punya alat yang sama dengan Interactive Report (padanan menu *Actions* di APEX). Tidak perlu menulis
+apa pun di spec; semuanya langsung ada. Coba di emp halaman 6:
+
+1. **Filter**: pilih kolom, operator, dan nilai, lalu **Terapkan**. Filter tampil sebagai chip di bawah toolbar; klik
+   ✕ pada chip untuk melepasnya. Kolom yang memakai daftar pilihan (mis. *Departemen*) tidak ditawarkan, karena selnya
+   menampilkan nama sedangkan isinya kode.
+2. **Kolom**: hapus centang kolom yang tidak ingin dilihat. Kolom kunci (`is_pk`) dan kolom `required` selalu
+   tampil (tercentang dan tidak bisa diubah), karena baris baru butuh nilainya. Kolom yang disembunyikan tidak bisa
+   diedit; baris baru mendapat nilai bawaan tabel untuk kolom itu.
+3. **Total**: pilih fungsi (Jumlah, Rata-rata, Minimum, Maksimum, Banyaknya) dan kolomnya, lalu **Hitung**. Baris
+   *Total* tampil di bawah tabel pada halaman terakhir, dihitung dari semua baris yang lolos pencarian dan filter
+   (pada grid detail: hanya baris milik baris master yang dipilih).
+4. **Laporan**: simpan pengaturan (pencarian, filter, urutan, kolom, total) sebagai laporan pribadi atau publik,
+   persis seperti laporan tersimpan Interactive Report. Siapa yang boleh menyimpan diatur dengan `saved_reports`:
+
+   ```yaml
+         saved_reports:
+           private: true                            # bawaan: setiap pengguna yang masuk
+           public: { authorization: admin_sdm }     # bawaan: false
+   ```
+
+5. **CSV** dan **Excel** mengunduh baris dan kolom yang sedang tampil (semua halaman, paling banyak
+   `max_download_rows`). Kolom daftar pilihan diunduh sebagai namanya. Grid detail mengunduh baris milik baris master
+   yang terakhir dipilih.
+
+Catatan:
+
+- Kelompok (control break), Sorot, dan Ringkasan hanya ada di Interactive Report.
+- Bila grid punya perubahan yang belum disimpan, setiap form toolbar (Cari, Filter, Kolom, Total, Laporan) dan chip
+  meminta konfirmasi dulu, karena halaman dimuat ulang. Simpan dulu bila perubahan ingin dipertahankan.
+- **Atur ulang** muncul bila ada chip atau urutan yang berubah; kembali ke laporan utama (atau laporan yang dibuka).
+
+Yang belum ada untuk grid: kolom link tanpa kolom tabel (teks atau ikon saja), filter dan total pada kolom daftar
+pilihan.
 
 ### Isian angka/tanggal berformat dan upload berkas
 

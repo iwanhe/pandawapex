@@ -651,6 +651,10 @@ pages:
           insert: true
           update: true
           delete: { authorization: admin_sdm }
+        # Laporan tersimpan (menu Laporan di toolbar grid): pribadi untuk semua, publik hanya admin SDM
+        saved_reports:
+          private: true
+          public: { authorization: admin_sdm }
       - static_id: riwayat
         title: Riwayat perubahan
         type: classic_report

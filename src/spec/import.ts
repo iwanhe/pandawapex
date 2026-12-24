@@ -343,7 +343,7 @@ function checkSemantics(spec: AppSpec): void {
             p.push(`${where}: edit, lov, required and max_length only apply to interactive_grid columns`);
          }
          if (r.operations && r.type !== 'interactive_grid') p.push(`${where}: operations only apply to interactive_grid`);
-         if (r.saved_reports && r.type !== 'interactive_report') p.push(`${where}: saved_reports only apply to interactive_report`);
+         if (r.saved_reports && r.type !== 'interactive_report' && r.type !== 'interactive_grid') p.push(`${where}: saved_reports only apply to interactive_report and interactive_grid`);
          if (r.master) {
             const mw = `${where} master`;
             const m = page.regions?.find(x => x.static_id === r.master!.region);
@@ -807,7 +807,7 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
                sort: r.sort ? { column: r.sort.column.toUpperCase(), dir: r.sort.dir ?? 'asc' } : null, chart: r.chart ?? null,
                display: r.display ?? null, entries: r.entries ?? null,
                operations: r.type === 'interactive_grid' && r.operations ? r.operations : null,
-               saved_reports: r.type === 'interactive_report' && r.saved_reports ? r.saved_reports : null,
+               saved_reports: (r.type === 'interactive_report' || r.type === 'interactive_grid') && r.saved_reports ? r.saved_reports : null,
                master: r.type === 'interactive_grid' && r.master ? { region: r.master.region, column: r.master.column.toUpperCase() } : null,
                faceted: r.type === 'faceted_search' ? { filtered_region: r.filtered_region, facets: r.facets ?? [] } : null,
                selector: r.type === 'region_selector'
@@ -917,7 +917,7 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
         where s.app_id = $1
           and not exists (select 1 from rpx.pages p join rpx.regions r on r.page_id = p.id
                            where p.app_id = s.app_id and p.page_no = s.page_no and r.static_id = s.region_sid
-                             and r.region_type = 'interactive_report')`, [appId]);
+                             and r.region_type in ('interactive_report', 'interactive_grid'))`, [appId]);
    await c.query(
       `insert into rpx.app_versions (app_id, spec, spec_hash, engine_version, imported_by) values ($1, $2, $3, $4, $5)`,
       [appId, specText, hash, ENGINE_VERSION, importedBy]);
