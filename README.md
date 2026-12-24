@@ -3,16 +3,14 @@
 Low-code runtime ala Oracle APEX di atas **PostgreSQL**, untuk kebutuhan internal KCSI / Tim PANDAWA.
 Clean-room: dibangun dari dokumentasi publik dan pengamatan perilaku, tanpa kode, aset, atau nama milik Oracle.
 
-> **Status: checkpoint 5** ([alat developer, laporan tersimpan, Interactive Grid lengkap](docs/checkpoint-fase5.md)), di atas
-> checkpoint 4 (region tambahan dan Interactive Grid), checkpoint 3 (Dynamic Actions), dan checkpoint 2 (builder B1–B5).
-> Yang sudah bisa: menjalankan aplikasi (report, form, dialog, daftar pilihan, otorisasi, SSO, dynamic action, region list,
-> kartu, tab, dynamic content, Interactive Grid dengan master-detail dan proses per baris) dan membuatnya dari builder
-> visual (wizard dari tabel, Page Designer, akun, ekspor/impor). Baru di checkpoint 5: **format isian id-ID**
-> (`7.250.000`, `13-12-2026`), **upload berkas**, **toolbar developer dan log debug**, dan **laporan tersimpan** di
-> Interactive Report. Semua 30 must-have terpenuhi; feature parity 81.2/100.
-> Sesudahnya: kelompok & total, sorot, ringkasan/grafik di Interactive Report, **faceted search**, **activity log**, dan
-> **collections** (`rpx_rt.collection_*`, padanan APEX_COLLECTION), dan **penanganan error** per aplikasi.
-> Paket B selesai sampai builder (tata letak seret-dan-lebar, kunci halaman); checkpoint 6 menyusul ([daftar yang belum ada](docs/checkpoint-fase5.md#yang-belum-ada)).
+> **Status: checkpoint 6** ([Paket B selesai](docs/checkpoint-fase6.md)), di atas checkpoint 5 (alat developer, laporan
+> tersimpan, Interactive Grid lengkap) dan checkpoint 2–4 (builder, Dynamic Actions, region tambahan).
+> Yang sudah bisa: menjalankan aplikasi (report, form, dialog, daftar pilihan, otorisasi, SSO, dynamic action, kartu, tab,
+> Interactive Report dan Interactive Grid lengkap) dan membuatnya dari builder visual (wizard dari tabel, Page Designer
+> dengan tata letak seret-dan-lebar, kunci halaman, akun, ekspor/impor). Baru di checkpoint 6: kelompok & total, sorot,
+> ringkasan di Interactive Report, **faceted search**, **activity log**, **collections**, **penanganan error** per
+> aplikasi, **terjemahan ID/EN**, **tema per aplikasi**, dan kartu dengan foto. Semua 30 must-have terpenuhi; feature
+> parity 92.5/100 ([yang belum ada](docs/checkpoint-fase6.md#yang-belum-ada)).
 
 ## Mulai dari sini
 

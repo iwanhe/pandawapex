@@ -2296,4 +2296,4 @@ aplikasi sendiri.
 **Kartu dengan foto?** Bisa, dari kolom `bytea` (lihat [Gambar, tombol aksi, dan kotak cari](#gambar-tombol-aksi-dan-kotak-cari)).
 
 **Interactive Grid?** Sudah bisa edit langsung di tabel, dengan validasi per baris dan hak tambah/ubah/hapus terpisah (lihat [Interactive Grid](#interactive-grid-edit-langsung-di-tabel)); juga master-detail dan wizard **Tambah halaman → Interactive Grid**. **Drag-drop tata letak?** Ada, di tab **Tata letak** Page Designer (lihat [Tata letak](#tata-letak-seret-dan-ubah-lebar)). Yang masih belum ada: bagian "Belum ada" di
-[checkpoint-fase5.md](checkpoint-fase5.md#yang-belum-ada).
+[checkpoint-fase6.md](checkpoint-fase6.md#yang-belum-ada).
