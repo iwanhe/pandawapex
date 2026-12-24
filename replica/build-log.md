@@ -952,3 +952,23 @@ sampai; kini grid dan tanda tidak menangkap pointer.
 Verifikasi: `npm test` 511/511 (+`test/chart-xy.test.ts` 11; tes jumlah halaman emp disesuaikan karena halaman 12 baru),
 e2e CHART-H1 × 2 viewport, axe bersih, typecheck bersih. Screenshot `CHART-xy-1440/390.png`. Parity tetap 93.2 (fitur
 *could*, masih `partial`).
+
+## Paket C sesi 3: menu Actions di Interactive Grid (2026-12-24), done
+
+| bagian | isi |
+| --- | --- |
+| Toolbar | Cari, **Filter**, **Kolom**, **Total**, **Laporan**, Atur ulang, CSV, Excel, lalu Tambah baris dan Simpan. Panel Filter dipindah ke `filterPanel()` di `ir.ts` dan dipakai IR maupun grid; Kolom dan Laporan memakai `columnPanel`/`reportPanel` dari `saved-report.ts` dengan mode grid |
+| State | sama dengan IR (`irState` + `applyParams` dengan daftar laporan), kunci sesi yang sama. Control break, sorot, dan ringkasan dibuang dari state grid. Filter/total pada kolom daftar pilihan (`edit: select`) tidak ditawarkan dan dibuang bila datang lewat URL; filter yang gagal dijalankan dilepas dengan pesan |
+| Kolom | `gridShown()`: kolom `is_pk` dan `required` selalu tampil (kotak tercentang, nonaktif, tetap terkirim). Kolom tersembunyi tidak ada di tabel maupun meta editor; baris baru memakai nilai bawaan tabel |
+| Total | `aggregateQuery` dengan filter master untuk grid detail, di `<tfoot>` pada halaman terakhir, baris *Total* seperti IR |
+| Unduh | rute unduh menerima `interactive_grid`: `gridDownloadRows()` (kolom yang tampil, semua halaman sampai `max_download_rows`, nama untuk kolom daftar pilihan; grid detail memakai baris master yang terakhir tampil di sesi dan perlu akses ke region master) |
+| Laporan tersimpan | `saved_reports` boleh di `interactive_grid` (impor, ekspor, pembersihan laporan saat impor, rute POST laporan) |
+| Browser | form toolbar grid bertanda `data-grid-form`; satu pendengar *submit* (capture) meminta konfirmasi bila ada perubahan belum disimpan, menggantikan pendengar lama yang hanya untuk Cari. Setelah dikonfirmasi, peringatan `beforeunload` tidak muncul lagi (dulu tautan grid bisa bertanya dua kali) |
+| Contoh | emp halaman 6: `saved_reports` (pribadi untuk semua, publik untuk `admin_sdm`). Ikon `sigma` dari lucide-static 1.72.0 |
+
+Lebih sulit dari perkiraan: tombol Cari sudah punya pendengar konfirmasi sendiri, sehingga dengan pendengar baru dialog
+muncul dua kali dan jawaban kedua membatalkan muat ulang; pendengar lama dihapus. Pendengar baru dipasang di fase
+*capture* supaya form laporan (POST) yang dibatalkan tidak mengunci penjaga kirim ganda.
+
+Verifikasi: `npm test` 523/523 (+`test/grid-actions.test.ts` 12), e2e 230/230 (2 dilewati) termasuk GRID-A1 dan GRID-A2
+× 2 viewport, axe bersih, typecheck bersih. Screenshot `GRID-actions-1440/390.png`. Parity tetap 93.2.

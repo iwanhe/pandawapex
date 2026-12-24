@@ -1,4 +1,4 @@
-import { html, type SafeHtml } from './html.ts';
+import { html, raw, type SafeHtml } from './html.ts';
 import type { RegionDef } from './model.ts';
 import type { Evaluator } from './guard.ts';
 import type { Ctx } from './usercode.ts';
@@ -180,8 +180,10 @@ export function reportsUrl(ctx: Ctx, r: RegionDef): string {
  * The panel next to Filter and Kolom: open a report, change or delete the current one, save the current settings as a
  * new one. Returns the panel and the forms it posts with (rendered after the page form, forms cannot nest).
  */
-export function reportPanel(ctx: Ctx, r: RegionDef, st: IrState, reports: SavedReport[], rights: ReportRights, base: string, P: (k: string) => string):
-      { panel: SafeHtml; forms: SafeHtml; current: SavedReport | null } {
+export function reportPanel(ctx: Ctx, r: RegionDef, st: IrState, reports: SavedReport[], rights: ReportRights, base: string, P: (k: string) => string,
+      grid = false): { panel: SafeHtml; forms: SafeHtml; current: SavedReport | null } {
+   // a report reloads only its region (data-ir-form); a grid reloads the page, after asking about unsaved changes
+   const mark = raw(grid ? 'data-grid-form' : `data-ir-form="${r.staticId}"`);
    const id = `ir-${r.staticId}`;
    const action = reportsUrl(ctx, r);
    const csrf = html`<input type="hidden" name="__csrf" value="${ctx.session.csrf}">`;
@@ -199,8 +201,8 @@ export function reportPanel(ctx: Ctx, r: RegionDef, st: IrState, reports: SavedR
 
    // the forms stay outside the region (forms cannot nest) and are not replaced when the report reloads in place;
    // which report a button acts on is a hidden input inside the region, so it always matches what is shown
-   const post = (suffix: string, act: string) => html`<form id="${id}-${suffix}" method="post" action="${action}">${csrf}<input type="hidden" name="action" value="${act}"></form>`;
-   const forms = html`<form id="${id}-r" method="get" action="${base}#${r.staticId}" data-ir-form="${r.staticId}" data-ir-focus="report"></form>
+   const post = (suffix: string, act: string) => html`<form id="${id}-${suffix}" method="post" action="${action}"${grid ? raw(' data-grid-form') : ''}>${csrf}<input type="hidden" name="action" value="${act}"></form>`;
+   const forms = html`<form id="${id}-r" method="get" action="${base}#${r.staticId}" ${mark} data-ir-focus="report"></form>
       ${post('u', 'update')}${post('d', 'delete')}${post('n', 'rename')}${canSave ? post('s', 'save') : ''}`;
 
    const opt = (rep: SavedReport) => html`<option value="${rep.id}"${st.report === rep.id ? html` selected` : ''}>${rep.name}${rep.isDefault ? ` ${T('(dibuka saat masuk)')}` : ''}${rep.kind === 'public' && rep.ownerId !== rights.userId ? ` · ${rep.ownerName}` : ''}</option>`;
@@ -250,16 +252,20 @@ export function reportPanel(ctx: Ctx, r: RegionDef, st: IrState, reports: SavedR
 }
 
 /** The Kolom panel: which of the report's columns are shown (and downloaded). */
-export function columnPanel(r: RegionDef, cols: { name: string; label: string }[], shown: Set<string>, base: string, P: (k: string) => string): { panel: SafeHtml; forms: SafeHtml } {
+export function columnPanel(r: RegionDef, cols: { name: string; label: string }[], shown: Set<string>, base: string, P: (k: string) => string,
+      grid = false, fixed: Set<string> = new Set()): { panel: SafeHtml; forms: SafeHtml } {
    const id = `ir-${r.staticId}-k`;
+   // a grid's key and required columns are always shown (a new row needs them): ticked, not changeable, still sent
    return {
-      forms: html`<form id="${id}" method="get" action="${base}#${r.staticId}" data-ir-form="${r.staticId}" data-ir-focus="columns"></form>`,
+      forms: html`<form id="${id}" method="get" action="${base}#${r.staticId}" ${raw(grid ? 'data-grid-form' : `data-ir-form="${r.staticId}"`)} data-ir-focus="columns"></form>`,
       panel: html`<details class="r-ir-filter">
         <summary class="r-btn" data-ir-key="columns">${icon('table')} ${T('Kolom')}</summary>
         <div class="r-ir-filter__panel r-ir-panel">
           <input type="hidden" name="${P('cols')}" value="1" form="${id}">
           <fieldset class="r-fieldset"><legend class="r-label">${T('Kolom yang ditampilkan')}</legend><div class="r-choice-group">
-            ${cols.map(c => html`<label class="r-choice"><input type="checkbox" name="${P('col')}" value="${c.name}" form="${id}"${shown.has(c.name) ? html` checked` : ''}> <span>${c.label}</span></label>`)}
+            ${cols.map(c => fixed.has(c.name)
+               ? html`<label class="r-choice"><input type="checkbox" checked disabled> <span>${c.label} ${T('(selalu tampil)')}</span></label><input type="hidden" name="${P('col')}" value="${c.name}" form="${id}">`
+               : html`<label class="r-choice"><input type="checkbox" name="${P('col')}" value="${c.name}" form="${id}"${shown.has(c.name) ? html` checked` : ''}> <span>${c.label}</span></label>`)}
           </div></fieldset>
           <button type="submit" class="r-btn r-btn--primary" form="${id}">${T('Terapkan')}</button>
         </div>

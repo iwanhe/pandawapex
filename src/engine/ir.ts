@@ -582,18 +582,7 @@ export async function renderInteractiveReport(v: View, r: RegionDef): Promise<Sa
       <label class="r-search"><span class="r-sr-only">${T('Cari di %0', r.title ?? T('laporan'))}</span>${icon('search')}
         <input class="r-input" type="search" name="${P(r, 'q')}" value="${st.q}" form="${formId}" placeholder="${T('Cari…')}" data-ir-key="search"></label>
       <button type="submit" class="r-btn" form="${formId}">${T('Cari')}</button>
-      <details class="r-ir-filter">
-        <summary class="r-btn">${icon('filter')} ${T('Filter')}</summary>
-        <div class="r-ir-filter__panel">
-          <div class="r-field"><label class="r-label" for="${filterFormId}-c">${T('Kolom||filter')}</label>
-            <select class="r-input" id="${filterFormId}-c" name="${P(r, 'fc')}" form="${filterFormId}">${filterable.map(col => html`<option value="${col.name}">${col.label}</option>`)}</select></div>
-          <div class="r-field"><label class="r-label" for="${filterFormId}-o">${T('Operator')}</label>
-            <select class="r-input" id="${filterFormId}-o" name="${P(r, 'fo')}" form="${filterFormId}">${Object.entries(OPS).map(([k, o]) => html`<option value="${k}">${o.label}</option>`)}</select></div>
-          <div class="r-field"><label class="r-label" for="${filterFormId}-v">${T('Nilai')}</label>
-            <input class="r-input" id="${filterFormId}-v" name="${P(r, 'fv')}" form="${filterFormId}" placeholder="${T('angka, teks, atau HH-BB-TTTT')}"></div>
-          <button type="submit" class="r-btn r-btn--primary" form="${filterFormId}">${T('Terapkan')}</button>
-        </div>
-      </details>
+      ${filterPanel(r, filterable, filterFormId)}
       ${colChooser.panel}
       ${groupPanel}
       ${hlPanel}
@@ -725,7 +714,7 @@ async function summaryView(v: View, r: RegionDef, cols: Col[], st: IrState, s: N
 }
 
 /** An aggregate as shown: a count is a whole number; an average keeps two decimals; the rest follow the column's format. */
-function aggValue(v: string | null, fn: string, col: Col): string {
+export function aggValue(v: string | null, fn: string, col: Col): string {
    if (v === null) return '–';
    if (fn === 'count') return INT.format(Number(v));
    if (fn === 'avg') return /^-?\d+(\.\d+)?$/.test(v) ? NUM.format(Number(v)) : v;
@@ -742,9 +731,25 @@ export function formatValue(v: string | null, format: string | null): string {
    return v;
 }
 
+/** The Filter panel of an interactive report or grid: column, operator, value (form `formId`, kept outside the region). */
+export function filterPanel(r: RegionDef, cols: { name: string; label: string }[], formId: string): SafeHtml {
+   return html`<details class="r-ir-filter">
+        <summary class="r-btn">${icon('filter')} ${T('Filter')}</summary>
+        <div class="r-ir-filter__panel">
+          <div class="r-field"><label class="r-label" for="${formId}-c">${T('Kolom||filter')}</label>
+            <select class="r-input" id="${formId}-c" name="${P(r, 'fc')}" form="${formId}">${cols.map(col => html`<option value="${col.name}">${col.label}</option>`)}</select></div>
+          <div class="r-field"><label class="r-label" for="${formId}-o">${T('Operator')}</label>
+            <select class="r-input" id="${formId}-o" name="${P(r, 'fo')}" form="${formId}">${Object.entries(OPS).map(([k, o]) => html`<option value="${k}">${o.label}</option>`)}</select></div>
+          <div class="r-field"><label class="r-label" for="${formId}-v">${T('Nilai')}</label>
+            <input class="r-input" id="${formId}-v" name="${P(r, 'fv')}" form="${formId}" placeholder="${T('angka, teks, atau HH-BB-TTTT')}"></div>
+          <button type="submit" class="r-btn r-btn--primary" form="${formId}">${T('Terapkan')}</button>
+        </div>
+      </details>`;
+}
+
 export const okMessageKey = (r: RegionDef) => `__irok_${r.pageNo}_${r.staticId}`;
 
-function downloadUrl(ctx: Ctx, pageNo: number, r: RegionDef, format: 'csv' | 'xlsx'): string {
+export function downloadUrl(ctx: Ctx, pageNo: number, r: RegionDef, format: 'csv' | 'xlsx'): string {
    return `${pageUrl(ctx, pageNo)}/region/${encodeURIComponent(r.staticId)}/download?format=${format}`;
 }
 
