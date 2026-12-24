@@ -1,9 +1,15 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Checkpoint 6 (2026-12-24, Paket B selesai):** feature parity **92.5**, must-have **30/30**, sensus komponen **86.8%**
+> (dari 85.2%; region 80.8%): Interactive Report dan kartu kini dihitung penuh, faceted search didukung. Masih parsial:
+> Interactive Grid (menu Actions), content row (pilihan baris), list, breadcrumb, grafik. Rencana sesudahnya di
+> `docs/checkpoint-fase6.md`.
+
 > **Paket B builder (2026-12-23, tata letak dan kunci halaman):** feature parity **92.5** (dari 90.4), must-have **30/30**.
 > *Page Designer: layout grid drag-drop* `no` → `yes` (tab Tata letak: seret, ubah lebar, tombol keyboard) dan *Page locking
-> antar developer* `partial` → `yes` (kunci eksplisit, ditegakkan di semua simpan builder). Semua *should* selesai; sisa
-> hanya *could* (grafik lain, SQL Workshop, REST data source, SMTP, diff spec, plugin, importer/konverter, AI).
+> antar developer* `partial` → `yes` (kunci eksplisit, ditegakkan di semua simpan builder). Sisa *should*: content row
+> (`partial`, belum pilihan baris); sisanya *could* (grafik lain, SQL Workshop, REST data source, SMTP, diff spec,
+> plugin, importer/konverter, AI).
 
 > **Paket B tampilan sesi 4 (2026-12-23, theme per aplikasi):** feature parity **90.4** (dari 89.7), must-have **30/30**.
 > *Theme/template engine sendiri* `partial` → `yes`: warna utama, mode terang/gelap/ikuti perangkat, kepadatan, sudut,

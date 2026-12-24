@@ -214,3 +214,6 @@ git push origin fase5-checkpoint
 | #52 | **Paket B tampilan sesi 3**: **teks bawaan pandawapex ikut bahasa halaman** (tombol, toolbar laporan, nomor baris dan halaman, pesan validasi bawaan, login, halaman error, teks grid dan dialog di browser), ±370 teks dengan bahasa Inggris; developer bisa mengganti kata lewat `translations`. Tanpa migrasi |
 | #53 | **Paket B tampilan sesi 4**: **tampilan (theme) per aplikasi**: warna utama, mode terang/gelap/ikuti perangkat, kepadatan, sudut, navigasi, logo; halaman **Tampilan** di builder dengan pratinjau langsung dan pemeriksaan kontras. Contoh emp memakai hijau toska, logo, dan mode ikuti perangkat. **Migrasi `0018`** (wajib `db migrate`), lalu `demo setup` |
 | #54 | **Paket B builder**: tab **Tata letak** di Page Designer (seret untuk memindah region/item, tarik tepi kanan untuk lebar, tombol langkah demi langkah untuk keyboard; langsung disimpan) dan **kunci halaman** antar developer (catatan, tanda di beranda aplikasi, simpan developer lain ditolak; administrator bisa membuka kunci). **Migrasi `0019`** (wajib `db migrate`) |
+| #55 | Checkpoint 6: lihat [checkpoint-fase6.md](checkpoint-fase6.md) |
+
+Sudah dilanjutkan di [checkpoint 6](checkpoint-fase6.md) (PR #41–#55).

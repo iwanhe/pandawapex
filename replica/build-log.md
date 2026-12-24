@@ -901,3 +901,13 @@ antar region, kunci yang berakhir sendiri.
 Verifikasi: `npm test` 490/490 (+`test/layout.test.ts` 5), e2e 220/220 (2 sengaja dilewati; +LAYOUT-H1, LOCK-H1 × 2
 viewport, axe bersih), typecheck bersih. Screenshot `LAYOUT-1440/390.png`, `LOCK-1440/390.png`. Parity 92.5 (dari 90.4).
 
+## Checkpoint 6 (2026-12-24), done
+
+Dokumen `docs/checkpoint-fase6.md`: ringkasan PR #41–#54, langkah memperbarui dari checkpoint 5 sekali jalan (migrasi
+`0013`–`0019`, `npm install` untuk `pg-connection-string`, `demo setup`, `ws login` bila role workspace menolak kata
+sandi), checklist A–E (Interactive Report lanjutan, faceted search, runtime, tampilan dan bahasa, builder termasuk tata
+letak dan kunci halaman dengan dua developer), daftar "Yang belum ada", dan usulan sesudah Paket B (pilot porting kedua
+lebih dulu). Sensus komponen dihitung ulang: `tools/apex_census.py` kini menandai Interactive Report dan kartu *yes*,
+faceted search *yes*; cakupan 86.8% (dari 85.2%). Koreksi catatan parity Paket B builder: content row masih *partial*.
+Angka: parity 92.5, must-have 30/30, `npm test` 490, e2e 220 (+2 sengaja dilewati). README menunjuk ke checkpoint 6.
+
