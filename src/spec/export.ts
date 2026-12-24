@@ -109,6 +109,7 @@ export async function exportSpec(c: pg.PoolClient | pg.Pool, workspace: string, 
       image: d.image ? clean({ column: d.image.column, key: d.image.key, mime_column: d.image.mime_column, alt: d.image.alt, position: d.image.position, fit: d.image.fit }) : undefined,
       actions: d.actions ? d.actions.map((a: Row) => clean({ label: a.label, link: targetOf(a.link), icon: a.icon, style: a.style, authorization: a.authorization })) : undefined,
       search: d.search,
+      selection: d.selection ? clean({ item: d.selection.item, key: d.selection.key, multiple: d.selection.multiple }) : undefined,
    }) : undefined;
    const entryOf = (e: Row) => clean({
       label: e.label, description: e.description, icon: e.icon, badge: e.badge, target: targetOf(e.target),

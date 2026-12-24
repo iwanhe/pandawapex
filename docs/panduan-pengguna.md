@@ -584,6 +584,90 @@ Hal yang perlu diketahui:
 | Cards: Actions (Button, Full Card) | `display.actions` (tombol); `display.link` (seluruh kartu) |
 | Search bar di atas Cards / Content Row | `display.search` |
 
+#### Pilihan baris di content row
+
+Content row bisa diberi **kotak centang per baris**. Pengguna mencentang beberapa baris, lalu menekan satu tombol yang
+memproses semuanya sekaligus. Contohnya di aplikasi emp halaman 11 **Peserta pelatihan**: centang beberapa karyawan,
+pilih pelatihan, lalu tekan **Daftarkan yang dipilih**.
+
+**Langkah 1. Buat item hidden untuk menampung pilihan.** Taruh di region lain di halaman yang sama, misalnya region
+static yang berisi tombol prosesnya. Jangan isi `protection` (lihat catatan di bawah).
+
+```yaml
+- static_id: pelatihan
+  title: Pelatihan
+  type: static
+  items:
+    - { name: P11_PELATIHAN, type: select, label: Pelatihan, required: true, lov: { static: [ ... ] } }
+    - { name: P11_PILIH, type: hidden }
+  buttons:
+    - { name: DAFTAR, label: Daftarkan yang dipilih, hot: true }
+```
+
+**Langkah 2. Isi `display.selection` di content row.** `key` adalah kolom query penanda baris, biasanya primary key.
+
+```yaml
+- static_id: calon
+  title: Pilih peserta
+  type: content_row
+  source:
+    sql: select k.empno, k.nama, k.jabatan from karyawan k where k.aktif order by k.nama
+  display:
+    title: "#NAMA#"
+    subtitle: "#JABATAN#"
+    selection: { item: P11_PILIH, key: EMPNO }
+```
+
+| Isian | Arti |
+| --- | --- |
+| `item` (wajib) | item hidden di halaman ini yang menampung pilihan |
+| `key` (wajib) | kolom query penanda baris; nilainya menjadi nilai kotak centang |
+| `multiple` | `true` (bawaan): kotak centang, boleh beberapa baris; `false`: tombol radio, satu baris saja |
+
+**Langkah 3. Pakai pilihan di validasi dan proses.** Nilai item berisi kunci baris yang dicentang, dipisah titik dua,
+misalnya `3:5:7`. Bila tidak ada yang dicentang, item kosong (null).
+
+```yaml
+validations:
+  - { name: ada_yang_dipilih, type: not_null, item: P11_PILIH, when_button: DAFTAR, error_msg: Centang minimal satu karyawan. }
+processes:
+  - name: daftarkan
+    type: plpgsql
+    when_button: DAFTAR
+    code: |
+      insert into peserta_pelatihan (pelatihan, empno, didaftar_oleh)
+      select :P11_PELATIHAN, x::int, rpx_rt.app_user()
+      from unnest(string_to_array(:P11_PILIH, ':')) as x
+      on conflict do nothing;
+      perform rpx_rt.set_item('P11_PILIH', null);   -- centang kosong lagi sesudah berhasil
+```
+
+Yang dilihat pengguna:
+
+- Kotak centang di awal setiap baris. Klik kotaknya mencentang baris, tidak membuka link judul. Baris yang dicentang
+  diberi latar berwarna.
+- Di atas daftar: **Pilih semua di halaman ini** dan jumlah yang dicentang (*2 dipilih*). Keduanya diperbarui saat
+  mencentang; pembaca layar ikut membacakan jumlahnya.
+- Bila validasi gagal, centang tetap seperti yang dikirim.
+
+Hal yang perlu diketahui:
+
+- **Pilihan berlaku untuk baris di halaman yang sedang tampil.** Pindah halaman (tombol ‹ ›) atau mencari membuang
+  centang yang belum dikirim. Untuk memilih banyak baris sekaligus, perbesar `page_size` atau persempit query.
+- **Kunci diperiksa ulang di server.** Saat halaman dikirim, setiap kunci dicocokkan dengan query region (dijalankan
+  sebagai role workspace). Kunci yang tidak dikembalikan query, misalnya karyawan yang baru dinonaktifkan atau angka
+  yang diubah lewat alat developer browser, ditolak dengan pesan dan proses tidak dijalankan. Karena itu item pilihan
+  tidak memakai checksum (`protection`); import menolak bila diisi.
+- Kotak hanya muncul bila item pilihan boleh tampil (`authorization`/`condition` item itu terpenuhi).
+- `display.selection` hanya untuk `content_row`. Untuk kartu dan report, pakai tombol aksi per baris.
+- Tanpa JavaScript kotak tetap berfungsi; yang hilang hanya **Pilih semua** dan jumlah yang diperbarui langsung.
+
+| APEX | pandawapex |
+| --- | --- |
+| Content Row: Row Selection (Multiple/Single) | `display.selection` (`multiple: true/false`) |
+| Content Row: Current Selection Page Item | `display.selection.item` (item hidden) |
+| Content Row: Select All | **Pilih semua di halaman ini** (otomatis untuk pilihan ganda) |
+
 ### Region selector (tab) dan dynamic content
 
 Dua jenis region untuk merapikan halaman yang isinya banyak. Contohnya ada di aplikasi emp: halaman 5 **Ringkasan**

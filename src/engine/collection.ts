@@ -1,11 +1,12 @@
 import type pg from 'pg';
 import { sign, verify } from './checksum.ts';
 import { quoteIdent, toText } from './db.ts';
-import { html, type SafeHtml } from './html.ts';
+import { html, raw, type SafeHtml } from './html.ts';
 import type { DisplayDef, RegionDef } from './model.ts';
 import { appBase, canOpen, dialogAttrs, pageUrl, pagination, rowSubstitute, targetUrl, type View } from './runtime.ts';
 import { alert, hasIcon, icon } from './templates.ts';
 import { inSavepoint, pgMessage, runSql, substitute, values, type Ctx } from './usercode.ts';
+import { splitValues } from './items.ts';
 import { T } from './ui-text.ts';
 
 // List, content row and cards regions: a collection of entries, each made of the same few parts.
@@ -22,13 +23,22 @@ import { T } from './ui-text.ts';
 // Cards and content rows may also show an image from a bytea column (served by collectionImage, only for rows the
 // region's query returns, with a key signed for the session) and up to three action buttons per entry. Any of the three
 // from SQL may offer a search box over chosen columns; the search is kept in session state per page and region.
+//
+// A content row may carry a selection (display.selection): a box per row whose value is the row's key. The boxes are
+// the hidden page item named there (several keys joined with ':'), posted with the page like any item. Only the rows
+// on the shown page have boxes, so a submit keeps the ticks of that page. The keys are checked against the region's
+// query when the page is submitted (selectionProblem): a key the query does not return is refused.
 
 interface Action { label: string; href: string; dialog?: SafeHtml; icon?: string; style?: string }
 interface Entry {
    title: string; subtitle?: string; body?: string; badge?: string; meta?: string;
    icon?: string; initials?: string; href?: string; dialog?: SafeHtml;
    image?: { src: string; alt: string }; actions?: Action[];
+   /** content row with display.selection: the row's key (no key = no box) */
+   key?: string;
 }
+/** content row selection as rendered: the hidden item, one row or several, and the keys stored for it */
+interface Selection { item: string; multiple: boolean; chosen: Set<string> }
 
 const P = (r: RegionDef, k: string) => `${r.staticId}__${k}`;
 const searchKey = (r: RegionDef) => `__cs|${r.pageNo}|${r.staticId}`;
@@ -60,6 +70,7 @@ export async function renderCollection(v: View, r: RegionDef): Promise<SafeHtml>
    const { ctx, rs } = v;
    const c = v.ev.c;
    const d = r.display!;
+   const selection = await selectionOf(v, r);
    const search = d.search?.length ? applySearch(v, r) : null;
    const pageNo = Math.max(1, Number.parseInt(rs.query?.[`p_${r.staticId}`] ?? '1', 10) || 1);
    const size = r.pageSize;
@@ -79,6 +90,9 @@ export async function renderCollection(v: View, r: RegionDef): Promise<SafeHtml>
    });
    if (!res.ok) return alert('danger', T('Data gagal dimuat.'), html`<p class="r-mono">${pgMessage(res.error)}</p>`);
    const fields = res.value.fields.map(f => f.name.toUpperCase());
+   if (selection && !fields.includes(d.selection!.key.toUpperCase())) {
+      return alert('danger', T('Data gagal dimuat.'), html`<p>${T('Kolom kunci pilihan %0 tidak ada di query region ini.', d.selection!.key)}</p>`);
+   }
    // a bytea value is not text: whether the row has an image is read from the raw value
    const imgAt = d.image && r.type !== 'list' ? fields.indexOf(d.image.column.toUpperCase()) : -1;
    const hasImage: boolean[] = [];
@@ -117,9 +131,40 @@ export async function renderCollection(v: View, r: RegionDef): Promise<SafeHtml>
             label: text(a.label, row) ?? a.label, href: targetUrl(ctx, a.link, row), dialog: dialogAttrs(ctx, a.link),
             icon: a.icon, style: a.style,
          })),
+         key: selection ? row[d.selection!.key.toUpperCase()] ?? undefined : undefined,
       };
    });
-   return entriesHtml(v, r, entries, pageNo, rows.length < res.value.rows.length, search);
+   return entriesHtml(v, r, entries, pageNo, rows.length < res.value.rows.length, search, selection);
+}
+
+/** The selection of a content row, when it has one and its item may be shown; the item then counts as rendered. */
+async function selectionOf(v: View, r: RegionDef): Promise<Selection | null> {
+   const sel = r.type === 'content_row' ? r.display?.selection : undefined;
+   const it = sel ? v.page.items.find(i => i.selectionOf === r.staticId) : undefined;
+   if (!sel || !it || !(await v.ev.allows(it))) return null;
+   v.rendered.items.add(it.name);
+   return { item: it.name, multiple: sel.multiple !== false, chosen: new Set(splitValues(v.ctx.session.state.get(it.name) ?? null)) };
+}
+
+/**
+ * A submitted selection, checked against the region's query (run as the workspace role): every key must be a row the
+ * query returns, and a single selection holds one key. Returns the error text, or null.
+ */
+export async function selectionProblem(c: pg.PoolClient, ctx: Ctx, r: RegionDef, value: string | null): Promise<string | null> {
+   const keys = splitValues(value);
+   const sel = r.display?.selection;
+   if (!keys.length || !sel) return null;
+   if (sel.multiple === false && keys.length > 1) return T('Pilih satu baris saja di %0.', r.title ?? r.staticId);
+   const res = await inSavepoint(c, async () => {
+      const names = await fieldNames(c, ctx, r.source ?? 'select 1');
+      const k = names.get(sel.key.toUpperCase());
+      if (!k) throw new Error(T('Kolom kunci pilihan %0 tidak ada di query region ini.', sel.key));
+      return runSql(c, ctx, r.source ?? 'select 1', [keys], (s, n) =>
+         `select distinct rpx_q.${quoteIdent(k)}::text from (${s}) rpx_q where rpx_q.${quoteIdent(k)}::text = any($${n}::text[])`);
+   });
+   if (!res.ok) return T('Pilihan di %0 gagal diperiksa (%1).', r.title ?? r.staticId, pgMessage(res.error));
+   const found = new Set(res.value.rows.map(row => (row as unknown[])[0] as string));
+   return keys.every(x => found.has(x)) ? null : T('Pilihan di %0 tidak dapat dipakai: ada baris yang tidak ada lagi. Muat ulang halaman lalu pilih lagi.', r.title ?? r.staticId);
 }
 
 /** The search box above a collection with display.search (a GET form after the page's form; forms cannot nest). */
@@ -190,7 +235,8 @@ async function fixedEntries(v: View, r: RegionDef): Promise<Entry[]> {
    return out;
 }
 
-function entriesHtml(v: View, r: RegionDef, entries: Entry[], pageNo: number, hasMore: boolean, search: string | null): SafeHtml {
+function entriesHtml(v: View, r: RegionDef, entries: Entry[], pageNo: number, hasMore: boolean, search: string | null,
+      selection: Selection | null = null): SafeHtml {
    const bar = search !== null ? searchBar(v, r, search, entries.length) : html``;
    if (!entries.length) {
       const title = search ? T('Tidak ada yang cocok') : pageNo > 1 ? T('Tidak ada data lagi') : T('Belum ada data');
@@ -212,7 +258,14 @@ function entriesHtml(v: View, r: RegionDef, entries: Entry[], pageNo: number, ha
    const withImage = !!d.image;
    const fit = d.image?.fit === 'contain' ? ' r-media--contain' : '';
    if (r.type === 'content_row') {
-      return html`${bar}<ul class="r-crow" role="list" aria-label="${name}">${entries.map(e => html`<li class="r-crow__row">
+      const boxes = selection ? entries.filter(e => e.key !== undefined) : [];
+      const ticked = boxes.filter(e => selection!.chosen.has(e.key!)).length;
+      const selBar = selection && boxes.length ? html`<div class="r-collection__selbar" data-selection="${selection.item}">
+         ${selection.multiple ? html`<label class="r-choice" data-select-all hidden><input type="checkbox"${ticked === boxes.length ? raw(' checked') : ''}> <span>${T('Pilih semua di halaman ini')}</span></label>` : ''}
+         <p class="r-collection__count" role="status" data-none="${T('Belum ada yang dipilih')}" data-some="${T('%0 dipilih')}">${ticked ? T('%0 dipilih', ticked) : T('Belum ada yang dipilih')}</p>
+      </div>` : html``;
+      return html`${bar}${selBar}<ul class="r-crow" role="list" aria-label="${name}">${entries.map(e => html`<li class="r-crow__row${selection && e.key !== undefined ? ' r-crow__row--select' : ''}">
+         ${selection && e.key !== undefined ? html`<label class="r-crow__check"><input type="${selection.multiple ? 'checkbox' : 'radio'}" name="${selection.item}" value="${e.key}"${selection.chosen.has(e.key) ? raw(' checked') : ''}><span class="r-sr-only">${T('Pilih %0', e.title)}</span></label>` : ''}
          ${e.image ? media(e, `r-crow__media${fit}`) : avatar(e, 'md')}
          <div class="r-crow__main">
             <h3 class="r-crow__title">${titleHtml(e)}</h3>

@@ -911,3 +911,22 @@ lebih dulu). Sensus komponen dihitung ulang: `tools/apex_census.py` kini menanda
 faceted search *yes*; cakupan 86.8% (dari 85.2%). Koreksi catatan parity Paket B builder: content row masih *partial*.
 Angka: parity 92.5, must-have 30/30, `npm test` 490, e2e 220 (+2 sengaja dilewati). README menunjuk ke checkpoint 6.
 
+
+## Paket C sesi 1: pilihan baris di content row (2026-12-24), done
+
+| bagian | isi |
+| --- | --- |
+| Spec | `display.selection: { item, key, multiple? }` khusus `content_row`. Import memeriksa: item ada di halaman yang sama, bertipe `hidden`, tanpa `protection` checksum/restricted, tanpa `source`, satu item untuk satu region |
+| Model | `ItemDef.selectionOf` = static id content row yang menampilkan item itu. Item seperti ini tidak digambar sebagai `<input type="hidden">`, tidak masuk nilai terlindungi `__ps`, dan "tidak dikirim" berarti kosong (seperti checkbox group); nilai digabung dengan `:` |
+| Runtime | `collection.ts`: kotak centang/radio `name=<item>` `value=<kunci>` di awal baris (di atas link judul yang menutupi baris), label tersembunyi *Pilih <judul>*, bar di atas daftar dengan **Pilih semua di halaman ini** (`hidden` sampai skrip jalan) dan jumlah terpilih (`role="status"`). Item dihitung tampil begitu region tampil, juga saat data kosong. Kolom kunci tidak ada di query = pesan di region |
+| Submit | `validate`: kunci yang dikirim dicocokkan ke query region (role workspace, `key::text = any($1)`); ada yang tidak dikembalikan = error, proses tidak jalan. `multiple: false` dengan dua kunci = error |
+| Browser | `rpx.js`: pilih semua (tanpa nama, tidak ikut terkirim), status *n dipilih*, `indeterminate` bila sebagian; jalan ulang sesudah refresh region |
+| Contoh | emp halaman 11 **Peserta pelatihan** (`peserta_pelatihan` di `seed.sql`), menu *Pelatihan* (SDM) |
+
+Lebih sulit dari perkiraan: item hidden biasanya dilindungi checksum, padahal pilihan memang diubah pengguna; solusinya
+pemeriksaan ke query region saat submit, sehingga keamanannya setara dengan LOV (nilai harus ada di daftar). Pilihan
+hanya untuk baris di halaman yang tampil; pindah halaman membuang centang yang belum dikirim (dicatat di panduan).
+
+Verifikasi: `npm test` 500/500 (+`test/selection.test.ts` 10; tes jumlah halaman emp disesuaikan karena halaman 11
+baru), e2e SEL-H1 dan SEL-N1 × 2 viewport, axe bersih, typecheck bersih. Screenshot `SEL-pilih-1440/390.png`,
+`SEL-kosong-1440/390.png`. Parity 93.2 (dari 92.5).

@@ -37,6 +37,8 @@ export interface ItemDef {
    authzId: string | null; condition: Condition | null;
    /** file item: where the name and type go, size limit (KB) and accepted types */
    file: FileDef | null;
+   /** static id of the content row that shows this hidden item as row boxes (display.selection) */
+   selectionOf?: string;
 }
 export interface FileDef { nameColumn: string | null; mimeColumn: string | null; maxKb: number; accept: string | null }
 export interface LovDef { key: string; static?: { display: string; return: string }[]; sql?: string }
@@ -83,6 +85,7 @@ export interface DisplayDef {
    image?: { column: string; key: string; mime_column?: string; alt?: string; position?: 'top' | 'start'; fit?: 'cover' | 'contain' };
    actions?: { label: string; link: Target; icon?: string; style?: string; authorization?: string; authzId: string | null; condition: null }[];
    search?: string[];
+   selection?: { item: string; key: string; multiple?: boolean };
 }
 export interface ListEntryDef {
    label: string; description: string | null; icon: string | null; badge: string | null; target: Target | null;
@@ -318,6 +321,11 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
             else: daActQ.filter(x => x.da_id === d.id && !x.fire_when).map(daAction),
          })),
       };
+      for (const r of regions) {
+         const sel = r.display?.selection;
+         const it = sel && r.type === 'content_row' ? items.find(i => i.name === sel.item && i.type === 'hidden') : undefined;
+         if (it) it.selectionOf = r.staticId;
+      }
       pages.set(page.no, page);
       if (page.alias) pageAliases.set(page.alias, page.no);
       for (const i of items) itemsByName.set(i.name, { item: i, page: page.no });

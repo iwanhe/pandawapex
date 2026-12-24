@@ -1,5 +1,11 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Paket C sesi 1 (2026-12-24, pilihan baris content row):** feature parity **93.2** (dari 92.5), must-have **30/30**.
+> *Content row region* `partial` → `yes`: `display.selection` memberi kotak centang (atau radio) per baris ke item hidden,
+> **Pilih semua di halaman ini** dan jumlah terpilih, kunci diperiksa ke query saat submit. Semua fitur *must* dan
+> *should* kini `yes`; sisanya *could* (grafik lain, ringkasan pivot, SQL Workshop, REST data source, SMTP, diff spec,
+> plugin, importer/konverter, AI).
+
 > **Checkpoint 6 (2026-12-24, Paket B selesai):** feature parity **92.5**, must-have **30/30**, sensus komponen **86.8%**
 > (dari 85.2%; region 80.8%): Interactive Report dan kartu kini dihitung penuh, faceted search didukung. Masih parsial:
 > Interactive Grid (menu Actions), content row (pilihan baris), list, breadcrumb, grafik. Rencana sesudahnya di

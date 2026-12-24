@@ -1563,6 +1563,43 @@
     layoutRoot.addEventListener('pointerup', (e) => { if (resize && e.pointerId === resize.pointer) endResize(true); });
     layoutRoot.addEventListener('pointercancel', () => endResize(false));
   }
+  // ---- content row selection: "select all" on the shown page, and the count. The boxes work without this script.
+  const selBoxes = (bar) => {
+    const list = bar.nextElementSibling;
+    return list ? [...list.querySelectorAll('input[name="' + CSS.escape(bar.dataset.selection) + '"]')] : [];
+  };
+  const syncSelection = (bar) => {
+    const boxes = selBoxes(bar);
+    const n = boxes.filter((b) => b.checked).length;
+    const count = bar.querySelector('.r-collection__count');
+    if (count) count.textContent = n ? count.dataset.some.replace('%0', String(n)) : count.dataset.none;
+    const all = bar.querySelector('[data-select-all] input');
+    if (all) { all.checked = n > 0 && n === boxes.length; all.indeterminate = n > 0 && n < boxes.length; }
+  };
+  const initSelection = () => {
+    for (const bar of document.querySelectorAll('[data-selection]')) {
+      const label = bar.querySelector('[data-select-all]');
+      if (label) label.hidden = false;
+      syncSelection(bar);
+    }
+  };
+  document.addEventListener('change', (e) => {
+    const all = e.target.closest('[data-select-all] input');
+    if (all) {
+      const bar = all.closest('[data-selection]');
+      for (const b of selBoxes(bar)) b.checked = all.checked;
+      syncSelection(bar);
+      return;
+    }
+    if (!e.target.name) return;
+    const row = e.target.closest('.r-crow');
+    const bar = row && row.previousElementSibling;
+    if (bar && bar.matches('[data-selection]') && bar.dataset.selection === e.target.name) syncSelection(bar);
+  });
+  initSelection();
+  document.addEventListener('rpx:region-replaced', initSelection);
+  document.addEventListener('rpx:refreshed', initSelection);
+
   // a layout step or a drag brings the focus back to the control that was used (autofocus is not applied everywhere)
   const back = document.querySelector('[data-layout] [autofocus]');
   if (back && document.activeElement === document.body) back.focus();

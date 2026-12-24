@@ -850,3 +850,22 @@ Tes: `test/layout.test.ts` (int, 5) dan `e2e/layout.spec.ts` (LAYOUT-H1, LOCK-H1
 Run: `npm test` 490/490, e2e 220/220 (2 sengaja dilewati), typecheck bersih. Bug baru: tidak ada. Temuan saat membangun:
 judul region tata letak sama dengan judul halaman (dua heading bernama sama); region kini berjudul *Region dan item*.
 
+
+## Paket C sesi 1: pilihan baris di content row (2026-12-24)
+
+Tes: `test/selection.test.ts` (int, 10) dan `e2e/selection.spec.ts` (SEL-H1, SEL-N1; desktop + mobile). Contoh: emp
+halaman 11.
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| SEL-S1 | spec | contoh diterima, ekspor sama; ditolak: selection di kartu, item tidak ada, item bukan hidden, item dengan protection checksum, tanpa `key` | int | ✅ |
+| SEL-V1 | tampil | kotak per baris bernama item, nilai = kunci, label tersembunyi, tanpa input hidden ganda; *Pilih semua* menunggu skrip; status *Belum ada yang dipilih*; bahasa Inggris | int | ✅ |
+| SEL-H1 | alur | pilih semua → 5, lepas satu → 4 (*indeterminate*), Spasi mencentang lagi, klik kotak tidak membuka link judul, baris tercentang berlatar; daftarkan dua → pesan sukses, centang kosong, daftar terdaftar bertambah; tanpa geser horizontal; axe | e2e | ✅ |
+| SEL-H2 | alur | dua karyawan didaftarkan sekali; mendaftar ulang tidak menambah baris | int | ✅ |
+| SEL-E1 | tepi | submit gagal (pelatihan kosong) menyimpan centang dan jumlahnya | int | ✅ |
+| SEL-E2 | tepi | satu baris (`multiple: false`): radio, tanpa pilih semua; dua kunci ditolak, satu kunci diterima | int | ✅ |
+| SEL-N1 | negatif | tanpa centang: pesan validasi, pelatihan tetap terpilih | int, e2e | ✅ |
+| SEL-N2 | negatif | kunci karyawan nonaktif, angka karangan, `1 or 1=1` → ditolak, tidak tersimpan | int | ✅ |
+| SEL-N3 | negatif | pengguna tanpa grup SDM tidak bisa membuka halaman | int | ✅ |
+
+Bug baru: tidak ada.

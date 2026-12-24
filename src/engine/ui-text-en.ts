@@ -379,4 +379,12 @@ export const EN: Record<string, string> = {
    'Anda tidak berhak mengubah baris di grid ini.': 'You are not allowed to change rows in this grid.',
    'Anda tidak berhak menghapus baris di grid ini.': 'You are not allowed to delete rows in this grid.',
    'Sorotan': 'Highlight',
+   'Kolom kunci pilihan %0 tidak ada di query region ini.': 'The selection key column %0 is not in this region\'s query.',
+   'Pilih satu baris saja di %0.': 'Select only one row in %0.',
+   'Pilihan di %0 gagal diperiksa (%1).': 'The selection in %0 could not be checked (%1).',
+   'Pilihan di %0 tidak dapat dipakai: ada baris yang tidak ada lagi. Muat ulang halaman lalu pilih lagi.': 'The selection in %0 cannot be used: a row no longer exists. Reload the page and select again.',
+   'Pilih semua di halaman ini': 'Select all on this page',
+   'Belum ada yang dipilih': 'Nothing selected',
+   '%0 dipilih': '%0 selected',
+   'Pilih %0': 'Select %0',
 };

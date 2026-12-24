@@ -37,7 +37,7 @@ describe('create page wizard (B4)', () => {
       assert.equal(r.statusCode, 200);
       for (const k of ['report_form', 'report', 'cards', 'form', 'blank']) assert.match(r.body, new RegExp(`name="kind" value="${k}"`));
       assert.match(r.body, /name="kind" value="report_form" aria-labelledby="kind-report_form" aria-describedby="kind-report_form-text" checked/);
-      assert.match(r.body, /id="page" name="page" inputmode="numeric" required value="11"/);
+      assert.match(r.body, /id="page" name="page" inputmode="numeric" required value="12"/);
       assert.match(r.body, /<option value="karyawan">karyawan<\/option>/);
       assert.match(r.body, /<option value="jabatan">jabatan \(report saja\)<\/option>/);
       assert.match(r.body, /<option value="6">6\. |<option value="1" selected>1\. Karyawan<\/option>/);
@@ -45,25 +45,25 @@ describe('create page wizard (B4)', () => {
 
    test('F02: report + form from a table, then used by an application user', async () => {
       const before = await env.pool.query(`select count(*)::int n from rpx.app_versions v join rpx.applications a on a.id = v.app_id where a.alias = 'emp'`);
-      const r = await add({ kind: 'report_form', name: '', page: '11', table: 'departemen' });
+      const r = await add({ kind: 'report_form', name: '', page: '12', table: 'departemen' });
       assert.equal(r.statusCode, 303, r.body.slice(0, 600));
       assert.equal(r.headers.location, '/builder/apps/emp');
-      assert.match((await dev.get('/builder/apps/emp')).body, /Halaman 11 dan 12 \(Departemen\) ditambahkan/);
+      assert.match((await dev.get('/builder/apps/emp')).body, /Halaman 12 dan 13 \(Departemen\) ditambahkan/);
       const spec = await exportSpec(env.pool, env.ws, 'emp');
-      assert.deepEqual(spec.pages.map(p => p.page), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-      assert.deepEqual(spec.navigation!.map(n => n.page), [1, 8, 10, 5, 4, 6, 7, 9, 3, 11]);
-      assert.equal(spec.pages.find(p => p.page === 12)!.mode, 'modal');
+      assert.deepEqual(spec.pages.map(p => p.page), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+      assert.deepEqual(spec.navigation!.map(n => n.page), [1, 8, 10, 5, 4, 6, 7, 9, 11, 3, 12]);
+      assert.equal(spec.pages.find(p => p.page === 13)!.mode, 'modal');
       const v = await env.pool.query(`select v.imported_by from rpx.app_versions v join rpx.applications a on a.id = v.app_id where a.alias = 'emp' order by imported_at desc`);
       assert.equal(v.rowCount, before.rows[0].n + 1);
       assert.equal(v.rows[0].imported_by, 'dev:admin');
 
       const u = new Browser(env);
       await u.login('iwan');
-      const list = await u.get(`${env.base}/11`);
+      const list = await u.get(`${env.base}/12`);
       assert.equal(list.statusCode, 200);
       assert.match(list.body, /Teknologi Informasi/);
-      const form = formFields((await u.get(`${env.base}/12`)).body);
-      const saved = await u.post(`${env.base}/12`, { ...form, P12_NAMA: 'Pemasaran', P12_LOKASI: 'Semarang', REQUEST: 'SIMPAN' });
+      const form = formFields((await u.get(`${env.base}/13`)).body);
+      const saved = await u.post(`${env.base}/13`, { ...form, P13_NAMA: 'Pemasaran', P13_LOKASI: 'Semarang', REQUEST: 'SIMPAN' });
       assert.equal(saved.statusCode, 303, saved.body.slice(0, 400));
       assert.equal((await env.pool.query(`select lokasi from ${env.schema}.departemen where nama = 'Pemasaran'`)).rows[0].lokasi, 'Semarang');
       // the existing pages still work
