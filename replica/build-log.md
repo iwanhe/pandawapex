@@ -972,3 +972,13 @@ muncul dua kali dan jawaban kedua membatalkan muat ulang; pendengar lama dihapus
 
 Verifikasi: `npm test` 523/523 (+`test/grid-actions.test.ts` 12), e2e 230/230 (2 dilewati) termasuk GRID-A1 dan GRID-A2
 × 2 viewport, axe bersih, typecheck bersih. Screenshot `GRID-actions-1440/390.png`. Parity tetap 93.2.
+
+## Checkpoint 7 (2026-12-24), done
+
+Dokumen `docs/checkpoint-fase7.md`: ringkasan PR #56–#58, langkah memperbarui dari checkpoint 6 (tanpa migrasi baru; `demo
+setup` wajib untuk halaman 11–12 dan `saved_reports` grid), checklist A–C (pilihan baris, grafik, menu Actions grid
+termasuk `staf` dan grid detail), daftar "Yang belum ada", dan usulan sesudah Paket C (pilot porting kedua lebih dulu).
+Sensus komponen dihitung ulang: `tools/apex_census.py` kini menandai Interactive Grid dan content row *yes*; cakupan 87.3%
+(dari 86.8%, region 82.3%). Panduan bagian laporan tersimpan IR dirapikan (laporan tersimpan kini juga di grid, label
+properti **Laporan tersimpan (IR, grid)**). README menunjuk ke checkpoint 7. Angka: parity 93.2, must-have 30/30,
+`npm test` 523, e2e 230 (+2 sengaja dilewati).

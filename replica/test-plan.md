@@ -911,3 +911,8 @@ Alat toolbar grid di emp halaman 6 (`grid_karyawan`, 7 baris seed) dan halaman 7
 
 Bug baru: tidak ada yang lolos ke PR. Temuan saat membangun: konfirmasi ganda pada Cari (pendengar lama + baru) yang
 membatalkan muat ulang; diperbaiki dengan satu pendengar.
+
+## Checkpoint 7 (2026-12-24)
+
+Checklist manual di `docs/checkpoint-fase7.md` (bagian A–C) untuk dicoba di laptop. Belum dijalankan; hasilnya dicatat
+di sini setelah Iwan mencobanya.

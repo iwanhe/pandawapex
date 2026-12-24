@@ -1,5 +1,9 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Checkpoint 7 (2026-12-24, Paket C pelengkap runtime):** feature parity **93.2**, must-have **30/30**, semua *should*
+> `yes`. Sensus komponen **87.3%** (dari 86.8%; region 82.3%): Interactive Grid dan content row kini dihitung penuh. Masih
+> parsial: list, breadcrumb, grafik. Rencana sesudahnya di `docs/checkpoint-fase7.md`.
+
 > **Paket C sesi 3 (2026-12-24, menu Actions Interactive Grid):** feature parity tetap **93.2** (fiturnya sudah `yes`).
 > Toolbar grid kini punya Filter, Kolom (kolom kunci dan wajib selalu tampil), Total di baris bawah, laporan tersimpan
 > (`saved_reports`), dan unduh CSV/Excel termasuk grid detail. Catatan *IR saved reports* dan *Interactive Grid editable*

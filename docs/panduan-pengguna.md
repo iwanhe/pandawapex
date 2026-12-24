@@ -899,8 +899,9 @@ Catatan:
   dihapus atau static ID-nya diganti, laporannya ikut terhapus saat impor.
 - Nama laporan unik per jenis (tanpa membedakan huruf besar-kecil): dua laporan publik tidak boleh bernama sama, dan
   laporan pribadi cukup unik untuk pemiliknya.
-- Laporan tidak ikut diekspor ke spec dan belum bisa dipakai di Interactive Grid.
-- Di Page Designer pengaturannya ada di properti **Laporan tersimpan (IR)**.
+- Laporan tidak ikut diekspor ke spec. Interactive Grid juga punya laporan tersimpan dengan aturan yang sama (lihat
+  [Interactive Grid, Langkah 10](#langkah-10-toolbar-actions-filter-kolom-total-laporan-unduh)).
+- Di Page Designer pengaturannya ada di properti **Laporan tersimpan (IR, grid)**.
 
 ### Kelompok dan total (control break, agregat)
 
