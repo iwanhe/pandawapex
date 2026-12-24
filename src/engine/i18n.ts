@@ -121,6 +121,7 @@ function walk(app: AppDef, tr: (s: string) => string): void {
       r.items.forEach(item);
       for (const b of r.buttons) if (once(b)) { b.label = t(b.label); b.confirm = t(b.confirm); }
       if (r.chart?.value_label) r.chart.value_label = t(r.chart.value_label);
+      if (r.chart?.series) r.chart.series = r.chart.series.map(x => ({ ...x, label: t(x.label)! }));
       const d = r.display;
       if (d) {
          for (const k of ['title', 'subtitle', 'body', 'badge', 'meta'] as const) if (d[k] !== undefined) d[k] = t(d[k]);

@@ -243,6 +243,19 @@ translations:
     Peserta: Participant
     'Centang minimal satu karyawan di "Pilih peserta".': 'Tick at least one employee in "Choose participants".'
     Peserta pelatihan tercatat.: Training participants recorded.
+    Grafik: Charts
+    Grafik karyawan: Employee charts
+    Karyawan masuk per tahun: Employees hired per year
+    Orang: People
+    Masuk tahun itu: Hired that year
+    Total sampai tahun itu: Total up to that year
+    Total gaji bulanan per tahun: Total monthly salary per year
+    Rp per bulan (karyawan yang sudah masuk): Rp per month (employees hired so far)
+    Total gaji: Total salary
+    Karyawan aktif per departemen menurut tahun masuk: Active employees per department by year hired
+    Sebelum 2018: Before 2018
+    2018 sampai 2020: 2018 to 2020
+    2021 ke atas: 2021 onwards
 
 # Tampilan (theme): warna utama hijau toska, mengikuti mode terang/gelap perangkat, logo contoh (gambar buatan sendiri)
 theme:
@@ -262,6 +275,7 @@ navigation:
   - { label: Departemen dan tim, icon: building-2, page: 7, authorization: pengelola_sdm }
   - { label: Usulan gaji, icon: wallet, page: 9, authorization: pengelola_sdm }
   - { label: Pelatihan, icon: clipboard-list, page: 11, authorization: pengelola_sdm }
+  - { label: Grafik, icon: chart-line, page: 12 }
   - { label: Tentang aplikasi, icon: info, page: 3 }
 
 pages:
@@ -1046,3 +1060,75 @@ pages:
         success_msg: Peserta pelatihan tercatat.
     branches:
       - { page: 11 }
+
+  # Grafik garis, area, dan batang bertumpuk: query mengembalikan label, lalu satu kolom per seri
+  - page: 12
+    alias: grafik
+    name: Grafik karyawan
+    regions:
+      - static_id: masuk_per_tahun
+        title: Karyawan masuk per tahun
+        type: chart
+        col_span: 6
+        chart:
+          type: line
+          format: integer
+          value_label: Orang
+          series:
+            - { column: masuk, label: Masuk tahun itu }
+            - { column: total, label: Total sampai tahun itu }
+        source:
+          sql: |
+            with t as (
+               select generate_series(min(extract(year from tgl_masuk))::int, max(extract(year from tgl_masuk))::int) as tahun
+               from karyawan
+            )
+            select t.tahun::text as tahun
+                 , count(k.empno) filter (where extract(year from k.tgl_masuk) = t.tahun) as masuk
+                 , (select count(*) from karyawan x where extract(year from x.tgl_masuk) <= t.tahun) as total
+            from t
+            left join karyawan k on extract(year from k.tgl_masuk) = t.tahun
+            group by t.tahun
+            order by t.tahun
+      - static_id: gaji_kumulatif
+        title: Total gaji bulanan per tahun
+        type: chart
+        col_span: 6
+        new_row: false
+        chart:
+          type: area
+          format: integer
+          value_label: Rp per bulan (karyawan yang sudah masuk)
+          series:
+            - { column: gaji, label: Total gaji }
+        source:
+          sql: |
+            with t as (
+               select generate_series(min(extract(year from tgl_masuk))::int, max(extract(year from tgl_masuk))::int) as tahun
+               from karyawan
+            )
+            select t.tahun::text as tahun
+                 , (select coalesce(sum(x.gaji), 0) from karyawan x where extract(year from x.tgl_masuk) <= t.tahun) as gaji
+            from t
+            order by t.tahun
+      - static_id: masuk_per_departemen
+        title: Karyawan aktif per departemen menurut tahun masuk
+        type: chart
+        chart:
+          type: stacked_bar
+          format: integer
+          value_label: Orang
+          series:
+            - { column: lama, label: Sebelum 2018 }
+            - { column: tengah, label: 2018 sampai 2020 }
+            - { column: baru, label: 2021 ke atas }
+        source:
+          sql: |
+            select d.nama as departemen
+                 , count(k.empno) filter (where k.tgl_masuk < date '2018-01-01') as lama
+                 , count(k.empno) filter (where k.tgl_masuk >= date '2018-01-01' and k.tgl_masuk < date '2021-01-01') as tengah
+                 , count(k.empno) filter (where k.tgl_masuk >= date '2021-01-01') as baru
+            from departemen d
+            left join karyawan k on k.deptno = d.deptno and k.aktif
+            group by d.nama
+            order by d.nama

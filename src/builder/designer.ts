@@ -48,7 +48,7 @@ const LABELS: Record<string, string> = {
    col_span: 'Lebar kolom (1–12)', new_row: 'Mulai baris baru', 'source.sql': 'Sumber: query SQL', 'source.table': 'Sumber: tabel',
    'source.html': 'Sumber: HTML', 'source.column': 'Sumber: kolom', 'source.pk': 'Primary key', page_size: 'Baris per halaman',
    empty_text: 'Teks bila kosong', condition: 'Kondisi', max_download_rows: 'Batas baris unduhan', 'sort.column': 'Urut kolom',
-   'sort.dir': 'Urut arah', 'chart.type': 'Jenis grafik', 'chart.format': 'Format angka', 'chart.value_label': 'Label nilai',
+   'sort.dir': 'Urut arah', 'chart.type': 'Jenis grafik', 'chart.format': 'Format angka', 'chart.value_label': 'Label nilai', 'chart.series': 'Seri grafik',
    label: 'Label', help: 'Bantuan', placeholder: 'Placeholder', required: 'Wajib diisi', default: 'Nilai default', lov: 'Daftar pilihan (LOV)',
    protection: 'Proteksi', max_length: 'Panjang maksimal', cascade: 'Bergantung pada item', null_display: 'Teks pilihan kosong',
    on_value: 'Nilai aktif', off_value: 'Nilai nonaktif', inline: 'Sebaris', format: 'Format', read_only: 'Hanya baca bila',
@@ -91,7 +91,9 @@ const HELP: Record<string, string> = {
    read_only: 'Bila kondisi ini terpenuhi, item tampil sebagai teks dan nilai kirimannya diabaikan. Contoh: item_not_null: P2_ID',
    condition: 'Komponen hanya tampil/jalan bila kondisi terpenuhi. Contoh: item_not_null: P2_ID, atau request_in: [SIMPAN, HAPUS]',
    'sort.column': 'Interactive Report: urutan awal sampai pengguna memilih yang lain.',
-   'chart.value_label': 'Arti nilai pada grafik, mis. Jumlah atau Rp. Query grafik mengembalikan label, nilai.',
+   'chart.type': 'bar dan pie: query mengembalikan label, nilai. line (garis), area, dan stacked_bar (batang bertumpuk): label, lalu satu kolom per seri (paling banyak 8).',
+   'chart.value_label': 'Arti nilai pada grafik, mis. Jumlah atau Rp. Pada garis/area/batang bertumpuk tampil di atas sumbu nilai.',
+   'chart.series': 'Garis, area, batang bertumpuk: kolom nilai yang digambar, urut, dengan namanya. Contoh:\n- { column: masuk, label: Karyawan masuk }\n- { column: keluar, label: Karyawan keluar }\nKosong = semua kolom sesudah label, dengan nama kolom query.',
    expression: 'sql_*: ekspresi atau query SQL; regex: pola; fn_boolean: body PL/pgSQL yang mengembalikan boolean; fn_returns_error: body yang mengembalikan teks error atau null.',
    mode: 'Halaman: modal = dibuka sebagai dialog di atas halaman pemanggil. Region selector: tabs = satu region tampil sekaligus (bawaan); scroll = tautan yang melompat ke region, semua tetap tampil di tempatnya.',
    saved_reports: 'Interactive report: siapa yang boleh menyimpan laporan. Bawaan: pribadi boleh untuk setiap pengguna yang masuk, publik tidak. Contoh:\nprivate: true\npublic: { authorization: pengelola_sdm }\nLaporan utama selalu disimpan oleh developer workspace dari halaman aplikasi.',
@@ -123,7 +125,7 @@ const HELP: Record<string, string> = {
    entries: 'List dengan entri tetap (bukan dari query). Contoh:\n- { label: Karyawan, icon: users, target: { page: 1 } }\n- { label: Tambah, icon: user-plus, target: { page: 2 }, authorization: pengelola_sdm }',
 };
 const CODE_KEYS = new Set(['source.sql', 'source.html', 'source.plpgsql', 'code', 'expression']);
-const SPLIT = new Set(['display']);
+const SPLIT = new Set(['display', 'chart']);
 const humanize = (k: string) => { const w = k.replace(/[._]+/g, ' '); return w[0].toUpperCase() + w.slice(1); };
 
 function fieldsFor(def: Schema, exclude: string[]): Field[] {

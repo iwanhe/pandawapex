@@ -55,7 +55,7 @@ export interface RegionSpec {
    static_id: string; title?: string;
    type: 'static' | 'classic_report' | 'form' | 'interactive_report' | 'chart' | 'list' | 'content_row' | 'cards'
       | 'region_selector' | 'dynamic_content' | 'interactive_grid' | 'faceted_search'; template?: string;
-   sort?: { column: string; dir?: 'asc' | 'desc' }; chart?: { type: 'bar' | 'pie'; format?: 'number' | 'integer'; value_label?: string };
+   sort?: { column: string; dir?: 'asc' | 'desc' }; chart?: { type: 'bar' | 'pie' | 'line' | 'area' | 'stacked_bar'; format?: 'number' | 'integer'; value_label?: string; series?: { column: string; label: string }[] };
    display?: DisplaySpec; entries?: ListEntrySpec[];
    /** region_selector: the regions it switches between (tabs) or jumps to (scroll) */
    regions?: string[]; mode?: 'tabs' | 'scroll'; remember?: boolean;
@@ -268,6 +268,15 @@ function checkSemantics(spec: AppSpec): void {
          if (r.sort && r.type !== 'interactive_report' && r.type !== 'interactive_grid') p.push(`page ${page.page} region ${r.static_id}: sort applies to interactive reports and grids`);
          if (r.sort && r.columns && !r.columns.some(c => c.name.toUpperCase() === r.sort!.column.toUpperCase())) p.push(`page ${page.page} region ${r.static_id}: sort column ${r.sort.column} is not a column`);
          if (r.type === 'chart' && (r.items?.length || r.buttons?.length || r.columns?.length)) p.push(`page ${page.page} region ${r.static_id}: a chart has no items, buttons or columns`);
+         if (r.chart?.series) {
+            const where = `page ${page.page} region ${r.static_id}`;
+            if (r.chart.type === 'bar' || r.chart.type === 'pie') p.push(`${where}: chart.series is for line, area and stacked_bar (bar and pie take one value column)`);
+            const seen = new Set<string>();
+            for (const x of r.chart.series) {
+               if (seen.has(x.column.toUpperCase())) p.push(`${where}: chart.series: column ${x.column} twice`);
+               seen.add(x.column.toUpperCase());
+            }
+         }
          const where = `page ${page.page} region ${r.static_id}`;
          const collection = (COLLECTION_TYPES as readonly string[]).includes(r.type);
          if (collection) {

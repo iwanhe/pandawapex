@@ -498,7 +498,7 @@ Hal yang perlu diketahui:
   entri tetap tidak berpaging.
 - **Ikon** yang tersedia: `users`, `user`, `user-plus`, `building-2`, `briefcase`, `calendar`, `chart-column`, `mail`,
   `phone`, `folder`, `package`, `clipboard-list`, `star`, `tag`, `map-pin`, `wallet`, `house`, `info`, `pencil`, `list`,
-  `layout-grid`, `file-text`, dan beberapa lagi. Nama yang tidak dikenal (misalnya dari data) diganti inisial judul.
+  `layout-grid`, `file-text`, `chart-line`, dan beberapa lagi. Nama yang tidak dikenal (misalnya dari data) diganti inisial judul.
 - Di ponsel, kartu selalu satu per baris.
 - Di Page Designer, bagian `display` tampil sebagai isian terpisah (**Tampilan: judul**, **Tampilan: subjudul**, …,
   **Kartu per baris**). `link` dan `entries` diisi sebagai YAML.
@@ -667,6 +667,90 @@ Hal yang perlu diketahui:
 | Content Row: Row Selection (Multiple/Single) | `display.selection` (`multiple: true/false`) |
 | Content Row: Current Selection Page Item | `display.selection.item` (item hidden) |
 | Content Row: Select All | **Pilih semua di halaman ini** (otomatis untuk pilihan ganda) |
+
+### Region grafik
+
+Region `chart` menggambar grafik dari satu query. Grafik dibuat di server sebagai gambar SVG, tanpa library tambahan.
+Setiap grafik punya **Tampilkan sebagai tabel** untuk angka persisnya, dan nilai tampil saat kursor diarahkan ke grafik.
+Contohnya di aplikasi emp halaman 12 **Grafik karyawan** (menu *Grafik*).
+
+| `chart.type` | Bentuk | Query mengembalikan | Cocok untuk |
+| --- | --- | --- | --- |
+| `bar` | batang mendatar, satu warna | label, nilai | membandingkan beberapa kategori |
+| `pie` | donat dengan legenda dan persen | label, nilai | bagian dari keseluruhan, sampai 8 bagian |
+| `line` | garis, satu atau beberapa seri | label, lalu satu kolom per seri | perubahan dari waktu ke waktu |
+| `area` | garis dengan bayangan di bawahnya | label, lalu satu kolom per seri | jumlah yang terus bertambah (kumulatif) |
+| `stacked_bar` | batang tegak bertumpuk | label, lalu satu kolom per seri | total per kategori beserta rinciannya |
+
+**Langkah 1. Tulis query-nya.** Kolom pertama adalah label (sumbu bawah), urut sesuai urutan tampil. Kolom berikutnya
+adalah nilai, satu kolom per seri. Contoh garis dengan dua seri per tahun:
+
+```sql
+select t.tahun::text as tahun
+     , count(k.empno) filter (where extract(year from k.tgl_masuk) = t.tahun) as masuk
+     , (select count(*) from karyawan x where extract(year from x.tgl_masuk) <= t.tahun) as total
+from (select generate_series(2012, 2023) as tahun) t
+left join karyawan k on extract(year from k.tgl_masuk) = t.tahun
+group by t.tahun
+order by t.tahun
+```
+
+Tahun tanpa data tetap perlu muncul sebagai baris (di sini lewat `generate_series`); bila tidak, garis melompati tahun itu
+tanpa terlihat. Nilai `null` memutus garis di titik itu.
+
+**Langkah 2. Isi `chart`.**
+
+```yaml
+- static_id: masuk_per_tahun
+  title: Karyawan masuk per tahun
+  type: chart
+  chart:
+    type: line
+    format: integer
+    value_label: Orang
+    series:
+      - { column: masuk, label: Masuk tahun itu }
+      - { column: total, label: Total sampai tahun itu }
+  source:
+    sql: ...
+```
+
+| Isian | Arti |
+| --- | --- |
+| `type` (wajib) | `bar`, `pie`, `line`, `area`, atau `stacked_bar` |
+| `format` | `number` (bawaan, sampai 2 desimal) atau `integer` (bilangan bulat; sumbu tidak memakai angka pecahan) |
+| `value_label` | arti nilai, mis. `Orang` atau `Rp`; di garis/area/batang bertumpuk tampil di atas sumbu nilai |
+| `series` | khusus garis, area, batang bertumpuk: kolom yang digambar, urut, dan namanya di legenda. Tanpa `series`, semua kolom sesudah label digambar dengan nama kolom query |
+
+Yang dilihat pengguna pada garis, area, dan batang bertumpuk:
+
+- **Legenda** di atas grafik bila ada dua seri atau lebih. Warna seri mengikuti urutan tetap: seri pertama selalu biru,
+  kedua oranye, dan seterusnya.
+- **Satu sumbu nilai**, mulai dari nol (garis dan area turun di bawah nol bila ada nilai negatif). Angka besar diringkas
+  (`20 jt`).
+- Arahkan kursor ke grafik: kolom di bawah kursor diberi latar, dan muncul semua nilai seri di label itu.
+- Titik di setiap nilai bila paling banyak 12 label; lebih dari itu hanya titik terakhir. Label bawah paling banyak sekitar
+  8; di ponsel separuhnya.
+- Pembaca layar membacakan jenis grafik, judul, nama seri, dan rentang label, lalu menunjuk ke tabel.
+
+Hal yang perlu diketahui:
+
+- **Paling banyak 8 seri.** Lebih dari itu, gabungkan sisanya menjadi satu kolom *Lainnya* di query. Warna seri ke-9 tidak
+  dibuat-buat karena akan sulit dibedakan.
+- **Satu grafik, satu satuan.** Jangan campur jumlah orang dengan rupiah di satu grafik; buat dua region grafik.
+- Pada batang bertumpuk, nilai negatif dihitung nol di gambar (tabel tetap menampilkan angka aslinya).
+- Kolom di `series` yang tidak ada di query, atau lebih dari 8 kolom nilai, tampil sebagai pesan di region itu; halaman
+  lain tetap jalan.
+- Di mode gelap (lihat [Tampilan (theme)](#tampilan-theme)), warna grafik ikut berganti ke versi gelapnya.
+- `bar` dan `pie` hanya memakai satu kolom nilai, jadi tidak menerima `series`.
+
+| APEX | pandawapex |
+| --- | --- |
+| Chart type Bar / Pie / Donut | `chart.type: bar` / `pie` (donat) |
+| Chart type Line / Area | `chart.type: line` / `area` |
+| Chart type Bar, Stack: On | `chart.type: stacked_bar` |
+| Series (satu query per seri) | satu query, satu kolom per seri (`chart.series`) |
+| Value Format Mask | `chart.format` |
 
 ### Region selector (tab) dan dynamic content
 
@@ -2121,7 +2205,7 @@ theme:
 Hal yang perlu diketahui:
 
 - **Mode gelap memakai palet gelap pandawapex** yang sudah diperiksa kontrasnya (teks minimal 7:1, warna status minimal
-  7:1). Warna grafik tidak berubah.
+  7:1). Warna grafik ikut berganti ke versi gelap dari delapan warna yang sama (kontras minimal 3:1 terhadap latar gelap).
 - Tampilan berlaku untuk semua halaman aplikasi, dialog, halaman login, dan halaman error. Builder tetap memakai tampilan
   bawaan.
 - Stylesheet tampilan dibuat dari spec dan berversi: setelah disimpan, pengguna langsung mendapat tampilan baru tanpa

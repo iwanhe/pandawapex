@@ -1,5 +1,9 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Paket C sesi 2 (2026-12-24, grafik garis, area, batang bertumpuk):** feature parity tetap **93.2**. *Charts region*
+> masih `partial` (fitur *could*), dengan catatan diperbarui: garis, area, dan batang bertumpuk sampai 8 seri, legenda,
+> hover per label, palet mode gelap. Belum: scatter/bubble, kombinasi, gauge, funnel, garis referensi.
+
 > **Paket C sesi 1 (2026-12-24, pilihan baris content row):** feature parity **93.2** (dari 92.5), must-have **30/30**.
 > *Content row region* `partial` → `yes`: `display.selection` memberi kotak centang (atau radio) per baris ke item hidden,
 > **Pilih semua di halaman ini** dan jumlah terpilih, kunci diperiksa ke query saat submit. Semua fitur *must* dan
