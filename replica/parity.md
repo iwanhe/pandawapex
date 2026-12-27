@@ -1,5 +1,9 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Alat developer PR 1 (2026-12-27, SQL Commands):** feature parity **93.8** (dari 93.2), must-have **30/30**.
+> *SQL Workshop: SQL Commands* `no` → `yes`: satu perintah sebagai role workspace, rollback kecuali dicentang commit,
+> query lewat cursor dengan CSV, riwayat per developer. Sisa alat developer: Object Browser, diff antar versi spec.
+
 > **Checkpoint 7 (2026-12-24, Paket C pelengkap runtime):** feature parity **93.2**, must-have **30/30**, semua *should*
 > `yes`. Sensus komponen **87.3%** (dari 86.8%; region 82.3%): Interactive Grid dan content row kini dihitung penuh. Masih
 > parsial: list, breadcrumb, grafik. Rencana sesudahnya di `docs/checkpoint-fase7.md`.

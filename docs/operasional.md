@@ -328,6 +328,11 @@ Yang perlu dicek sekali per instalasi:
 | Docker | tidak ada; PostgreSQL di container memeriksa kata sandi dan role workspace punya kata sandi |
 | Linux, server tersambung lewat Unix socket | role workspace login lewat TCP `127.0.0.1` (atau `RPX_WS_HOST`). Pastikan `pg_hba.conf` punya baris `host all all 127.0.0.1/32 scram-sha-256` (bawaan Ubuntu) |
 
+**DDL di skema workspace (migrasi `0020`).** Role workspace boleh membuat objek (`create`) di skema workspace-nya, agar
+**SQL Commands** di builder bisa menjalankan DDL. Ini sama dengan *parsing schema* di APEX: kode aplikasi juga boleh.
+Objek yang dibuat lewat SQL Commands dimiliki role workspace. Perintah SQL Commands dihentikan setelah `RPX_SQL_TIMEOUT`
+detik (bawaan 30, 1–600). Riwayatnya ada di `rpx.sql_history`, 200 perintah terakhir per developer, tanpa isi hasilnya.
+
 Untuk darurat saja, `RPX_WS_LOGIN=off` mengembalikan cara lama (`SET ROLE` di koneksi server). Server menulis
 peringatan saat mulai, dan lubang BUG-015 terbuka lagi. Matikan lagi setelah masalah koneksinya beres.
 

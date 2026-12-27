@@ -58,7 +58,8 @@ export async function createWorkspace(pool: pg.Pool, name: string, schemas: stri
       for (const s of schemas) {
          const q = quoteIdent(s);
          await c.query(`create schema if not exists ${q}`);
-         await c.query(`grant usage on schema ${q} to ${quoteIdent(role)}`);
+         // usage and create: the workspace role is the schema's "parsing schema" (as in APEX), so SQL Commands can run DDL
+         await c.query(`grant usage, create on schema ${q} to ${quoteIdent(role)}`);
          await c.query(`grant select, insert, update, delete on all tables in schema ${q} to ${quoteIdent(role)}`);
          await c.query(`grant usage, select on all sequences in schema ${q} to ${quoteIdent(role)}`);
          await c.query(`grant execute on all functions in schema ${q} to ${quoteIdent(role)}`);

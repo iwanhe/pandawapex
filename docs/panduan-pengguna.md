@@ -206,7 +206,63 @@ Menu kiri:
 | **Beranda** | ringkasan workspace: jumlah aplikasi, halaman, skema, developer; aplikasi yang terakhir diubah |
 | **Aplikasi** | daftar aplikasi dengan pencarian; buat, impor, jalankan, ekspor |
 | **Pengguna aplikasi** | akun login aplikasi dan grupnya |
+| **SQL Commands** | menjalankan perintah SQL di skema workspace (lihat [SQL Commands](#sql-commands)) |
 | **Developer** | akun developer (hanya terlihat oleh administrator) |
+
+### SQL Commands
+
+Menjalankan satu perintah SQL langsung dari builder, tanpa psql atau DBeaver. Padanannya di APEX adalah *SQL Workshop →
+SQL Commands*. Semua developer workspace boleh memakainya.
+
+**Langkah 1. Buka.** Menu kiri **SQL Commands**. Pilih **Skema** bila workspace punya lebih dari satu.
+
+**Langkah 2. Tulis satu perintah** di **Perintah SQL**, mis.
+
+```sql
+select empno, nama, gaji
+  from karyawan
+ where aktif
+ order by gaji desc
+```
+
+Yang bisa dijalankan: query (`select`, `with`, `values`, `table`), DML (`insert`, `update`, `delete`, `merge`), DDL
+(`create`, `alter`, `drop`, `comment`, `grant`), dan blok `do $$ … $$`. Titik koma di akhir boleh.
+
+**Langkah 3. Jalankan** dengan tombol **Jalankan** atau **Ctrl+Enter**.
+
+| Perintah | Yang tampil |
+| --- | --- |
+| query | tabel hasil dan jumlah barisnya; paling banyak 500 baris pertama. Nilai tampil seperti ditulis PostgreSQL (`t`/`f` untuk boolean, `2026-12-27` untuk tanggal); kosong tampil *(null)*; kolom `bytea` tampil ukurannya |
+| DML | jumlah baris yang ditambah/diubah/dihapus; baris `returning` ikut tampil |
+| DDL, `do` | *CREATE berhasil*, *DO berhasil*, dan seterusnya |
+| gagal | pesan PostgreSQL, **baris dan kolom** tempat kesalahannya, petunjuk bila ada, dan kodenya |
+
+**Langkah 4. Simpan perubahan bila memang mau.** Setiap perintah berjalan dalam transaksinya sendiri dan **dibatalkan
+(rollback) sesudah dijalankan**, kecuali **Simpan perubahan (commit)** dicentang. Hasilnya tetap ditampilkan, jadi cara
+amannya: jalankan dulu tanpa centang, periksa hasilnya (mis. *3 baris diubah · dibatalkan (rollback)*), lalu centang dan
+jalankan lagi. Hasil yang tersimpan tertulis *disimpan (commit)*.
+
+**Unduh CSV** menjalankan query yang sama dan mengunduh hasilnya, sampai 10.000 baris. Hanya untuk query; perintah lain
+tidak dijalankan lewat tombol ini.
+
+**Riwayat.** Perintah yang Anda jalankan tercatat di region **Riwayat** (yang terbaru di atas), hanya untuk Anda:
+waktu, skema, perintah, hasil (jumlah baris, gagal, *commit* atau *rollback*), dan durasi. Isi baris hasilnya tidak
+disimpan. **Pakai lagi** mengembalikan perintah itu ke editor. Yang disimpan 200 perintah terakhir; **Hapus riwayat**
+menghapus semuanya.
+
+Hal yang perlu diketahui:
+
+- **Berjalan sebagai role workspace** (`ws_<workspace>`), sama dengan kode aplikasi: hanya menjangkau skema workspace
+  ini. Tabel pandawapex (`rpx.*`) dan workspace lain tidak bisa dibaca.
+- **Satu perintah setiap kali.** Dua perintah dipisah titik koma ditolak (*cannot insert multiple commands…*), dan tidak
+  ada yang dijalankan. Tulis beberapa perintah dalam satu blok `do $$ … $$` bila perlu.
+- `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`, `SET ROLE`, dan sejenisnya tidak dijalankan: kotak **Simpan perubahan
+  (commit)** yang menentukan.
+- Perintah dihentikan setelah 30 detik (pengaturan `RPX_SQL_TIMEOUT`, lihat [operasional.md](operasional.md)).
+- **Tabel yang dibuat di SQL Commands dimiliki role workspace.** Tabel buatan `postgres` (mis. lewat psql) tetap bisa
+  dipakai seperti biasa. Sejak migrasi `0020`, role workspace boleh membuat objek di skemanya sendiri; artinya kode
+  aplikasi (proses PL/pgSQL) juga boleh, sama seperti *parsing schema* di APEX.
+- Nilai yang diketik di perintah tidak dicatat di activity log aplikasi; perintahnya hanya tercatat di riwayat Anda.
 
 ## 4. Mengelola akun
 
