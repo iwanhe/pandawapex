@@ -17,6 +17,16 @@
     }
   }, true);
 
+  // a code box with data-ctrl-enter (SQL Commands): Ctrl+Enter (or Cmd+Enter) presses its form's first submit button
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || !e.target.matches || !e.target.matches('textarea[data-ctrl-enter]')) return;
+    const form = e.target.form;
+    const btn = form && form.querySelector('button[type="submit"]');
+    if (!btn) return;
+    e.preventDefault();
+    form.requestSubmit(btn);
+  });
+
   document.addEventListener('submit', (e) => {
     if ((e.target.getAttribute('method') || 'get').toLowerCase() !== 'post') return;   // report search/filter forms are GET
     if (submitting) { e.preventDefault(); return; }

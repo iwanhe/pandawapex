@@ -982,3 +982,22 @@ Sensus komponen dihitung ulang: `tools/apex_census.py` kini menandai Interactive
 (dari 86.8%, region 82.3%). Panduan bagian laporan tersimpan IR dirapikan (laporan tersimpan kini juga di grid, label
 properti **Laporan tersimpan (IR, grid)**). README menunjuk ke checkpoint 7. Angka: parity 93.2, must-have 30/30,
 `npm test` 523, e2e 230 (+2 sengaja dilewati).
+
+## Alat developer PR 1: SQL Commands (2026-12-27), done
+
+| bagian | isi |
+| --- | --- |
+| Halaman | `/builder/sql` (menu kiri **SQL Commands**, ikon `square-terminal`), untuk semua developer workspace. Skema, editor (Ctrl+Enter menjalankan, `rpx.js` `data-ctrl-enter`), **Simpan perubahan (commit)**, **Jalankan**, **Unduh CSV**; region Hasil dan Riwayat |
+| Eksekusi | `src/builder/sql.ts` `runSql`: koneksi `connectUserCode` (login sebagai role workspace), `set local role`, `search_path` skema pilihan + `public`, `statement_timeout` `RPX_SQL_TIMEOUT` (bawaan 30 detik). Perintah dikirim dengan extended protocol (`queryMode: 'extended'`), jadi PostgreSQL sendiri menolak perintah kedua. Query (`select`/`with`/`values`/`table`) dibaca lewat `declare … cursor` + `fetch 501`, sehingga tabel besar tidak terkirim semua; `with` yang mengubah data (cursor ditolak) dijalankan apa adanya. Nilai dibaca sebagai teks PostgreSQL (parser tipe per query) |
+| Transaksi | rollback kecuali commit dicentang; hasil tetap tampil. `BEGIN/COMMIT/ROLLBACK/SAVEPOINT/SET ROLE/SESSION AUTHORIZATION/VACUUM/…` ditolak sebelum dijalankan (kata pertama setelah komentar) |
+| Pesan | pesan, detail, petunjuk, kode, dan posisi PostgreSQL diubah ke baris/kolom (dikoreksi untuk awalan `declare`); batas waktu = pesan sendiri |
+| Riwayat | `rpx.sql_history` (migrasi `0020`): perintah, skema, berhasil/gagal, perintah PostgreSQL, jumlah baris, durasi, commit; 200 terakhir per developer, tanpa isi hasil; **Pakai lagi** (`?h=`, hanya milik sendiri), **Hapus riwayat** |
+| Hak DDL | migrasi `0020` dan `ws create` memberi role workspace `create` di skemanya (seperti parsing schema APEX); tanpa itu DDL tidak bisa dijalankan |
+
+Lebih sulit dari perkiraan: role workspace semula hanya punya `usage` di skemanya, jadi DDL dari SQL Commands ditolak
+*permission denied for schema*; keputusan: beri `create` (berlaku juga untuk kode aplikasi, sama seperti APEX). Data-modifying
+`with` tidak bisa dijadikan cursor, sehingga perlu jalur cadangan dengan savepoint. `send()` builder mengambil kode status
+sebagai argumen ketiga, bukan dari `reply.code()`.
+
+Verifikasi: `npm test` 532/532 (+`test/sql-commands.test.ts` 9), e2e 232/232 (2 dilewati) termasuk SQL-H1 × 2 viewport, axe bersih, typecheck bersih. Screenshot
+`SQL-commands-1440/390.png`. Parity 93.8 (dari 93.2).

@@ -916,3 +916,22 @@ membatalkan muat ulang; diperbaiki dengan satu pendengar.
 
 Checklist manual di `docs/checkpoint-fase7.md` (bagian A–C) untuk dicoba di laptop. Belum dijalankan; hasilnya dicatat
 di sini setelah Iwan mencobanya.
+
+## Alat developer PR 1: SQL Commands (2026-12-27)
+
+Tes: `test/sql-commands.test.ts` (unit + int, 9) dan `e2e/sql.spec.ts` (SQL-H1; desktop + mobile).
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| SQL-R1 | tolak | kosong, BEGIN/COMMIT/ROLLBACK (juga setelah komentar), SAVEPOINT, SET ROLE, RESET ROLE, SESSION AUTHORIZATION, VACUUM ditolak; query, DML, DDL, `do`, kolom bernama `commit_log` diterima | unit | ✅ |
+| SQL-V1 | halaman | tanpa login → login; menu aktif, skema workspace terpilih, editor `data-ctrl-enter`, tombol Jalankan/CSV, kotak commit, role disebut, riwayat kosong | int | ✅ |
+| SQL-Q1 | query | kolom, nilai teks PostgreSQL (`t`, tanggal ISO), `(null)`, angka rata kanan, bytea = ukuran; tanpa catatan rollback; perintah tetap di editor | int | ✅ |
+| SQL-Q2 | batas | 600 baris: 500 tampil dengan catatan; CSV 600 baris + judul, nama berkas bertanggal | int | ✅ |
+| SQL-D1 | DML | insert rollback (RETURNING tampil, data tetap), commit tersimpan dan kotak tetap tercentang, update rollback, `with … delete` lewat jalur biasa dengan commit | int | ✅ |
+| SQL-D2 | DDL | create table rollback (tidak ada), commit (ada), `do` dua insert commit, drop | int | ✅ |
+| SQL-E1 | gagal | kolom salah: pesan, Baris 2 kolom 8, kode 42703; dua perintah ditolak dan tidak ada yang berubah; COMMIT ditolak 422; skema `rpx` ditolak; tanpa CSRF 403; CSV untuk insert ditolak tanpa dijalankan | int | ✅ |
+| SQL-S1 | keamanan | `current_user` = `session_user` = role workspace; `rpx.app_users` ditolak; `set_config('role','none')` tidak keluar dari role; `RPX_SQL_TIMEOUT=1` menghentikan `pg_sleep(3)` dengan pesan | int | ✅ |
+| SQL-H2 | riwayat | urut terbaru, gagal dan rollback ditandai, Pakai lagi mengisi editor, developer lain tidak melihat dan tidak bisa memuat, 200 terakhir disimpan, Hapus riwayat | int | ✅ |
+| SQL-H1 | browser | query dengan Ctrl+Enter, update di-rollback, pesan baris/kolom, Pakai lagi dari riwayat; axe | e2e | ✅ |
+
+Bug baru: tidak ada.

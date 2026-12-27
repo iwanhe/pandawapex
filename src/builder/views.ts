@@ -53,7 +53,7 @@ export function errorsHtml(title: string, problems: string[]): SafeHtml {
    return alert('danger', title, detail, raw(' tabindex="-1" data-error-summary'));
 }
 
-export type Section = 'home' | 'apps' | 'users' | 'devs' | 'account';
+export type Section = 'home' | 'apps' | 'sql' | 'users' | 'devs' | 'account';
 export interface ShellArgs {
    dev: DevSession; section: Section; title: string; crumbs?: { label: string; href: string }[];
    actions?: SafeHtml; flash?: Flash | null; body: SafeHtml;
@@ -81,6 +81,7 @@ export function shell(a: ShellArgs): SafeHtml {
   <nav class="r-nav" id="r-nav" aria-label="Navigasi builder"><ul>
     ${navItem('home', '/builder', 'house', 'Beranda')}
     ${navItem('apps', '/builder/apps', 'layout-grid', 'Aplikasi')}
+    ${navItem('sql', '/builder/sql', 'square-terminal', 'SQL Commands')}
     ${navItem('users', '/builder/users', 'users', 'Pengguna aplikasi')}
     ${a.dev.isAdmin ? navItem('devs', '/builder/developers', 'key-round', 'Developer') : ''}
   </ul></nav>

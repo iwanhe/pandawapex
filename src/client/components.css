@@ -831,3 +831,10 @@ body:has(.r-devbar) .r-main { padding-bottom: calc(2 * var(--r-control-h-md) + v
   .r-page-tools { align-items: stretch; }
 }
 .r-layout__note { margin: 0; }
+
+/* SQL Commands (builder) */
+.r-sql__text { min-height: 9rem; resize: vertical; font-family: var(--r-font-mono); }
+.r-sql__status { margin: var(--r-space-3) var(--r-space-4); }
+.r-sql__rows { max-height: 32rem; }
+.r-sql__rows td { white-space: pre; font-family: var(--r-font-mono); font-size: var(--r-text-sm-size); }
+.r-table td.r-sql__hist { min-width: 16rem; max-width: 40rem; white-space: normal; overflow-wrap: anywhere; }
