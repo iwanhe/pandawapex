@@ -303,6 +303,25 @@ Evidence: `test/collections.test.ts` "BUG-016: set_item with null empties that i
 Suspected cause: `jsonb_set` bersifat *strict*: dengan nilai `null` hasilnya `null`, sehingga seluruh peta item menjadi kosong.
 Status: fixed in PR #47 (migrasi `0014`): nilai `null` menjadi JSON `null`, hanya item itu yang dikosongkan.
 
+### BUG-017: Riwayat SQL Commands tidak urut dari yang terbaru setelah 10 perintah
+
+- Severity: S3 (urutan riwayat salah; isinya lengkap dan **Pakai lagi** tetap benar)
+- Flow / case: checklist manual SQL Commands bagian E, dicoba lewat browser bawaan Claude desktop (workspace `demo`)
+- Screen: `/builder/sql`, region **Riwayat**
+- Build: `cfd0eca`
+
+Steps
+1. Jalankan lebih dari 9 perintah di SQL Commands.
+2. Lihat region **Riwayat**.
+
+Expected: perintah terbaru paling atas.
+Actual: perintah ke-9 sampai ke-2 tampil di atas, lalu ke-16 sampai ke-10, lalu ke-1 (urut seperti teks: `9` > `16`).
+Evidence: `test/sql-commands.test.ts` "history: …" (205 riwayat + 1: yang tampil pertama `select 2`, lalu `select 205`).
+Suspected cause: query riwayat `select id::text, … order by id desc`: `order by id` memakai kolom hasil yang sudah bertipe teks.
+Status: fixed in PR #61: urut `h.id` (bigint) dari tabel. Ikut diperbaiki: query yang dijalankan dengan kotak commit
+tercentang tidak lagi ditandai *commit* di riwayat, dan pesan penolakan `SET ROLE`/`VACUUM` menyebut alasannya sendiri
+(sebelumnya menyuruh mencentang commit).
+
 ## To check (belum direproduksi sebagai bug)
 
 - ~~**Pesan pemeriksaan spec masih berbahasa Inggris**~~: **ditangani sebagian 2026-11-30.** Pesannya tetap sama dengan `rpx app check` (satu bahasa untuk CLI dan builder, nama kunci YAML tetap terbaca). Di bawah setiap daftar masalah spec di builder (Page Designer, Tambah halaman, Impor) kini ada keterangan berbahasa Indonesia dan daftar arti istilah yang paling sering muncul. Terjemahan penuh ke-82 pesan menunggu keputusan.
