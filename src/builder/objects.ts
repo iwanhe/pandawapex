@@ -250,6 +250,23 @@ export function registerObjects(app: FastifyInstance, { pool, send, dev }: Build
       return send(reply, listView(s, w, { schema, type, search }, all, shown));
    });
 
+   // "Tambah halaman" from a table page: into the chosen application's page wizard, with the table chosen
+   app.get('/builder/objects/:schema/:oid/page', async (req, reply) => {
+      const s = await dev(req, reply);
+      if (!s) return reply;
+      const w = await workspace(pool, s);
+      const p = req.params as { schema: string; oid: string };
+      const q = req.query as Record<string, string>;
+      const back = `/builder/objects/${encodeURIComponent(p.schema)}/${OID.test(p.oid) ? p.oid : ''}`;
+      if (!w.schemas.includes(p.schema) || !OID.test(p.oid)) return reply.redirect('/builder/objects', 303);
+      const d = await objectDetail(pool, p.schema, Number(p.oid));
+      const app = (await pool.query('select alias from rpx.applications where workspace_id = $1 and alias = $2 and parsing_schema = $3',
+         [s.workspaceId, q.app ?? '', p.schema])).rows[0];
+      if (!d || !(d.kind === 'table' || d.kind === 'view' || d.kind === 'mview') || !app) return reply.redirect(back, 303);
+      const kind = q.kind === 'report' ? 'report' : 'report_form';
+      return reply.redirect(`${appUrl(app.alias)}/pages/new?${new URLSearchParams({ kind, table: d.rel.name }).toString()}`, 303);
+   });
+
    app.get('/builder/objects/:schema/:oid', async (req, reply) => {
       const s = await dev(req, reply);
       if (!s) return reply;
@@ -385,7 +402,7 @@ function detailView(dev: DevSession, w: Ws, d: ObjDetail, tabs: { id: Tab; label
       else panel = region('obj-cols', 'Kolom', columnsTable(r), true);
    }
    const crumbs = [{ label: 'Object Browser', href: `/builder/objects?${new URLSearchParams({ schema }).toString()}` }];
-   const body = html`${summary}${build ? buildHtml(schema, d.kind === 'table' || d.kind === 'view' || d.kind === 'mview' ? d.rel.name : '', build) : ''}${nav}${panel}`;
+   const body = html`${summary}${build ? buildHtml(schema, oid, d.kind === 'table' || d.kind === 'view' || d.kind === 'mview' ? d.rel.name : '', build) : ''}${nav}${panel}`;
    return shell({ dev, section: 'objects', title: name, crumbs, body });
 }
 
@@ -433,18 +450,23 @@ function refsTable(r: RelDetail): SafeHtml {
 }
 
 /** "Buat halaman dari tabel ini": what the wizards would build, and where */
-function buildHtml(schema: string, name: string, b: { table: TableInfo | null; apps: { alias: string; name: string }[] }): SafeHtml {
+function buildHtml(schema: string, oid: number, name: string, b: { table: TableInfo | null; apps: { alias: string; name: string }[] }): SafeHtml {
    const t = b.table;
    if (!t || t.build === 'none') {
       return html`<p class="r-help r-obj__build">${icon('info')} Halaman belum bisa dibuat dari objek ini${t?.reason ? html`: ${t.reason}` : '.'}</p>`;
    }
    const what = t.build === 'form' ? 'Report + form' : 'Report saja';
    const kind = t.build === 'form' ? 'report_form' : 'report';
-   const links = b.apps.map(a => html`<a class="r-btn r-btn--sm" href="${appUrl(a.alias)}/pages/new?${new URLSearchParams({ kind, table: name }).toString()}">${icon('plus')} Tambah halaman di ${a.name} <span class="r-mono r-muted">(${a.alias})</span></a>`);
+   // one choice of application (a workspace may have many), sent to a small redirect into that app's page wizard
+   const pick = b.apps.length ? html`<form class="r-obj__pick" method="get" action="/builder/objects/${encodeURIComponent(schema)}/${oid}/page">
+      <input type="hidden" name="kind" value="${kind}">
+      <label class="r-label" for="obj-app">Aplikasi</label>
+      <select class="r-input" id="obj-app" name="app">${b.apps.map(a => html`<option value="${a.alias}">${a.name} (${a.alias})</option>`)}</select>
+      <button type="submit" class="r-btn r-btn--sm r-btn--primary">${icon('plus')} Tambah halaman</button></form>` : html``;
    return html`<section class="r-region r-obj__build" aria-labelledby="obj-build-title">
   <div class="r-region__header"><h2 class="r-region__title" id="obj-build-title">Buat halaman dari ${t.kind === 'view' ? 'view' : 'tabel'} ini</h2></div>
   <div class="r-region__body"><p class="r-help">Wizard akan membuat <strong>${what}</strong>.${t.reason ? html` ${t.reason}` : ''}</p>
-    <div class="r-obj__actions">${links}
+    ${pick}<div class="r-obj__actions">
       <a class="r-btn r-btn--sm${b.apps.length ? '' : ' r-btn--primary'}" href="/builder/apps/new?${new URLSearchParams({ schema, tables: name }).toString()}">${icon('plus')} Buat aplikasi dari ${t.kind === 'view' ? 'view' : 'tabel'} ini</a></div>
     ${b.apps.length ? '' : html`<p class="r-help">Belum ada aplikasi dengan skema parsing <span class="r-mono">${schema}</span>.</p>`}</div>
 </section>`;

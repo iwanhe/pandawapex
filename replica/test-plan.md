@@ -961,7 +961,7 @@ dan unique, tabel tanpa hak baca role workspace.
 | OB-T1 | tabel | kolom dengan PK, FK + tabel rujukan, identity, keterangan; constraint; dirujuk oleh; index biasa/primary key; DDL; tab tak dikenal → tab pertama | int | ✅ |
 | OB-R1 | data | 25 dari 30 baris urut key, catatan *masih ada lagi*; tautan SQL Commands; tabel tanpa hak → pesan *permission denied*; `?sql=` mengisi editor tanpa menjalankan | int | ✅ |
 | OB-K1 | jenis lain | view tanpa tab index; sequence (mulai, langkah, belum dipakai); DDL sequence identity berupa catatan; fungsi (argumen, hasil, bahasa, volatilitas); prosedur tanpa hasil | int | ✅ |
-| OB-W1 | wizard | Report + form untuk departemen (tombol per aplikasi dengan alias, Buat aplikasi); wizard halaman memilih tabel; wizard aplikasi mencentang tabel (nama tak dikenal diabaikan); jabatan: Report saja dengan alasan; view → jenis Report; sequence tanpa tombol | int | ✅ |
+| OB-W1 | wizard | Report + form untuk departemen (pilihan aplikasi dengan alias, Buat aplikasi); pengalihan ke wizard aplikasi terpilih; aplikasi tak dikenal, sequence, skema lain kembali; wizard halaman memilih tabel; wizard aplikasi mencentang tabel (nama tak dikenal diabaikan); jabatan: Report saja dengan alasan; view → jenis Report; sequence tanpa tombol | int | ✅ |
 | OB-S1 | keamanan | `rpx`, `pg_catalog`, oid tabel `rpx` di bawah skema workspace, oid tak dikenal, bukan angka, skema workspace lain → 404; daftar skema lain tidak tampil | int | ✅ |
 | OB-H1 | browser | saring jenis (langsung) dan nama (Enter), buka tabel, kolom, data, DDL, Query di SQL Commands (editor terisi, belum jalan), wizard dengan tabel terpilih; ponsel tanpa geser horizontal; axe | e2e | ✅ |
 

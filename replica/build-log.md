@@ -1023,12 +1023,13 @@ Verifikasi: `npm test` 532/532 (asersi baru di `test/sql-commands.test.ts`), typ
 | Katalog | `src/builder/objects.ts`: `listObjects` (pg_class r/p/v/m/S, pg_proc f/p; anggota extension dan partisi disembunyikan; sequence identity/serial dengan pemiliknya), `objectDetail` per oid yang harus ada di skema workspace (lainnya 404): kolom (`format_type`, default, identity, generated, PK/FK satu kolom), index, constraint, foreign key dari tabel lain, trigger, view def, partition key; sequence (`pg_sequence`, `pg_sequences.last_value`); fungsi (`pg_get_functiondef`) |
 | DDL | `ddlOf`: `create table` dengan kolom, identity/generated/default, not null, constraint (`pg_get_constraintdef`), index yang bukan milik constraint, trigger, `comment`; view/materialized view; sequence (atau catatan untuk sequence identity); fungsi apa adanya. Nama dikutip bila perlu (`quoteIdent`). Tes: DDL tabel `karyawan` dijalankan ulang sebagai tabel salinan |
 | Data | 25 baris, urut primary key, lewat `runSql` SQL Commands (login sebagai role workspace, cursor, rollback); hasil memakai `resultHtml` yang sama. **Query di SQL Commands** mengisi editor lewat `?sql=` tanpa menjalankannya |
-| Wizard | region **Buat halaman dari tabel ini** memakai `listTables` (keputusan dan alasan yang sama dengan wizard): tombol per aplikasi berskema parsing sama → `pages/new?kind=&table=` (wizard memilih tabel, dan jenis Report bila tabel hanya bisa report), **Buat aplikasi** → `apps/new?schema=&tables=` (tabel dicentang) |
+| Wizard | region **Buat halaman dari tabel ini** memakai `listTables` (keputusan dan alasan yang sama dengan wizard): pilihan **Aplikasi** (berskema parsing sama) + **Tambah halaman** → `/builder/objects/:schema/:oid/page` → 303 ke `pages/new?kind=&table=` (wizard memilih tabel, dan jenis Report bila tabel hanya bisa report), **Buat aplikasi** → `apps/new?schema=&tables=` (tabel dicentang) |
 | Lain-lain | tabel hasil SQL Commands tidak lagi melebar penuh bila kolomnya sedikit; ringkasan `bugs.md` memuat BUG-017. Ikon `database`, `eye`, `square-function`, `hash` dari lucide-static 1.72.0 |
 
 Lebih sulit dari perkiraan: `array_agg` atas kolom bertipe `name` dikembalikan pg sebagai teks `{deptno}`, bukan array,
-sehingga rujukan FK sempat tampil `departemen.{`; kini di-cast ke `text[]`. Di database e2e ada dua aplikasi bernama
-sama, jadi tombol **Tambah halaman di …** kini menyebut aliasnya juga. Label pilihan tabel di wizard adalah
+sehingga rujukan FK sempat tampil `departemen.{`; kini di-cast ke `text[]`. Semula satu tombol per aplikasi; di
+database e2e CI ada belasan aplikasi berskema sama, sehingga di ponsel tombol-tombol itu menutupi tab **Data** (klik
+tertahan sampai batas waktu). Kini satu pilihan aplikasi (nama dan alias) dengan satu tombol. Label pilihan tabel di wizard adalah
 *Tabel di skema …*, bukan *Tabel*.
 
 Verifikasi: `npm test` 540/540 (+`test/object-browser.test.ts` 8), e2e OB-H1 × 2 viewport, axe bersih, typecheck bersih.

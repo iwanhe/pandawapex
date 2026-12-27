@@ -858,3 +858,7 @@ body:has(.r-devbar) .r-main { padding-bottom: calc(2 * var(--r-control-h-md) + v
 
 /* SQL Commands / Object Browser data: a narrow result does not stretch across the page */
 .r-sql__rows .r-table { width: auto; min-width: 50%; }
+.r-obj__pick { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--r-space-2) var(--r-space-3); margin-bottom: var(--r-space-3); }
+.r-obj__pick .r-label { flex-basis: 100%; margin: 0; }
+.r-obj__pick .r-input { flex: 1 1 16rem; min-width: 0; max-width: 28rem; }
+.r-obj__actions .r-btn { white-space: normal; text-align: left; }

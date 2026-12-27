@@ -184,10 +184,23 @@ describe('Object Browser', () => {
 
    test('"Buat halaman dari tabel ini": apps with this parsing schema, the app wizard; the wizards preselect the table', async () => {
       const b = await devLogin();
-      const r = await b.get(`/builder/objects/${env.schema}/${await oidOf('departemen')}`);
+      const dep = await oidOf('departemen');
+      const r = await b.get(`/builder/objects/${env.schema}/${dep}`);
       assert.match(r.body, /Wizard akan membuat <strong>Report \+ form<\/strong>\.<\/p>/);
-      assert.match(r.body, /href="\/builder\/apps\/emp\/pages\/new\?kind=report_form&amp;table=departemen">[\s\S]*?Tambah halaman di [^<]+<span class="r-mono r-muted">\(emp\)<\/span>/);
+      assert.match(r.body, new RegExp(`<form class="r-obj__pick" method="get" action="/builder/objects/${env.schema}/${dep}/page">`));
+      assert.match(r.body, /<input type="hidden" name="kind" value="report_form">/);
+      assert.match(r.body, /<option value="emp">[^<]+ \(emp\)<\/option>/);
       assert.match(r.body, new RegExp(`href="/builder/apps/new\\?schema=${env.schema}&amp;tables=departemen"`));
+      // the choice leads into that app's page wizard with the table; an unknown app, or another schema, back to the table
+      const go = await b.get(`/builder/objects/${env.schema}/${dep}/page?kind=report_form&app=emp`);
+      assert.equal(go.statusCode, 303);
+      assert.equal(go.headers.location, '/builder/apps/emp/pages/new?kind=report_form&table=departemen');
+      const bad = await b.get(`/builder/objects/${env.schema}/${dep}/page?kind=report_form&app=tidak-ada`);
+      assert.equal(bad.headers.location, `/builder/objects/${env.schema}/${dep}`);
+      const seqPage = await b.get(`/builder/objects/${env.schema}/${await oidOf('no_surat')}/page?app=emp`);
+      assert.equal(seqPage.headers.location, `/builder/objects/${env.schema}/${await oidOf('no_surat')}`);
+      const rpx = await b.get(`/builder/objects/rpx/1/page?app=emp`);
+      assert.equal(rpx.headers.location, '/builder/objects');
       const w = await b.get(`/builder/apps/emp/pages/new?kind=report_form&table=departemen`);
       assert.match(w.body, /<option value="departemen"[^>]* selected>/);
       const a = await b.get(`/builder/apps/new?schema=${env.schema}&tables=departemen&tables=tidak_ada`);
@@ -198,7 +211,7 @@ describe('Object Browser', () => {
       // a view: report only
       const v = await b.get(`/builder/objects/${env.schema}/${await oidOf('v_karyawan_aktif')}`);
       assert.match(v.body, /Report saja/);
-      assert.match(v.body, /pages\/new\?kind=report&amp;table=v_karyawan_aktif/);
+      assert.match(v.body, /<input type="hidden" name="kind" value="report">/);
       const wv = await b.get(`/builder/apps/emp/pages/new?kind=report_form&table=v_karyawan_aktif`);
       assert.match(wv.body, /name="kind" value="report"[^>]* checked/);
       // a sequence offers nothing to build

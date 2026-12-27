@@ -35,7 +35,7 @@ test('OB-H1 find a table, columns, data, DDL, SQL Commands and the page wizard f
    const cols = page.getByRole('table', { name: 'Kolom karyawan' });
    await expect(cols.getByRole('cell', { name: 'empno', exact: true })).toBeVisible();
    await expect(cols.getByText('PK')).toBeVisible();
-   await expect(page.getByRole('link', { name: /Tambah halaman di / }).first()).toBeVisible();
+   await expect(page.getByRole('combobox', { name: 'Aplikasi' })).toBeVisible();
    expect(await axe(page), 'Object Browser table a11y').toEqual([]);
    await page.screenshot({ path: join(SHOTS, `OB-table-${wide ? 1440 : 390}.png`), fullPage: true });
 
@@ -56,7 +56,7 @@ test('OB-H1 find a table, columns, data, DDL, SQL Commands and the page wizard f
 
    // back to the table, then the page wizard with the table chosen
    await page.goBack();
-   await page.getByRole('link', { name: /Tambah halaman di / }).first().click();
+   await page.getByRole('button', { name: 'Tambah halaman' }).click();
    await expect(page.getByRole('combobox', { name: /^Tabel di skema/ })).toHaveValue('karyawan');
    if (!wide) {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

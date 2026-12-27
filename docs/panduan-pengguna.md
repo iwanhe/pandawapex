@@ -302,8 +302,8 @@ Enter atau **Tampilkan**. Angka di pilihan Jenis adalah jumlah objek jenis itu. 
 **Buat halaman dari tabel ini.** Di atas tab tabel dan view ada region yang menyebut apa yang akan dibuat wizard
 (**Report + form** atau **Report saja**, dengan alasannya), lalu tombol:
 
-- **Tambah halaman di <aplikasi>**: untuk setiap aplikasi yang skema parsing-nya skema ini. Wizard **Tambah halaman**
-  terbuka dengan tabel itu sudah terpilih.
+- **Aplikasi** + **Tambah halaman**: pilih aplikasi (hanya aplikasi yang skema parsing-nya skema ini), lalu klik. Wizard
+  **Tambah halaman** aplikasi itu terbuka dengan tabel itu sudah terpilih.
 - **Buat aplikasi dari tabel ini**: wizard **Buat aplikasi** dengan skema dan tabel itu sudah dicentang.
 
 Hal yang perlu diketahui:
