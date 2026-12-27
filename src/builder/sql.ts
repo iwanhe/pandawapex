@@ -163,8 +163,8 @@ export async function runSql(pool: pg.Pool, role: string, schema: string, sql: s
    return out;
 }
 
-interface Ws { role: string; schemas: string[] }
-async function workspace(pool: pg.Pool, s: DevSession): Promise<Ws> {
+export interface Ws { role: string; schemas: string[] }
+export async function workspace(pool: pg.Pool, s: DevSession): Promise<Ws> {
    const role = (await pool.query('select db_role from rpx.workspaces where id = $1', [s.workspaceId])).rows[0].db_role as string;
    const schemas = (await pool.query('select schema_name from rpx.workspace_schemas where workspace_id = $1 order by schema_name', [s.workspaceId]))
       .rows.map(r => r.schema_name as string);
@@ -204,7 +204,9 @@ export function registerSql(app: FastifyInstance, { pool, send, dev }: BuilderCo
          again = (await pool.query('select schema_name, statement from rpx.sql_history where id = $1 and dev_user_id = $2', [q.h, s.userId])).rows[0];
       }
       const schema = [again?.schema_name, q.schema, hist[0]?.schema_name].find(x => x && w.schemas.includes(x)) ?? w.schemas[0] ?? '';
-      return send(reply, sqlView(s, w, { schema, sql: again?.statement ?? '', commit: false }, null, hist, q.cleared === '1'));
+      // a statement handed over by a link (Object Browser "Query di SQL Commands"): only shown, never run
+      const given = typeof q.sql === 'string' ? q.sql.slice(0, SQL_MAX_LEN) : '';
+      return send(reply, sqlView(s, w, { schema, sql: again?.statement ?? given, commit: false }, null, hist, q.cleared === '1'));
    });
 
    app.post('/builder/sql', async (req, reply) => {
@@ -257,7 +259,8 @@ function outcome(r: SqlResult): string {
 }
 const changesData = (r: SqlResult) => !r.readOnly && r.command !== 'SHOW' && r.command !== 'EXPLAIN';
 
-function resultHtml(r: SqlResult): SafeHtml {
+/** the result of a run: what was kept or rolled back, the rows as a table, or the error (also used by the Object Browser) */
+export function resultHtml(r: SqlResult, opts: { more?: string } = {}): SafeHtml {
    if (r.error) {
       const e = r.error;
       const at = e.line ? `Baris ${e.line}, kolom ${e.column}. ` : '';
@@ -273,7 +276,7 @@ function resultHtml(r: SqlResult): SafeHtml {
       : html``;
    if (!r.fields) return saved;
    const status = r.more
-      ? `${INT.format(r.rows.length)} baris pertama ditampilkan (masih ada lagi) · ${ms}. Unduh CSV untuk sampai ${INT.format(SQL_MAX_CSV)} baris.`
+      ? `${INT.format(r.rows.length)} baris pertama ditampilkan (masih ada lagi) · ${ms}. ${opts.more ?? `Unduh CSV untuk sampai ${INT.format(SQL_MAX_CSV)} baris.`}`
       : `${INT.format(r.rows.length)} baris · ${ms}`;
    const fields = r.fields;
    const cell = (v: string | null, i: number) => {

@@ -228,9 +228,12 @@ export function registerPages(app: FastifyInstance, ctx: PagesContext): void {
       if (!s) return reply;
       const d = await load(s, (req.params as { alias: string }).alias);
       const q = req.query as Record<string, string>;
-      const kind = KINDS.some(k => k.kind === q.kind) ? q.kind as PageKind : 'report_form';
+      // a table handed over by the Object Browser ("Tambah halaman di …"): preselected when the wizard offers it
+      const given = d.tables.find(t => t.name === q.table && t.build !== 'none');
+      let kind = KINDS.some(k => k.kind === q.kind) ? q.kind as PageKind : 'report_form';
+      if (given && given.build === 'report' && (kind === 'report_form' || kind === 'form' || kind === 'grid')) kind = 'report';
       const f: PageForm = {
-         kind, name: '', page: String(d.nextPage), source: 'table', table: '', sql: '', modal: true, nav: kind !== 'form',
+         kind, name: '', page: String(d.nextPage), source: 'table', table: given?.name ?? '', sql: '', modal: true, nav: kind !== 'form',
          returnPage: String(d.spec.home_page ?? d.pages[0]?.page ?? 1), detail: '',
       };
       return send(reply, pageWizardView(s, d.view, f, {}));

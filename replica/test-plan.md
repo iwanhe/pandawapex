@@ -946,3 +946,23 @@ Bug baru: tidak ada.
 | SQLM-D | tolak | kolom salah: baris 2 kolom 23, kode 42703; dua perintah 42601; COMMIT dan SET ROLE tidak dijalankan; `rpx.app_users` 42501; `current_user` = `session_user` = `ws_demo`; `pg_sleep(40)` berhenti di 30 detik (57014) | manual (browser Claude) | ✅ (pesan SET ROLE diperbaiki) |
 | SQLM-E | riwayat | semua tercatat, gagal ditandai, Pakai lagi mengisi editor; urutan | manual (browser Claude) | ❌ → ✅ (BUG-017) |
 | SQLM-F | ponsel | 375 px: editor, tombol, riwayat tanpa geser horizontal | manual (browser Claude) | ✅ |
+
+## Alat developer PR 2: Object Browser (2026-12-27)
+
+Tes: `test/object-browser.test.ts` (int, 8) dan `e2e/objects.spec.ts` (OB-H1; desktop + mobile). Objek uji dibuat di
+skema tes: view, materialized view, sequence, dua fungsi bernama sama, prosedur, tabel bernama `"Aneh Nama"` dengan check
+dan unique, tabel tanpa hak baca role workspace.
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| OB-C1 | katalog | semua jenis; perkiraan baris setelah analyze; keterangan; dua fungsi bernama sama terpisah menurut argumen; sequence identity milik kolomnya | int | ✅ |
+| OB-D1 | DDL | tabel: identity, default, PK, FK, index tambahan (index constraint tidak diulang), comment tabel dan kolom; DDL dijalankan ulang menjadi tabel salinan; view, materialized view (`with data`), sequence, fungsi, nama berkutip | int | ✅ |
+| OB-L1 | daftar | tanpa login → login; menu aktif; jumlah per jenis; saring jenis dan nama (tanpa beda huruf); tidak ada yang cocok; skema bukan milik workspace diabaikan | int | ✅ |
+| OB-T1 | tabel | kolom dengan PK, FK + tabel rujukan, identity, keterangan; constraint; dirujuk oleh; index biasa/primary key; DDL; tab tak dikenal → tab pertama | int | ✅ |
+| OB-R1 | data | 25 dari 30 baris urut key, catatan *masih ada lagi*; tautan SQL Commands; tabel tanpa hak → pesan *permission denied*; `?sql=` mengisi editor tanpa menjalankan | int | ✅ |
+| OB-K1 | jenis lain | view tanpa tab index; sequence (mulai, langkah, belum dipakai); DDL sequence identity berupa catatan; fungsi (argumen, hasil, bahasa, volatilitas); prosedur tanpa hasil | int | ✅ |
+| OB-W1 | wizard | Report + form untuk departemen (pilihan aplikasi dengan alias, Buat aplikasi); pengalihan ke wizard aplikasi terpilih; aplikasi tak dikenal, sequence, skema lain kembali; wizard halaman memilih tabel; wizard aplikasi mencentang tabel (nama tak dikenal diabaikan); jabatan: Report saja dengan alasan; view → jenis Report; sequence tanpa tombol | int | ✅ |
+| OB-S1 | keamanan | `rpx`, `pg_catalog`, oid tabel `rpx` di bawah skema workspace, oid tak dikenal, bukan angka, skema workspace lain → 404; daftar skema lain tidak tampil | int | ✅ |
+| OB-H1 | browser | saring jenis (langsung) dan nama (Enter), buka tabel, kolom, data, DDL, Query di SQL Commands (editor terisi, belum jalan), wizard dengan tabel terpilih; ponsel tanpa geser horizontal; axe | e2e | ✅ |
+
+Bug baru: tidak ada yang lolos ke PR.

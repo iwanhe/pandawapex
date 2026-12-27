@@ -114,7 +114,11 @@ export function registerWizard(app: FastifyInstance, ctx: WizardContext): void {
       const sch = await ctx.schemas(s);
       const str = (k: string) => (typeof q[k] === 'string' ? (q[k] as string).trim().slice(0, 120) : '');
       const f: WizardForm = { name: str('name'), alias: str('alias').toLowerCase(), schema: sch.includes(str('schema')) ? str('schema') : (sch[0] ?? ''), tables: [], group: str('group') };
-      return send(reply, wizardView(s, f, sch, await tablesOf(s, f.schema, sch), {}));
+      const tables = await tablesOf(s, f.schema, sch);
+      // tables handed over by the Object Browser ("Buat aplikasi dari tabel ini"): ticked when the wizard offers them
+      const asked = ([] as string[]).concat(q.tables ?? []).filter((x): x is string => typeof x === 'string');
+      f.tables = (tables ?? []).filter(t => asked.includes(t.name) && t.build !== 'none').map(t => t.name);
+      return send(reply, wizardView(s, f, sch, tables, {}));
    });
 
    app.post('/builder/apps/new', async (req, reply) => {

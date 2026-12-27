@@ -207,6 +207,7 @@ Menu kiri:
 | **Aplikasi** | daftar aplikasi dengan pencarian; buat, impor, jalankan, ekspor |
 | **Pengguna aplikasi** | akun login aplikasi dan grupnya |
 | **SQL Commands** | menjalankan perintah SQL di skema workspace (lihat [SQL Commands](#sql-commands)) |
+| **Object Browser** | melihat tabel, view, fungsi, dan sequence di skema workspace (lihat [Object Browser](#object-browser)) |
 | **Developer** | akun developer (hanya terlihat oleh administrator) |
 
 ### SQL Commands
@@ -263,6 +264,55 @@ Hal yang perlu diketahui:
   dipakai seperti biasa. Sejak migrasi `0020`, role workspace boleh membuat objek di skemanya sendiri; artinya kode
   aplikasi (proses PL/pgSQL) juga boleh, sama seperti *parsing schema* di APEX.
 - Nilai yang diketik di perintah tidak dicatat di activity log aplikasi; perintahnya hanya tercatat di riwayat Anda.
+
+### Object Browser
+
+Melihat isi skema workspace tanpa menulis query: tabel, view, materialized view, fungsi, prosedur, dan sequence, lengkap
+dengan kolom, contoh data, index, constraint, dan DDL-nya. Padanannya di APEX adalah *SQL Workshop → Object Browser*.
+Semua developer workspace boleh memakainya. Object Browser hanya untuk melihat; perubahan dibuat di SQL Commands.
+
+**Langkah 1. Buka.** Menu kiri **Object Browser**. Daftar objek skema pertama tampil, urut nama.
+
+**Langkah 2. Saring bila perlu.** **Skema** dan **Jenis** langsung memuat ulang daftar; **Nama berisi** diterapkan dengan
+Enter atau **Tampilkan**. Angka di pilihan Jenis adalah jumlah objek jenis itu. **Atur ulang** menghapus saringan.
+
+| Kolom daftar | Isi |
+| --- | --- |
+| Nama | nama objek; fungsi dan prosedur dengan argumennya, sehingga fungsi bernama sama tampil terpisah |
+| Jenis | Tabel, View, Materialized view, Fungsi, Prosedur, Sequence. Sequence milik kolom identity/serial bertanda *milik tabel.kolom* |
+| Perkiraan baris | dari statistik PostgreSQL; kosong sampai tabel pernah di-`analyze` (autovacuum melakukannya sendiri) |
+| Keterangan | `comment on table …` |
+
+**Langkah 3. Klik nama objek.** Isi halaman tergantung jenisnya:
+
+| Jenis | Tab |
+| --- | --- |
+| Tabel | **Kolom**, **Data**, **Index**, **Constraint** (termasuk *Dirujuk oleh*: foreign key dari tabel lain), **DDL** |
+| View, materialized view | **Kolom**, **Data**, (**Index** untuk materialized view), **DDL** |
+| Fungsi, prosedur | **Rincian** (argumen, hasil, bahasa, volatilitas, security definer), **DDL** |
+| Sequence | **Rincian** (nilai terakhir, mulai, langkah, batas, milik kolom), **DDL** |
+
+- **Kolom**: tipe, wajib (not null), nilai bawaan (termasuk identity), PK/FK dengan tabel rujukannya, dan keterangan kolom.
+- **Data**: 25 baris pertama, urut primary key. Dibaca sebagai role workspace (sama seperti kode aplikasi), jadi tabel
+  yang tidak boleh dibaca role itu menampilkan pesan *permission denied*. **Query di SQL Commands** membuka SQL Commands
+  dengan `select * from <tabel>` di editor; perintahnya belum dijalankan.
+- **DDL**: perintah `create` yang membangun ulang objek itu, dibaca dari katalog PostgreSQL: kolom, constraint, index
+  tambahan, trigger, dan `comment`. Untuk dibaca dan disalin, bukan pengganti backup.
+
+**Buat halaman dari tabel ini.** Di atas tab tabel dan view ada region yang menyebut apa yang akan dibuat wizard
+(**Report + form** atau **Report saja**, dengan alasannya), lalu tombol:
+
+- **Aplikasi** + **Tambah halaman**: pilih aplikasi (hanya aplikasi yang skema parsing-nya skema ini), lalu klik. Wizard
+  **Tambah halaman** aplikasi itu terbuka dengan tabel itu sudah terpilih.
+- **Buat aplikasi dari tabel ini**: wizard **Buat aplikasi** dengan skema dan tabel itu sudah dicentang.
+
+Hal yang perlu diketahui:
+
+- Hanya skema workspace ini yang bisa dibuka. Tabel pandawapex (`rpx.*`), skema sistem, dan skema workspace lain menjawab
+  *Objek tidak ditemukan*.
+- Objek bawaan extension (mis. fungsi dari `pgcrypto`) tidak ditampilkan.
+- Alamat halaman objek memakai nomor internal PostgreSQL (oid). Setelah objek di-`drop` lalu dibuat ulang, alamat lama
+  tidak berlaku lagi; buka lagi dari daftar.
 
 ## 4. Mengelola akun
 
