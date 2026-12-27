@@ -1,5 +1,9 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Alat developer PR 3 (2026-12-27, Bandingkan versi):** feature parity **95.2** (dari 94.5), must-have **30/30**.
+> *Diff antar versi spec aplikasi* `no` → `yes`: dua versi dari riwayat impor, isi dirapikan atau teks persis, ringkasan
+> per halaman dan komponen, diff baris, unduh .diff. Alat developer selesai; berikutnya Checkpoint 8.
+
 > **Alat developer PR 2 (2026-12-27, Object Browser):** feature parity **94.5** (dari 93.8), must-have **30/30**.
 > *SQL Workshop: Object Browser* `no` → `yes`: tabel, view, fungsi, prosedur, sequence per skema workspace; kolom, data
 > sebagai role workspace, index, constraint, DDL; tombol ke wizard Tambah halaman dan Buat aplikasi. Sisa alat developer:

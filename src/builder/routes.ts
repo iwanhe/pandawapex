@@ -9,6 +9,7 @@ import { importSpec, parseSpec, SpecError } from '../spec/import.ts';
 import { registerDebug } from './debug.ts';
 import { registerActivity } from './activity.ts';
 import { registerObjects } from './objects.ts';
+import { registerVersions } from './versions.ts';
 import { registerSql } from './sql.ts';
 import {
    createDevSession, deleteDevSession, DEV_COOKIE, DEV_CSRF_COOKIE, DEV_PATH, DEV_RT_COOKIE, devRtPath, isUuid, loadDevSession, newCsrfToken, setFlash,
@@ -290,6 +291,8 @@ export function registerBuilder(app: FastifyInstance, o: BuilderOptions): void {
    // Terjemahan: translations.ts
    registerTranslations(app, { pool, send, dev, importText, importedBy, findApp });
    registerTheme(app, { pool, send, dev, importText, importedBy, findApp });
+   // Bandingkan versi: versions.ts
+   registerVersions(app, { pool, send, dev, importText, importedBy, findApp });
 
    // ---------- S04 import ----------
    app.get('/builder/apps/import', async (req, reply) => {

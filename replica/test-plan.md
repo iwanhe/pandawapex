@@ -966,3 +966,23 @@ dan unique, tabel tanpa hak baca role workspace.
 | OB-H1 | browser | saring jenis (langsung) dan nama (Enter), buka tabel, kolom, data, DDL, Query di SQL Commands (editor terisi, belum jalan), wizard dengan tabel terpilih; ponsel tanpa geser horizontal; axe | e2e | ✅ |
 
 Bug baru: tidak ada yang lolos ke PR.
+
+## Alat developer PR 3: Bandingkan versi (2026-12-27)
+
+Tes: `test/spec-diff.test.ts` (unit + int, 9) dan `e2e/versions.spec.ts` (VD-H1; desktop + mobile).
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| VD-L1 | diff | 400 pasang teks acak: kedua sisi tersusun ulang dari skrip, nomor baris urut | unit | ✅ |
+| VD-L2 | diff | skrip terpendek; lewat batas suntingan semua dihapus lalu ditambah; dua teks kosong | unit | ✅ |
+| VD-U1 | unified | 3 baris konteks, bagian yang berdekatan digabung, `@@ -2,10 +2,10 @@`, sisi kosong mulai 0, semua baris satu bagian | unit | ✅ |
+| VD-T1 | rapikan | komentar, urutan kunci, kutip tidak dihitung; YAML rusak dibandingkan apa adanya; CRLF | unit | ✅ |
+| VD-S1 | ringkasan | halaman/LOV/item ditambah, dihapus, diubah dengan nama properti, urutan items; daftar tanpa id unik = properti | unit | ✅ |
+| VD-B1 | builder | satu versi: pesan *Belum ada versi lain*, tanpa tombol di beranda aplikasi | int | ✅ |
+| VD-B2 | builder | dua versi: tombol di beranda; ringkasan (nama aplikasi, halaman 99, item P2_NAMA help); hanya baris yang benar-benar berubah; pilihan *(aktif)*; baris −/+ dengan teks pembaca layar; .diff sebagai attachment; semua baris | int | ✅ |
+| VD-B3 | builder | komentar saja: dirapikan *Tidak ada perbedaan*, teks persis +1 baris; teks persis jauh lebih banyak dari dirapikan; versi sama; versi baru lebih tua + Tukar; hanya `to` | int | ✅ |
+| VD-S2 | keamanan | id bukan uuid, uuid tak dikenal, `from` ganda, versi aplikasi lain → 404; aplikasi tak dikenal 404; tanpa login → login | int | ✅ |
+| VD-H1 | browser | impor dua kali, **Bandingkan** di baris terbaru, ringkasan dan baris −/+, teks persis + semua baris, unduh .diff, Tukar; ponsel tanpa geser horizontal; axe | e2e | ✅ |
+
+Bug baru: tidak ada yang lolos ke PR.
+

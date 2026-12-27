@@ -252,15 +252,19 @@ export async function exportSpec(c: pg.PoolClient | pg.Pool, workspace: string, 
 /** The spec as YAML, with a header saying where and when it came from. */
 export function specToYaml(spec: AppSpec, from: { workspace: string; exportedBy: string; at?: Date }): string {
    const at = (from.at ?? new Date()).toISOString().replace(/\.\d+Z$/, 'Z');
+   return `# ${spec.name}: diekspor dari pandawapex ${ENGINE_VERSION}, workspace ${from.workspace}, oleh ${from.exportedBy}, ${at}\n`
+      + `# Impor lagi dengan: rpx app import <file> --ws <workspace>   (atau Builder > Aplikasi > Impor)\n${specYamlBody(spec)}`;
+}
+
+/** The YAML of a spec (or any parsed spec document) without the header: short maps and lists on one line. */
+export function specYamlBody(spec: unknown): string {
    const doc = new YAML.Document(spec);
    // short maps and lists of scalars on one line ({ name: P2_ID, type: hidden, ... }), like a hand-written spec
    YAML.visit(doc, {
       Map(_, node) { if (fitsOnOneLine(node)) node.flow = true; },
       Seq(_, node) { if (fitsOnOneLine(node)) node.flow = true; },
    });
-   const body = doc.toString({ lineWidth: 0, blockQuote: 'literal', flowCollectionPadding: true });
-   return `# ${spec.name}: diekspor dari pandawapex ${ENGINE_VERSION}, workspace ${from.workspace}, oleh ${from.exportedBy}, ${at}\n`
-      + `# Impor lagi dengan: rpx app import <file> --ws <workspace>   (atau Builder > Aplikasi > Impor)\n${body}`;
+   return doc.toString({ lineWidth: 0, blockQuote: 'literal', flowCollectionPadding: true });
 }
 
 const FLOW_MAX = 110;
