@@ -74,8 +74,11 @@ export function refusal(sql: string): string | null {
    if (!head(sql).trim()) return 'Tulis satu perintah SQL dulu.';
    if (sql.length > SQL_MAX_LEN) return `Perintah terlalu panjang (paling banyak ${INT.format(SQL_MAX_LEN)} karakter).`;
    const m = TX_CONTROL.exec(head(sql));
-   if (m) return `${m[0].toUpperCase()} tidak dijalankan di SQL Commands: setiap perintah sudah berjalan dalam transaksi sendiri. Centang "Simpan perubahan (commit)" untuk menyimpan perubahannya.`;
-   return null;
+   if (!m) return null;
+   const word = m[0].replace(/\s+/g, ' ').toUpperCase();
+   if (/role|authorization/i.test(word)) return `${word} tidak dijalankan di SQL Commands: perintah selalu berjalan sebagai role workspace.`;
+   if (/^(vacuum|checkpoint|listen|unlisten|notify|discard)/i.test(word)) return `${word} tidak dijalankan di SQL Commands: perintah ini tidak bisa berjalan di dalam transaksi.`;
+   return `${word} tidak dijalankan di SQL Commands: setiap perintah sudah berjalan dalam transaksi sendiri. Centang "Simpan perubahan (commit)" untuk menyimpan perubahannya.`;
 }
 
 /** the statement as sent: trailing semicolons and blanks removed (the start is kept, so error positions still match) */
@@ -142,7 +145,7 @@ export async function runSql(pool: pg.Pool, role: string, schema: string, sql: s
       }
       out.rowCount = out.command === 'SELECT' ? out.rows.length : r.rowCount ?? null;
       await c.query(o.commit ? 'commit' : 'rollback');
-      out.committed = o.commit;
+      out.committed = o.commit && !out.readOnly;   // a query read through a cursor changed nothing
       out.ok = true;
    } catch (e) {
       const pe = e as { message: string; detail?: string; hint?: string; code?: string; position?: string };
@@ -171,8 +174,8 @@ async function workspace(pool: pg.Pool, s: DevSession): Promise<Ws> {
 interface HistoryRow { id: string; schema_name: string; statement: string; ran_at: string; ok: boolean; command: string | null; row_count: number | null; elapsed_ms: number; committed: boolean }
 async function history(pool: pg.Pool, s: DevSession): Promise<HistoryRow[]> {
    return (await pool.query(
-      `select id::text, schema_name, statement, ran_at, ok, command, row_count, elapsed_ms, committed
-         from rpx.sql_history where dev_user_id = $1 order by id desc limit $2`, [s.userId, HISTORY_SHOWN])).rows;
+      `select h.id::text as id, schema_name, statement, ran_at, ok, command, row_count, elapsed_ms, committed
+         from rpx.sql_history h where h.dev_user_id = $1 order by h.id desc limit $2`, [s.userId, HISTORY_SHOWN])).rows;
 }
 
 async function record(pool: pg.Pool, s: DevSession, schema: string, sql: string, r: SqlResult): Promise<void> {

@@ -1001,3 +1001,16 @@ sebagai argumen ketiga, bukan dari `reply.code()`.
 
 Verifikasi: `npm test` 532/532 (+`test/sql-commands.test.ts` 9), e2e 232/232 (2 dilewati) termasuk SQL-H1 × 2 viewport, axe bersih, typecheck bersih. Screenshot
 `SQL-commands-1440/390.png`. Parity 93.8 (dari 93.2).
+
+## Checklist manual SQL Commands, BUG-017 (2026-12-27), done
+
+Bagian A dicoba Iwan di laptop; bagian B–F lewat browser bawaan Claude desktop (workspace `demo`). Semua sesuai kecuali
+urutan riwayat (BUG-017, S3) dan dua catatan kecil, ketiganya diperbaiki di PR #61:
+
+| temuan | perbaikan |
+| --- | --- |
+| BUG-017: riwayat tidak urut dari yang terbaru setelah 10 perintah | `order by h.id desc` (bigint), bukan kolom hasil `id::text` |
+| query dengan kotak commit tercentang ditandai *commit* di riwayat | `committed` hanya untuk perintah yang bukan query baca (cursor) |
+| `SET ROLE` ditolak dengan saran mencentang commit | pesan penolakan per jenis: role/authorization (selalu role workspace), VACUUM dan sejenisnya (tidak bisa di dalam transaksi), kontrol transaksi (pakai kotak commit) |
+
+Verifikasi: `npm test` 532/532 (asersi baru di `test/sql-commands.test.ts`), typecheck bersih.

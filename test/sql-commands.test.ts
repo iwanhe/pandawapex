@@ -146,6 +146,9 @@ describe('SQL Commands', () => {
       r = await run(b, 'commit');
       assert.equal(r.statusCode, 422);
       assert.match(r.body, /Perintah tidak dijalankan[\s\S]*COMMIT tidak dijalankan di SQL Commands/);
+      assert.match(refusal('set role postgres')!, /SET ROLE tidak dijalankan di SQL Commands: perintah selalu berjalan sebagai role workspace\./);
+      assert.match(refusal('vacuum karyawan')!, /VACUUM tidak dijalankan di SQL Commands: perintah ini tidak bisa berjalan di dalam transaksi\./);
+      assert.doesNotMatch(refusal('set role postgres')!, /Centang/);
       const page = await b.get('/builder/sql');
       r = await b.post('/builder/sql', { __csrf: field(page.body, '__csrf')!, schema: 'rpx', sql: 'select 1', action: 'run' });
       assert.equal(r.statusCode, 422);
@@ -193,6 +196,11 @@ describe('SQL Commands', () => {
       assert.deepEqual(texts, ['select nmaa from karyawan', "update departemen set lokasi = lokasi where nama = &#39;tidak ada&#39;", 'select 1 as satu']);
       assert.match(hist, /<span class="r-badge r-badge--danger">Gagal<\/span>/);
       assert.match(hist, /UPDATE · 0 <span class="r-badge r-badge--info">rollback<\/span>/);
+      // a query with the box ticked changed nothing: no commit badge
+      await run(b, 'select 3 as tiga', { commit: '1' });
+      const hq = /<table class="r-table r-table--compact" id="sql-history">([\s\S]*?)<\/table>/.exec((await b.get('/builder/sql')).body)![1]!;
+      assert.match(hq, /select 3 as tiga<\/td><td>SELECT · 1<\/td>/);
+      await env.pool.query("delete from rpx.sql_history where statement = 'select 3 as tiga'");
       const id = (await env.pool.query("select id from rpx.sql_history where statement = 'select 1 as satu'")).rows[0].id;
       const again = await b.get(`/builder/sql?h=${id}`);
       assert.match(again.body, /data-ctrl-enter autofocus>select 1 as satu<\/textarea>/);
@@ -206,6 +214,11 @@ describe('SQL Commands', () => {
       await env.pool.query(`insert into rpx.sql_history (dev_user_id, schema_name, statement, ok, elapsed_ms) select $1, $2, 'select ' || g, true, 1 from generate_series(1, 205) g`, [dev, env.schema]);
       await run(b, 'select 2');
       assert.equal(await count(`select count(*) as n from rpx.sql_history where dev_user_id = '${dev}'`), 200);
+      // newest first by number, not as text (id 9 must not come before id 10)
+      const p1 = await b.get('/builder/sql');
+      const shown = [...p1.body.matchAll(/<td class="r-mono r-sql__hist">([^<]*)<\/td>/g)].map(m => m[1]);
+      assert.deepEqual(shown.slice(0, 3), ['select 2', 'select 205', 'select 204']);
+      assert.equal(shown.length, 25);
       // clear
       const p2 = await b.get('/builder/sql');
       const cleared = await b.post('/builder/sql/history/clear', { __csrf: field(p2.body, '__csrf')! });

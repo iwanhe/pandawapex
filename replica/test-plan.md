@@ -935,3 +935,14 @@ Tes: `test/sql-commands.test.ts` (unit + int, 9) dan `e2e/sql.spec.ts` (SQL-H1; 
 | SQL-H1 | browser | query dengan Ctrl+Enter, update di-rollback, pesan baris/kolom, Pakai lagi dari riwayat; axe | e2e | ✅ |
 
 Bug baru: tidak ada.
+
+## Checklist manual SQL Commands (2026-12-27)
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| SQLM-A | query | urut gaji, `t`/tanggal/(null), 600 baris → 500 + catatan, CSV 600 baris | manual (laptop) | ✅ |
+| SQLM-B | rollback | update tanpa commit: 8 baris `returning`, *dibatalkan*; query ulang gaji tetap | manual (browser Claude) | ✅ |
+| SQLM-C | commit | create, insert, `do` dua insert, select 3 baris, drop, semua *disimpan (commit)* | manual (browser Claude) | ✅ |
+| SQLM-D | tolak | kolom salah: baris 2 kolom 23, kode 42703; dua perintah 42601; COMMIT dan SET ROLE tidak dijalankan; `rpx.app_users` 42501; `current_user` = `session_user` = `ws_demo`; `pg_sleep(40)` berhenti di 30 detik (57014) | manual (browser Claude) | ✅ (pesan SET ROLE diperbaiki) |
+| SQLM-E | riwayat | semua tercatat, gagal ditandai, Pakai lagi mengisi editor; urutan | manual (browser Claude) | ❌ → ✅ (BUG-017) |
+| SQLM-F | ponsel | 375 px: editor, tombol, riwayat tanpa geser horizontal | manual (browser Claude) | ✅ |
