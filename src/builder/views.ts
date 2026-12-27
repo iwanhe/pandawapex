@@ -265,14 +265,14 @@ export function appView(dev: DevSession, flash: Flash | null, a: AppDetail, page
       ? html`<div class="r-table-wrap" tabindex="0" role="group" aria-label="Riwayat impor ${a.name}">
    <table class="r-table r-table--compact">
      <caption class="r-sr-only">Riwayat impor</caption>
-     <thead><tr><th scope="col">Waktu</th><th scope="col">Oleh</th><th scope="col">Engine</th><th scope="col">Hash</th><th scope="col" class="r-num">Ukuran</th><th scope="col"><span class="r-sr-only">Unduh</span></th></tr></thead>
+     <thead><tr><th scope="col">Waktu</th><th scope="col">Oleh</th><th scope="col">Engine</th><th scope="col">Hash</th><th scope="col" class="r-num">Ukuran</th><th scope="col"><span class="r-sr-only">Aksi</span></th></tr></thead>
      <tbody>${versions.map((v, i) => html`<tr>
        <td>${time(v.importedAt)}${i === 0 ? html` <span class="r-badge r-badge--success">Aktif</span>` : ''}</td>
        <td>${v.importedBy}</td>
        <td class="r-mono">${v.engineVersion}</td>
        <td class="r-mono" title="${v.specHash}">${v.specHash.slice(0, 12)}</td>
        <td class="r-num">${(v.size / 1024).toFixed(1)} KB</td>
-       <td class="r-table__actions"><a class="r-btn r-btn--sm r-btn--ghost" href="${base}/export?version=${v.id}" download aria-label="Unduh spec yang diimpor ${when(v.importedAt)}">${icon('download')} Unduh</a></td></tr>`)}</tbody>
+       <td class="r-table__actions">${versions[i + 1] ? html`<a class="r-btn r-btn--sm r-btn--ghost" href="${base}/versions/diff?from=${versions[i + 1].id}&amp;to=${v.id}" aria-label="Bandingkan versi ${when(v.importedAt)} dengan versi sebelumnya">${icon('git-compare')} Bandingkan</a>` : ''}<a class="r-btn r-btn--sm r-btn--ghost" href="${base}/export?version=${v.id}" download aria-label="Unduh spec yang diimpor ${when(v.importedAt)}">${icon('download')} Unduh</a></td></tr>`)}</tbody>
    </table></div>`
       : html`<div class="r-empty"><p class="r-empty__title">Belum ada riwayat impor</p></div>`;
 
@@ -290,7 +290,8 @@ export function appView(dev: DevSession, flash: Flash | null, a: AppDetail, page
   <div class="r-region__body r-region__body--flush">${pageTable}</div>
 </section>
 <section class="r-region" aria-labelledby="versions-title">
-  <div class="r-region__header"><h2 class="r-region__title" id="versions-title">Riwayat impor</h2></div>
+  <div class="r-region__header"><h2 class="r-region__title" id="versions-title">Riwayat impor</h2>
+    ${versions.length > 1 ? html`<div class="r-region__actions"><a class="r-btn r-btn--sm" href="${base}/versions/diff">${icon('git-compare')} Bandingkan versi</a></div>` : ''}</div>
   <div class="r-region__body${versions.length ? ' r-region__body--flush' : ''}">${versionTable}</div>
   <div class="r-region__footer"><p class="r-help">Ekspor membangun spec dari definisi yang aktif. Unduhan di riwayat adalah teks persis seperti saat diimpor.</p></div>
 </section>

@@ -1034,3 +1034,24 @@ tertahan sampai batas waktu). Kini satu pilihan aplikasi (nama dan alias) dengan
 
 Verifikasi: `npm test` 540/540 (+`test/object-browser.test.ts` 8), e2e OB-H1 × 2 viewport, axe bersih, typecheck bersih.
 Screenshot `OB-list-1440/390.png`, `OB-table-1440/390.png`. Parity 94.5 (dari 93.8).
+
+## Alat developer PR 3: Bandingkan versi (2026-12-27), done
+
+| bagian | isi |
+| --- | --- |
+| Halaman | `/builder/apps/:alias/versions/diff?from=&to=&mode=&ctx=` (judul **Bandingkan versi**). Dibuka dari **Riwayat impor**: tombol **Bandingkan** per baris (versi itu dengan versi sebelumnya) dan **Bandingkan versi** di kepala region (versi aktif dengan sebelumnya; hanya bila ada ≥ 2 versi). Tanpa `from`: versi sebelum `to` menurut `(imported_at, id)`. Pilihan 100 versi terakhir. Ikon `git-compare` dari lucide-static 1.72.0 |
+| Perapian | `spec-diff.ts` `tidy`: YAML.parse lalu `specYamlBody` (badan `specToYaml` tanpa header, dipisah di `export.ts`), sehingga komentar, waktu ekspor, kutip, dan urutan kunci tidak muncul. Teks yang tidak bisa diparse dibandingkan apa adanya. Pilihan **Teks persis seperti diimpor** (`mode=raw`) |
+| Diff | `diffLines`: buang awalan/akhiran sama, lalu Myers O(ND) dengan jejak per langkah (hanya jendela `[-d, d]`), batas 6.000 suntingan (lewat itu: semua dihapus lalu semua ditambah). `hunks` (3 baris konteks atau semua, nomor seperti `diff -u`), `unifiedText` untuk **Unduh .diff** (`text/x-diff`, nama `<alias>-<waktu>-<waktu>.diff`). Layar paling banyak 3.000 baris |
+| Ringkasan | `summarize` membandingkan dokumen hasil parse: daftar objek dengan field id (`page`, `static_id`, `name`, `item`, `column`, `label`, unik) dan map berisi objek (`lovs`, `authorization`, `translations`) adalah koleksi: anggota ditambah/dihapus/diubah (rekursif), lainnya properti; urutan anggota yang berubah = `urutan <kunci>`. Perbandingan JSON dengan kunci terurut |
+| Tampilan | tabel `.r-diff` (nomor lama, nomor baru, isi dengan tanda − / + dan teks *dihapus:* / *ditambah:* untuk pembaca layar), judul bagian `th scope=rowgroup`; peringatan bila versi sama atau versi baru lebih tua; **Tukar** |
+
+Lebih sulit dari perkiraan: setiap simpan di builder menulis spec dengan header berisi waktu ekspor, dan spec yang
+ditulis tangan berbeda format dengan hasil Ekspor, sehingga diff teks mentah penuh baris yang sebenarnya sama (tes: spec
+emp yang ditulis ulang `YAML.stringify` lebih dari 5× lebih banyak baris berbeda bila tidak dirapikan). Karena itu
+perbandingan bawaan memakai isi yang dirapikan. `imported_at` dari pg berupa teks, jadi perlu `pgTime`.
+Yang belum: membandingkan dengan file yang diunggah atau dengan aplikasi/server lain; mengembalikan satu komponen dari
+versi lama (sekarang: unduh versi lama lalu impor).
+
+Verifikasi: `npm test` 549/549 (+`test/spec-diff.test.ts` 9), e2e 236/236 (2 dilewati) termasuk VD-H1 × 2 viewport, axe bersih, typecheck bersih. Screenshot
+`VD-diff-1440/390.png`. Parity 95.2 (dari 94.5).
+

@@ -2499,10 +2499,60 @@ KOTA: Kudus
   ada**. Workspace tujuan selalu workspace Anda. Data di tabel dan sesi pengguna tidak tersentuh.
 - **Riwayat impor** di beranda aplikasi mencatat setiap perubahan: dari impor, wizard, maupun Page Designer, beserta siapa
   yang mengubah (`dev:<nama>`). **Unduh** memberi teks persis versi itu.
-- **Mengembalikan perubahan**: unduh versi lama dari riwayat, lalu impor dengan opsi Ganti.
+- **Bandingkan** melihat apa yang berubah antara dua versi (lihat [Bandingkan versi](#bandingkan-versi)).
+- **Mengembalikan perubahan**: unduh versi lama dari riwayat, lalu impor dengan opsi Ganti. Bandingkan dulu untuk
+  melihat apa saja yang akan kembali.
 - **Memindahkan aplikasi** (DEV → UAT → PROD): ekspor di server asal, impor di server tujuan, atau lewat CLI
   `rpx app export` / `rpx app import`.
 - **Hapus aplikasi** (beranda aplikasi, paling bawah): ketik alias. Tabel dan data di skema tidak disentuh.
+
+### Bandingkan versi
+
+Melihat apa yang berubah antara dua versi aplikasi di **Riwayat impor**: halaman dan komponen yang ditambah, dihapus,
+atau diubah, beserta baris spec yang berbeda. Berguna untuk memeriksa perubahan developer lain sebelum dipindah ke UAT,
+atau untuk mencari kapan sebuah label atau query berubah. Hanya untuk melihat; tidak ada yang diubah.
+
+**Langkah 1. Buka.** Di beranda aplikasi, region **Riwayat impor**:
+
+- tombol **Bandingkan** di sebuah baris membandingkan versi itu dengan versi sebelumnya;
+- tombol **Bandingkan versi** di kanan atas region membandingkan versi aktif dengan versi sebelumnya.
+
+Tombol tidak muncul selama aplikasi baru punya satu versi.
+
+**Langkah 2. Pilih versinya bila perlu.** Di region **Versi yang dibandingkan**:
+
+| Isian | Isi |
+| --- | --- |
+| **Versi lama**, **Versi baru** | waktu dan siapa yang menyimpan; versi yang sedang dipakai bertanda *(aktif)*. Pilihan memuat 100 versi terakhir |
+| **Bandingkan** | **Isi spec (dirapikan seperti Ekspor)**: kedua versi ditulis ulang seperti **Ekspor YAML**, sehingga komentar, waktu ekspor di baris pertama, tanda kutip, dan urutan kunci tidak terhitung sebagai perubahan. **Teks persis seperti diimpor**: teks apa adanya, termasuk komentar |
+| **Baris yang ditampilkan** | perubahan dengan 3 baris di sekitarnya, atau semua baris |
+
+Klik **Bandingkan**. **Tukar** membalik versi lama dan versi baru.
+
+**Langkah 3. Baca hasilnya.**
+
+- **Ringkasan perubahan**: jumlah baris yang ditambah dan dihapus, lalu daftar per komponen, mis.
+  *Diubah · Halaman 2 · Form karyawan › Region form › Item P2_NAMA (label, help)*. Label **Ditambah**, **Dihapus**,
+  **Diubah**; di dalam kurung nama properti yang berubah. *urutan items* berarti urutan komponen berubah. Perubahan di
+  tingkat aplikasi (nama, LOV, otorisasi, terjemahan) tertulis tanpa nama halaman.
+- **Perbedaan**: baris spec yang berbeda. Kolom pertama nomor baris di versi lama, kolom kedua di versi baru. Baris
+  bertanda **−** (merah) hanya ada di versi lama, **+** (hijau) hanya di versi baru. Judul abu-abu *Baris 5–12 → 5–15*
+  menyebut bagian spec yang ditampilkan.
+- **Unduh .diff** mengunduh perbedaan dalam format *unified diff* (sama dengan `git diff`), untuk dilampirkan di
+  permintaan perubahan atau dibuka di editor.
+
+Hal yang perlu diketahui:
+
+- Setiap **Simpan** di Page Designer, Tata letak, wizard, Terjemahan, Tampilan, dan setiap Impor menambah satu versi,
+  jadi riwayatnya cukup rinci. Perubahan data di tabel tidak tercatat di sini.
+- Bila **Versi baru** lebih tua dari **Versi lama**, halaman memberi peringatan karena tanda + dan − terbalik.
+- Versi yang teksnya tidak bisa dibaca sebagai YAML tetap dibandingkan sebagai teks, tanpa ringkasan per komponen.
+- Paling banyak 3.000 baris perbedaan ditampilkan di layar; unduhan .diff memuat semuanya.
+
+| APEX | pandawapex |
+| --- | --- |
+| membandingkan dua file ekspor (`f100.sql`, APEXlang) di Git | **Bandingkan versi** di beranda aplikasi, langsung dari riwayat |
+| *Application Comparison* / laporan perbedaan aplikasi | **Ringkasan perubahan** per halaman dan komponen |
 
 ## 10. Menjalankan aplikasi (pengguna)
 

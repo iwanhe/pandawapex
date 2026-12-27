@@ -862,3 +862,21 @@ body:has(.r-devbar) .r-main { padding-bottom: calc(2 * var(--r-control-h-md) + v
 .r-obj__pick .r-label { flex-basis: 100%; margin: 0; }
 .r-obj__pick .r-input { flex: 1 1 16rem; min-width: 0; max-width: 28rem; }
 .r-obj__actions .r-btn { white-space: normal; text-align: left; }
+
+/* Bandingkan versi (diff antar versi spec) */
+.r-diff { width: 100%; border-collapse: collapse; font-family: var(--r-font-mono); font-size: var(--r-text-sm-size); line-height: var(--r-text-sm-line); }
+.r-diff td { padding: 0 var(--r-space-2); vertical-align: top; }
+.r-diff__no { width: 1%; min-width: 3.5em; text-align: right; color: var(--r-color-text-muted); user-select: none; border-right: 1px solid var(--r-color-border); }
+.r-diff__code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.r-diff__mark { display: inline-block; width: 1.25em; user-select: none; font-weight: 600; }
+.r-diff__line--add { background: var(--r-color-success-subtle); }
+.r-diff__line--add .r-diff__mark { color: var(--r-color-success); }
+.r-diff__line--del { background: var(--r-color-danger-subtle); }
+.r-diff__line--del .r-diff__mark { color: var(--r-color-danger); }
+.r-diff__hunk th { padding: var(--r-space-1) var(--r-space-2); text-align: left; font-family: var(--r-font-sans); font-weight: 600; color: var(--r-color-text-muted); background: var(--r-color-surface-sunken); border-block: 1px solid var(--r-color-border); }
+.r-diff__count { font-family: var(--r-font-mono); font-weight: 600; }
+.r-diff__count--add { color: var(--r-color-success); }
+.r-diff__count--del { color: var(--r-color-danger); }
+.r-diff__changes { list-style: none; margin: var(--r-space-3) 0 0; padding: 0; display: grid; gap: var(--r-space-2); }
+.r-diff__changes li { display: flex; gap: var(--r-space-2); align-items: baseline; overflow-wrap: anywhere; }
+.r-diff__changes .r-badge { flex: none; min-width: 5.5em; justify-content: center; }
