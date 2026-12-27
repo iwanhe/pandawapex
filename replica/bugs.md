@@ -20,6 +20,7 @@ Hanya yang sudah direproduksi. Run: 2026-11-13, Chrome (system) 1440px & 390px, 
 | BUG-014 | S3 | Pilihan baris grid master (dan pencarian/halaman grid) terbawa ke halaman lain yang memakai static ID sama | fixed in PR #36 |
 | BUG-015 | S1 | Kode developer (PL/pgSQL, juga query SQL) bisa `reset role` dan berjalan sebagai user login server (superuser) | fixed in PR #48 |
 | BUG-016 | S3 | `rpx_rt.set_item('P1_X', null)` mengosongkan semua item yang diubah di blok yang sama | fixed in PR #47 |
+| BUG-017 | S3 | Riwayat SQL Commands tidak urut dari yang terbaru setelah 10 perintah | fixed in PR #61 |
 
 Tidak ada S1/S2 yang terbuka (BUG-015 ditutup di PR #48).
 

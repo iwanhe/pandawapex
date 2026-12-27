@@ -8,6 +8,7 @@ import { exportSpec, specToYaml } from '../spec/export.ts';
 import { importSpec, parseSpec, SpecError } from '../spec/import.ts';
 import { registerDebug } from './debug.ts';
 import { registerActivity } from './activity.ts';
+import { registerObjects } from './objects.ts';
 import { registerSql } from './sql.ts';
 import {
    createDevSession, deleteDevSession, DEV_COOKIE, DEV_CSRF_COOKIE, DEV_PATH, DEV_RT_COOKIE, devRtPath, isUuid, loadDevSession, newCsrfToken, setFlash,
@@ -119,6 +120,7 @@ export function registerBuilder(app: FastifyInstance, o: BuilderOptions): void {
    registerDebug(app, { pool, send, dev });
    registerActivity(app, { pool, send, dev });
    registerSql(app, { pool, send, dev });
+   registerObjects(app, { pool, send, dev });
 
    // ---------- data ----------
    async function listApps(s: DevSession, q = ''): Promise<AppRow[]> {

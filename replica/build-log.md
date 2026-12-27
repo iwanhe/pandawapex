@@ -1014,3 +1014,22 @@ urutan riwayat (BUG-017, S3) dan dua catatan kecil, ketiganya diperbaiki di PR #
 | `SET ROLE` ditolak dengan saran mencentang commit | pesan penolakan per jenis: role/authorization (selalu role workspace), VACUUM dan sejenisnya (tidak bisa di dalam transaksi), kontrol transaksi (pakai kotak commit) |
 
 Verifikasi: `npm test` 532/532 (asersi baru di `test/sql-commands.test.ts`), typecheck bersih.
+
+## Alat developer PR 2: Object Browser (2026-12-27), done
+
+| bagian | isi |
+| --- | --- |
+| Halaman | `/builder/objects` (menu kiri **Object Browser**, ikon `database`): saring skema dan jenis (langsung, `data-autosubmit`), nama berisi; daftar dengan perkiraan baris dan keterangan. `/builder/objects/:schema/:oid?tab=`: tab sebagai tautan (`r-page-tabs`, bisa digeser di ponsel) |
+| Katalog | `src/builder/objects.ts`: `listObjects` (pg_class r/p/v/m/S, pg_proc f/p; anggota extension dan partisi disembunyikan; sequence identity/serial dengan pemiliknya), `objectDetail` per oid yang harus ada di skema workspace (lainnya 404): kolom (`format_type`, default, identity, generated, PK/FK satu kolom), index, constraint, foreign key dari tabel lain, trigger, view def, partition key; sequence (`pg_sequence`, `pg_sequences.last_value`); fungsi (`pg_get_functiondef`) |
+| DDL | `ddlOf`: `create table` dengan kolom, identity/generated/default, not null, constraint (`pg_get_constraintdef`), index yang bukan milik constraint, trigger, `comment`; view/materialized view; sequence (atau catatan untuk sequence identity); fungsi apa adanya. Nama dikutip bila perlu (`quoteIdent`). Tes: DDL tabel `karyawan` dijalankan ulang sebagai tabel salinan |
+| Data | 25 baris, urut primary key, lewat `runSql` SQL Commands (login sebagai role workspace, cursor, rollback); hasil memakai `resultHtml` yang sama. **Query di SQL Commands** mengisi editor lewat `?sql=` tanpa menjalankannya |
+| Wizard | region **Buat halaman dari tabel ini** memakai `listTables` (keputusan dan alasan yang sama dengan wizard): tombol per aplikasi berskema parsing sama → `pages/new?kind=&table=` (wizard memilih tabel, dan jenis Report bila tabel hanya bisa report), **Buat aplikasi** → `apps/new?schema=&tables=` (tabel dicentang) |
+| Lain-lain | tabel hasil SQL Commands tidak lagi melebar penuh bila kolomnya sedikit; ringkasan `bugs.md` memuat BUG-017. Ikon `database`, `eye`, `square-function`, `hash` dari lucide-static 1.72.0 |
+
+Lebih sulit dari perkiraan: `array_agg` atas kolom bertipe `name` dikembalikan pg sebagai teks `{deptno}`, bukan array,
+sehingga rujukan FK sempat tampil `departemen.{`; kini di-cast ke `text[]`. Di database e2e ada dua aplikasi bernama
+sama, jadi tombol **Tambah halaman di …** kini menyebut aliasnya juga. Label pilihan tabel di wizard adalah
+*Tabel di skema …*, bukan *Tabel*.
+
+Verifikasi: `npm test` 540/540 (+`test/object-browser.test.ts` 8), e2e OB-H1 × 2 viewport, axe bersih, typecheck bersih.
+Screenshot `OB-list-1440/390.png`, `OB-table-1440/390.png`. Parity 94.5 (dari 93.8).
