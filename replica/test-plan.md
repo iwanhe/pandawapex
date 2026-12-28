@@ -988,6 +988,24 @@ Bug baru: tidak ada yang lolos ke PR.
 
 ## Checkpoint 8 (2026-12-28)
 
-Checklist manual di `docs/checkpoint-fase8.md` (bagian A–C: SQL Commands setelah BUG-017, Object Browser, Bandingkan
-versi) untuk dicoba di laptop. Belum dijalankan; hasilnya dicatat di sini setelah Iwan mencobanya.
+Checklist manual di `docs/checkpoint-fase8.md`, dijalankan 2026-12-28 lewat browser bawaan Claude desktop di laptop
+(workspace `demo`).
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| CP8-A1 | SQL Commands | `select 1`, `select 2`: `select 2` paling atas di riwayat | manual | ✅ |
+| CP8-A2 | SQL Commands | commit tercentang + `select 3`: hasil 3, riwayat tanpa tanda commit | manual | ✅ |
+| CP8-A3 | SQL Commands | `set role postgres`: *perintah selalu berjalan sebagai role workspace* (422) | manual | ✅ |
+| CP8-B1 | Object Browser | daftar 6 tabel + 4 sequence; Jenis Sequence langsung tersaring, pemilik disebut | manual | ✅ (perkiraan baris kosong → *belum dianalisis*) |
+| CP8-B2 | Object Browser | `kar` + Enter: karyawan, riwayat_karyawan dan sequence-nya | manual | ✅ |
+| CP8-B3..B5 | Object Browser | karyawan: PK identity, FK ke departemen; 8 baris urut empno; `karyawan_pkey`, `karyawan_deptno_ix`; check `gaji > 0`; DDL lengkap | manual | ✅ |
+| CP8-B6 | Object Browser | Query di SQL Commands: editor `select *\n  from karyawan`, belum dijalankan | manual | ✅ |
+| CP8-B7 | Object Browser | Tambah halaman untuk Data Karyawan: wizard dengan karyawan terpilih (tidak disimpan) | manual | ✅ |
+| CP8-B8..B9 | Object Browser | jabatan *Report saja* dengan alasan; departemen *Dirujuk oleh* jabatan dan karyawan | manual | ✅ |
+| CP8-B10 | Object Browser | 400 px: tab digeser, halaman tanpa geser horizontal | manual | ✅ |
+| CP8-C1 | Bandingkan versi | tombol di kepala region dan di 19 dari 20 baris | manual | ✅ |
+| CP8-C2..C3 | Bandingkan versi | label P2_NAMA diubah, ringkasan satu perubahan | manual | ❌ → ✅ (BUG-018) |
+| CP8-C4..C6 | Bandingkan versi | teks persis (komentar pertama berbeda), unduh .diff, Tukar memberi peringatan | manual | ✅ |
+| CP8-C7 | Bandingkan versi | impor versi 27 Des (ganti): label kembali `Nama lengkap` | manual | ✅ |
+| VD-B4 | builder | BUG-018: impor tulisan tangan lalu simpan ala builder: satu perubahan, +1/−1; tanpa aplikasi sementara tertinggal; skema hilang → catatan | int | ✅ |
 

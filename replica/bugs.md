@@ -21,6 +21,7 @@ Hanya yang sudah direproduksi. Run: 2026-11-13, Chrome (system) 1440px & 390px, 
 | BUG-015 | S1 | Kode developer (PL/pgSQL, juga query SQL) bisa `reset role` dan berjalan sebagai user login server (superuser) | fixed in PR #48 |
 | BUG-016 | S3 | `rpx_rt.set_item('P1_X', null)` mengosongkan semua item yang diubah di blok yang sama | fixed in PR #47 |
 | BUG-017 | S3 | Riwayat SQL Commands tidak urut dari yang terbaru setelah 10 perintah | fixed in PR #61 |
+| BUG-018 | S3 | Bandingkan versi: simpan builder pertama setelah impor spec tulisan tangan tampil sebagai 9 perubahan dan ±270 baris untuk satu label | fixed in PR #65 |
 
 Tidak ada S1/S2 yang terbuka (BUG-015 ditutup di PR #48).
 
@@ -322,6 +323,30 @@ Suspected cause: query riwayat `select id::text, … order by id desc`: `order b
 Status: fixed in PR #61: urut `h.id` (bigint) dari tabel. Ikut diperbaiki: query yang dijalankan dengan kotak commit
 tercentang tidak lagi ditandai *commit* di riwayat, dan pesan penolakan `SET ROLE`/`VACUUM` menyebut alasannya sendiri
 (sebelumnya menyuruh mencentang commit).
+
+### BUG-018: Bandingkan versi menampilkan nilai bawaan yang ditulis lengkap sebagai perubahan
+
+- Severity: S3 (ringkasan dan diff tetap memuat perubahan yang benar, tetapi tertimbun perubahan yang tidak ada)
+- Flow / case: checklist checkpoint 8 bagian C, dicoba lewat browser bawaan Claude desktop (workspace `demo`, aplikasi emp)
+- Screen: `/builder/apps/emp/versions/diff`
+- Build: `6699f8d`
+
+Steps
+1. Impor spec tulisan tangan (mis. `examples/emp/app.yaml` lewat `demo setup` atau `rpx app import`).
+2. Page Designer halaman 2, ubah **Label** item `P2_NAMA`, **Simpan**.
+3. Beranda aplikasi → **Bandingkan versi**.
+
+Expected: satu perubahan (*Item P2_NAMA (label)*), satu baris dihapus dan satu ditambah.
+Actual: 10 perubahan (juga `dialog_size`, `col_span` P2_KEAHLIAN dan P2_FOTO, `error_msg` validasi halaman 4, `sort` empat
+region grid/IR, *urutan authorization*) dan *+273 baris ditambah, −275 baris dihapus*.
+Evidence: `test/spec-diff.test.ts` "BUG-018: …"; impor lalu ekspor spec emp tanpa perubahan apa pun sudah memberi 9
+perubahan yang sama.
+Suspected cause: spec tulisan tangan menulis nilai bawaan (`dialog_size: md`, `col_span: 12`, `dir: asc`) dan tidak menulis
+`error_msg`, sedangkan Ekspor membuang atau mengisinya dan mengurutkan otorisasi; perapian hanya mem-parse lalu menulis
+ulang teks, jadi nilai bawaan dan urutan kunci tetap berbeda.
+Status: fixed in PR #65: setiap versi diimpor sebagai aplikasi sementara di dalam transaksi, diekspor, lalu dibatalkan
+(tidak ada yang tersimpan, aplikasi asli tidak dikunci), sehingga kedua sisi persis berbentuk Ekspor. Versi yang tidak
+bisa diimpor lagi (mis. skema tidak ada) dibandingkan dengan cara lama dan halaman memberi catatan.
 
 ## To check (belum direproduksi sebagai bug)
 

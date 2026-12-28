@@ -37,8 +37,10 @@ versi*).
 | #62 | **Object Browser** (`/builder/objects`): daftar objek per skema workspace, tab Kolom, Data, Index, Constraint, DDL; pilihan **Aplikasi** + **Tambah halaman** dan **Buat aplikasi dari tabel ini** membuka wizard dengan tabel terpilih; **Query di SQL Commands** |
 | #63 | **Bandingkan versi** (beranda aplikasi → Riwayat impor): ringkasan perubahan per halaman dan komponen, diff baris dengan nomor baris lama dan baru, isi spec dirapikan atau teks persis, **Unduh .diff** |
 | #64 | Dokumen ini |
+| #65 | Hasil checklist checkpoint 8: **BUG-018** (Bandingkan versi menampilkan nilai bawaan sebagai perubahan) diperbaiki; Object Browser menulis *belum dianalisis* untuk tabel tanpa statistik |
 
-Bug baru sejak checkpoint 7: BUG-017 (S3), sudah diperbaiki di PR #61 (lihat `replica/bugs.md`).
+Bug baru sejak checkpoint 7: BUG-017 (S3), diperbaiki di PR #61, dan BUG-018 (S3), diperbaiki di PR #65 (lihat
+`replica/bugs.md`).
 
 ## Memperbarui dari checkpoint 7
 
@@ -101,7 +103,7 @@ Checklist lengkapnya (SQLM-A sampai F) sudah lulus pada 2026-12-27. Setelah memp
 
 **B. Object Browser (menu kiri Object Browser)**
 
-- [ ] Daftar menampilkan tabel di skema `demo_app` dengan perkiraan jumlah baris. Pilih **Jenis** → *Sequence*: daftar langsung tersaring, setiap sequence identity menyebut tabel pemiliknya
+- [ ] Daftar menampilkan tabel di skema `demo_app` dengan perkiraan jumlah baris (tabel yang belum pernah dianalisis PostgreSQL tertulis *belum dianalisis*). Pilih **Jenis** → *Sequence*: daftar langsung tersaring, setiap sequence identity menyebut tabel pemiliknya
 - [ ] Kembalikan **Jenis** ke semua, ketik `kar` di **Nama**, tekan Enter: hanya objek yang namanya berisi `kar`
 - [ ] Buka `karyawan`. Tab **Kolom**: `empno` bertanda primary key dan identity, `deptno` bertanda foreign key ke `departemen`
 - [ ] Tab **Data**: paling banyak 25 baris, urut `empno`. Tab **Index**: `karyawan_pkey` dan `karyawan_deptno_ix`. Tab **Constraint**: aturan *check* pada `gaji` (lebih dari 0)

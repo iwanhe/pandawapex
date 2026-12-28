@@ -108,6 +108,12 @@ describe('Object Browser', () => {
       assert.match(text(f.body), /1 dari \d+ objek/);
       const q = await b.get(`/builder/objects?schema=${env.schema}&q=GAJI`);
       assert.equal((q.body.match(/gaji_tahunan\(/g) ?? []).length, 2);
+      // a table PostgreSQL has never analyzed says so instead of an empty cell; an analyzed one has its estimate
+      await env.pool.query(`create table ${env.schema}.belum_dihitung (id int)`);
+      const est = await b.get(`/builder/objects?schema=${env.schema}&type=table`);
+      assert.match(est.body, /belum_dihitung<\/a><\/td>\s*<td>Tabel<\/td>\s*<td class="r-num"><span class="r-muted">belum dianalisis<\/span><\/td>/);
+      assert.match(est.body, /> karyawan<\/a><\/td>\s*<td>Tabel<\/td>\s*<td class="r-num">\d/);
+      await env.pool.query(`drop table ${env.schema}.belum_dihitung`);
       const none = await b.get(`/builder/objects?schema=${env.schema}&q=tidakada`);
       assert.match(none.body, /Tidak ada yang cocok/);
       // a schema of another workspace is not offered: the first own schema is used

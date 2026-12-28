@@ -1066,3 +1066,22 @@ Langkah checklist C dicoba lebih dulu di database tes: mengubah label `P2_NAMA` 
 diterima impor. README dan Pertanyaan umum panduan menunjuk ke checkpoint 8. Angka: parity 95.2, must-have 30/30,
 `npm test` 549, e2e 236 (+2 sengaja dilewati), migrasi terakhir `0020`.
 
+## Checklist checkpoint 8, BUG-018 (2026-12-28), done
+
+Bagian A–C dijalankan lewat browser bawaan Claude desktop di laptop (workspace `demo`). A (SQL Commands) dan B (Object
+Browser) sesuai; dua temuan, keduanya diperbaiki di PR #65:
+
+| temuan | perbaikan |
+| --- | --- |
+| BUG-018: label `P2_NAMA` diubah sekali, **Bandingkan versi** menampilkan 10 perubahan dan +273/−275 baris | `canonical()` di `versions.ts`: versi diimpor sebagai aplikasi sementara `rpxdiff-…` dalam transaksi, diekspor, rollback; tembolok 64 entri per hash teks. Gagal impor = cara lama + catatan *dirapikan seadanya* |
+| Kolom **Perkiraan baris** kosong untuk semua tabel (belum pernah di-`analyze` di laptop) | tabel dan materialized view tanpa statistik menulis *belum dianalisis*; keterangan di atas daftar menyebut cara melihat jumlah persisnya |
+
+Lebih sulit dari perkiraan: nilai bawaan ada di kode impor dan ekspor (`?? 'md'`, `unless(…, 12)`), bukan di skema
+JSON, jadi tidak bisa diisi dari skema; meniru aturannya satu per satu di diff akan tertinggal setiap ada nilai bawaan
+baru. Impor-lalu-ekspor dalam transaksi memakai aturan yang sama persis. `pg_notify` di dalam transaksi yang dibatalkan
+tidak terkirim, dan alias sementara tidak mengunci baris aplikasi asli.
+
+Verifikasi: `test/spec-diff.test.ts` 10/10 (+BUG-018: satu perubahan, +1/−1 baris, tidak ada aplikasi sementara yang
+tertinggal, versi dengan skema hilang tetap dibandingkan dengan catatan), `test/object-browser.test.ts` 8/8 (*belum
+dianalisis*), typecheck bersih.
+

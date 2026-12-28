@@ -280,7 +280,7 @@ Enter atau **Tampilkan**. Angka di pilihan Jenis adalah jumlah objek jenis itu. 
 | --- | --- |
 | Nama | nama objek; fungsi dan prosedur dengan argumennya, sehingga fungsi bernama sama tampil terpisah |
 | Jenis | Tabel, View, Materialized view, Fungsi, Prosedur, Sequence. Sequence milik kolom identity/serial bertanda *milik tabel.kolom* |
-| Perkiraan baris | dari statistik PostgreSQL; kosong sampai tabel pernah di-`analyze` (autovacuum melakukannya sendiri) |
+| Perkiraan baris | dari statistik PostgreSQL. Tabel yang belum pernah di-`analyze` tertulis *belum dianalisis*; PostgreSQL mengisinya sendiri (autovacuum) setelah tabel cukup sering berubah. Jumlah persisnya: tab **Data** atau `select count(*)` di SQL Commands |
 | Keterangan | `comment on table …` |
 
 **Langkah 3. Klik nama objek.** Isi halaman tergantung jenisnya:
@@ -2524,7 +2524,7 @@ Tombol tidak muncul selama aplikasi baru punya satu versi.
 | Isian | Isi |
 | --- | --- |
 | **Versi lama**, **Versi baru** | waktu dan siapa yang menyimpan; versi yang sedang dipakai bertanda *(aktif)*. Pilihan memuat 100 versi terakhir |
-| **Bandingkan** | **Isi spec (dirapikan seperti Ekspor)**: kedua versi ditulis ulang seperti **Ekspor YAML**, sehingga komentar, waktu ekspor di baris pertama, tanda kutip, dan urutan kunci tidak terhitung sebagai perubahan. **Teks persis seperti diimpor**: teks apa adanya, termasuk komentar |
+| **Bandingkan** | **Isi spec (dirapikan seperti Ekspor)**: kedua versi dibaca ulang lalu ditulis persis seperti **Ekspor YAML**, sehingga komentar, waktu ekspor di baris pertama, tanda kutip, urutan kunci, dan nilai bawaan yang ditulis lengkap (mis. `col_span: 12`) tidak terhitung sebagai perubahan. **Teks persis seperti diimpor**: teks apa adanya, termasuk komentar |
 | **Baris yang ditampilkan** | perubahan dengan 3 baris di sekitarnya, atau semua baris |
 
 Klik **Bandingkan**. **Tukar** membalik versi lama dan versi baru.
@@ -2546,7 +2546,9 @@ Hal yang perlu diketahui:
 - Setiap **Simpan** di Page Designer, Tata letak, wizard, Terjemahan, Tampilan, dan setiap Impor menambah satu versi,
   jadi riwayatnya cukup rinci. Perubahan data di tabel tidak tercatat di sini.
 - Bila **Versi baru** lebih tua dari **Versi lama**, halaman memberi peringatan karena tanda + dan − terbalik.
-- Versi yang teksnya tidak bisa dibaca sebagai YAML tetap dibandingkan sebagai teks, tanpa ringkasan per komponen.
+- Versi yang tidak bisa dibaca ulang oleh pandawapex versi ini (mis. skema atau tabelnya sudah tidak ada) tetap
+  dibandingkan, dengan catatan *Sebagian versi dirapikan seadanya*: nilai bawaan yang ditulis lengkap bisa tampil sebagai
+  perubahan. Versi yang bukan YAML sama sekali dibandingkan sebagai teks, tanpa ringkasan per komponen.
 - Paling banyak 3.000 baris perbedaan ditampilkan di layar; unduhan .diff memuat semuanya.
 
 | APEX | pandawapex |
