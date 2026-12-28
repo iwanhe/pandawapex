@@ -384,7 +384,7 @@ Actual: semua baris tergabung menjadi satu. File emp diawali komentar `//`, jadi
 Evidence: `test/b5.test.ts` "BUG-020: …" (gagal sebelum perbaikan).
 Suspected cause: kunci `javascript` ikut dibuatkan isian satu baris dari skema, dan browser membuang pergantian baris di
 `<input>`.
-Status: fixed: `javascript` hanya diubah di halamannya sendiri, dan isian teks yang nilainya lebih dari satu baris memakai
+Status: fixed in PR #68: `javascript` hanya diubah di halamannya sendiri, dan isian teks yang nilainya lebih dari satu baris memakai
 `<textarea>`. File yang sudah rusak dipulihkan dengan menyalin isinya dari versi lama di Riwayat impor ke halaman
 **JavaScript**.
 
