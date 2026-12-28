@@ -355,13 +355,13 @@ function listView(dev: DevSession, w: Ws, f: { schema: string; type: ObjKind | '
           <tbody>${shown.map(o => html`<tr>
             <td><a class="r-mono r-obj__link" href="${objUrl(f.schema, o.oid)}">${icon(KIND_ICON[o.kind])} ${o.name}${o.args !== null ? `(${o.args})` : ''}</a></td>
             <td>${KIND_LABEL[o.kind]}${o.owner ? html` <span class="r-muted">· milik ${o.owner}</span>` : ''}</td>
-            <td class="r-num">${o.rows === null ? '' : INT.format(o.rows)}</td>
+            <td class="r-num">${o.rows !== null ? INT.format(o.rows) : o.kind === 'table' || o.kind === 'mview' ? html`<span class="r-muted">belum dianalisis</span>` : ''}</td>
             <td>${o.comment ?? ''}</td></tr>`)}</tbody></table></div>`
       : all.length
          ? html`<div class="r-empty"><p class="r-empty__title">Tidak ada yang cocok</p><p class="r-help">Ubah jenis atau nama yang dicari.</p></div>`
          : html`<div class="r-empty"><p class="r-empty__title">Skema ini belum punya objek</p>
              <p class="r-help">Buat tabel lewat <a href="${sqlUrl(f.schema, 'create table contoh (\n   id   integer generated always as identity primary key,\n   nama varchar(100) not null\n)')}">SQL Commands</a> atau psql.</p></div>`;
-   const status = html`<p class="r-help r-sql__status" role="status">${INT.format(shown.length)} dari ${INT.format(all.length)} objek di <span class="r-mono">${f.schema}</span>. Perkiraan baris dari statistik PostgreSQL (setelah <span class="r-mono">analyze</span>).</p>`;
+   const status = html`<p class="r-help r-sql__status" role="status">${INT.format(shown.length)} dari ${INT.format(all.length)} objek di <span class="r-mono">${f.schema}</span>. Perkiraan baris dari statistik PostgreSQL; tabel yang baru dibuat atau jarang berubah tertulis <em>belum dianalisis</em> sampai PostgreSQL menjalankan <span class="r-mono">analyze</span> (otomatis, atau oleh pemilik tabel). Jumlah persisnya: tab <strong>Data</strong> atau <span class="r-mono">select count(*)</span> di SQL Commands.</p>`;
    return shell({ dev, section: 'objects', title: 'Object Browser', body: html`${filter}${region('obj-list', 'Objek', html`${status}${rows}`, shown.length > 0)}` });
 }
 

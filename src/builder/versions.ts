@@ -1,10 +1,15 @@
+import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
+import type pg from 'pg';
+import YAML from 'yaml';
 import { attrIf, html, type SafeHtml } from '../engine/html.ts';
 import { HttpError } from '../engine/runtime.ts';
 import { alert, icon } from '../engine/templates.ts';
 import type { DesignerContext } from './designer.ts';
 import { pgTime } from './routes.ts';
 import type { DevSession } from './session.ts';
+import { exportSpec, specYamlBody } from '../spec/export.ts';
+import { importSpec } from '../spec/import.ts';
 import { diffLines, hunks, splitLines, summarize, tidy, unifiedText, type Change, type Hunk } from './spec-diff.ts';
 import { appUrl, shell, time, when } from './views.ts';
 
@@ -56,8 +61,12 @@ export function registerVersions(app: FastifyInstance, ctx: DesignerContext): vo
       const texts = await pool.query('select id, spec, imported_at, imported_by from rpx.app_versions where id = any($1)', [[from, to]]);
       const row = (id: string) => texts.rows.find(x => x.id === id)!;
       const fa = row(from), fb = row(to);
-      const ta = mode === 'tidy' ? tidy(fa.spec) : { text: fa.spec as string, doc: null };
-      const tb = mode === 'tidy' ? tidy(fb.spec) : { text: fb.spec as string, doc: null };
+      // "dirapikan": both versions in the exact form Ekspor writes (defaults dropped or filled the same way); a version this
+      // engine can no longer import falls back to a parse-and-write tidy, and the page says so
+      const ca = mode === 'tidy' ? await canonical(pool, s.workspace, a.alias, fa.spec) : null;
+      const cb = mode === 'tidy' ? await canonical(pool, s.workspace, a.alias, fb.spec) : null;
+      const ta = mode === 'tidy' ? ca ?? tidy(fa.spec) : { text: fa.spec as string, doc: null };
+      const tb = mode === 'tidy' ? cb ?? tidy(fb.spec) : { text: fb.spec as string, doc: null };
       const ops = diffLines(splitLines(ta.text), splitLines(tb.text));
       const hs = hunks(ops, all ? Infinity : 3);
       const label = (r: { imported_at: string }) => `${a.alias} ${stamp(r.imported_at)}`;
@@ -67,14 +76,51 @@ export function registerVersions(app: FastifyInstance, ctx: DesignerContext): vo
             .header('Content-Disposition', `attachment; filename="${a.alias}-${stamp(fa.imported_at)}-${stamp(fb.imported_at)}.diff"`)
             .send(unifiedText(hs, label(fa), label(fb)));
       }
-      const sa = tidy(fa.spec).doc, sb = tidy(fb.spec).doc;
+      const sa = (ca ?? tidy(fa.spec)).doc, sb = (cb ?? tidy(fb.spec)).doc;
       return send(reply, diffView(s, a, vs, {
          from, to, mode, all, hunks: hs,
          added: ops.filter(o => o.t === '+').length, removed: ops.filter(o => o.t === '-').length,
          changes: sa && sb ? summarize(sa, sb) : null,
          older: pgTime(fa.imported_at)! > pgTime(fb.imported_at)!,
+         rough: mode === 'tidy' && (!ca || !cb),
       }));
    });
+}
+
+/** canonical forms by workspace, alias and text hash; a version's text never changes, so they stay valid */
+const CANON = new Map<string, { text: string; doc: Record<string, unknown> } | null>();
+const CANON_MAX = 64;
+
+/**
+ * A stored spec text in the form Ekspor writes: imported as a temporary application inside a transaction, exported, and
+ * rolled back, so nothing is kept and the real application is not touched (or locked). Null when this engine cannot
+ * import the text any more (e.g. a table it names is gone).
+ */
+export async function canonical(pool: pg.Pool, workspace: string, alias: string, text: string): Promise<{ text: string; doc: Record<string, unknown> } | null> {
+   const key = `${workspace}\u0000${alias}\u0000${createHash('sha256').update(text).digest('hex')}`;
+   if (CANON.has(key)) return CANON.get(key)!;
+   let out: { text: string; doc: Record<string, unknown> } | null = null;
+   const c = await pool.connect();
+   try {
+      await c.query('begin');
+      await c.query(`set local statement_timeout = '15s'`);
+      const doc = YAML.parse(text);
+      if (doc && typeof doc === 'object' && !Array.isArray(doc)) {
+         const tmp = `rpxdiff-${randomBytes(6).toString('hex')}`;
+         await importSpec(c, workspace, YAML.stringify({ ...doc, app: tmp }), 'bandingkan');
+         const spec = { ...(await exportSpec(c, workspace, tmp)), app: alias };
+         const body = specYamlBody(spec);
+         out = { text: body, doc: YAML.parse(body) };
+      }
+   } catch {
+      out = null;
+   } finally {
+      await c.query('rollback').catch(() => {});
+      c.release();
+   }
+   if (CANON.size >= CANON_MAX) CANON.delete(CANON.keys().next().value!);
+   CANON.set(key, out);
+   return out;
 }
 
 const stamp = (d: string) => pgTime(d)!.toISOString().slice(0, 19).replace(/[-:T]/g, '');
@@ -82,6 +128,8 @@ const stamp = (d: string) => pgTime(d)!.toISOString().slice(0, 19).replace(/[-:T
 interface Result {
    from: string; to: string; mode: Mode; all: boolean; hunks: Hunk[];
    added: number; removed: number; changes: Change[] | null; older: boolean;
+   /** a version could not be put in export form, so written-out defaults may show as changes */
+   rough?: boolean;
 }
 
 function diffView(dev: DevSession, a: { alias: string; name: string }, vs: Ver[], r: Result | null): SafeHtml {
@@ -120,6 +168,7 @@ function diffView(dev: DevSession, a: { alias: string; name: string }, vs: Ver[]
    const same = r.from === r.to;
    const none = !r.hunks.length;
    const notes = html`${same ? alert('info', 'Versi yang sama dipilih dua kali', html`<p>Pilih versi lain di <strong>Versi lama</strong> atau <strong>Versi baru</strong>.</p>`) : ''}
+${r.rough ? alert('info', 'Sebagian versi dirapikan seadanya', html`<p>Salah satu versi tidak bisa dibaca ulang oleh pandawapex versi ini (mis. tabelnya sudah tidak ada), jadi hanya dirapikan teksnya. Nilai bawaan yang ditulis lengkap di satu versi (mis. <code>col_span: 12</code>) bisa tampil sebagai perubahan.</p>`) : ''}
 ${!same && r.older ? alert('warning', 'Versi baru lebih tua dari versi lama', html`<p>Tanda + dan − terbalik dari urutan waktu. Klik <strong>Tukar</strong> untuk membaliknya.</p>`) : ''}`;
 
    const summary = html`<section class="r-region" aria-labelledby="vd-sum-title">

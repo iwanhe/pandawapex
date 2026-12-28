@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import YAML from 'yaml';
 import { addDeveloper, importApp } from '../src/cli/commands.ts';
 import { diffLines, hunks, splitLines, summarize, tidy, unifiedText } from '../src/builder/spec-diff.ts';
+import { exportSpec, specToYaml } from '../src/spec/export.ts';
 import { Browser, field, setup, type Env } from './helpers.ts';
 
 // Alat developer PR 3: Bandingkan versi (diff antar versi spec). Two entries of the import history side by side: a
@@ -195,6 +196,35 @@ describe('Bandingkan versi (builder)', () => {
       // only "to": compared with the version before it
       const onlyTo = await b.get(`/builder/apps/emp/versions/diff?to=${v2}`);
       assert.match(onlyTo.body, new RegExp(`<option value="${v1}" selected>`));
+   });
+
+   test('BUG-018: a builder save after a hand-written import shows only what changed, not written-out defaults', async () => {
+      // the hand-written emp spec writes dialog_size md, col_span 12, sort dir asc and leaves error_msg out; Ekspor
+      // drops or fills those, so the first builder save used to show 9 changes and ~270 lines for one label
+      await importApp(env.pool, env.ws, empText().replace(/^app: emp$/m, 'app: emp3'), 'cli');
+      const spec = await exportSpec(env.pool, env.ws, 'emp3') as unknown as { pages: { page: number; regions: { items?: { name: string; label?: string }[] }[] }[] };
+      spec.pages.find(p => p.page === 2)!.regions[0].items!.find(i => i.name === 'P2_NAMA')!.label = 'Nama karyawan';
+      await importApp(env.pool, env.ws, specToYaml(spec as never, { workspace: env.ws, exportedBy: 'dev:admin' }), 'dev:admin');
+      const b = await devLogin();
+      const r = await b.get('/builder/apps/emp3/versions/diff');
+      const t = text(r.body);
+      assert.match(t, /\+1 baris ditambah, −1 baris dihapus\./, t.slice(t.indexOf('Ringkasan'), t.indexOf('Ringkasan') + 300));
+      const items = r.body.match(/<li>\s*<span class="r-badge/g) ?? [];
+      assert.equal(items.length, 1, 'one change in the summary');
+      assert.match(t, /Diubah Halaman 2 · \S.* › , Region form › , Item P2_NAMA \( label \)/);
+      assert.doesNotMatch(t.slice(t.indexOf('Ringkasan perubahan'), t.indexOf('Unduh .diff')), /dialog_size|col_span|urutan authorization|error_msg/);
+      assert.doesNotMatch(t, /dirapikan seadanya/);
+      // the stored texts are untouched and no temporary application is left behind
+      const left = await env.pool.query(`select count(*)::int as n from rpx.applications where alias like 'rpxdiff-%'`);
+      assert.equal(left.rows[0].n, 0);
+      // a version this engine cannot import any more (schema not in the workspace) is still compared, with a note
+      const [, v1] = (await env.pool.query(`select v.id from rpx.app_versions v join rpx.applications a on a.id = v.app_id
+         where a.alias = 'emp3' order by v.imported_at desc, v.id desc`)).rows.map(x => x.id as string);
+      await env.pool.query(`update rpx.app_versions set spec = replace(spec, 'parsing_schema: ${env.schema}', 'parsing_schema: hilang') where id = $1`, [v1]);
+      const rough = await b.get('/builder/apps/emp3/versions/diff');
+      assert.equal(rough.statusCode, 200);
+      assert.match(text(rough.body), /Sebagian versi dirapikan seadanya/);
+      assert.match(text(rough.body), /Item P2_NAMA \( label \)/);
    });
 
    test('security: unknown or foreign version ids 404, unknown application 404, signed out → login', async () => {
