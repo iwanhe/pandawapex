@@ -1031,3 +1031,16 @@ Aplikasi uji `e2e/da2-app.yaml`; contoh emp halaman 2 dan 6.
 | DAJ-S4 | browser | file dari server sendiri, `text/javascript`, immutable, CSP `script-src 'self'` | e2e | ✅ |
 
 Bug baru: BUG-019 (S3, tombol region keluar layar di ponsel), diperbaiki dengan tes (DAJ-H2 mobile).
+
+## Checklist manual dynamic action DA5 (2026-12-28)
+
+Baris 13–15 daftar uji dynamic action di `docs/panduan-pengguna.md`, dijalankan 2026-12-28 lewat browser bawaan Claude
+desktop di laptop (workspace `demo`, setelah `db migrate` 0021 dan `demo setup`).
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| DAM-13 | runtime | emp halaman 2: ketik `  budi   santoso ` di Nama lengkap lalu Tab → `Budi Santoso` (form tidak disimpan) | manual | ✅ |
+| DAM-14 | runtime | emp halaman 6: ubah nama di grid lalu Simpan → *1 baris disimpan (1 diubah).*, Riwayat perubahan langsung bertambah, halaman tidak dimuat ulang; nama dikembalikan sesudahnya | manual | ✅ |
+| DAM-15 | builder | JavaScript emp: Fungsi terdaftar `rapikan_nama` → halaman 2; kosongkan lalu Simpan → 422 *JavaScript tidak disimpan.* (fungsi masih dipakai); file tetap utuh | manual | ✅ |
+
+Bug baru: tidak ada.
