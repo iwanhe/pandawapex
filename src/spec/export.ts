@@ -156,6 +156,7 @@ export async function exportSpec(c: pg.PoolClient | pg.Pool, workspace: string, 
       return clean({
          action: type, items: x.affected?.items, regions: x.affected?.regions, buttons: x.affected?.buttons,
          value: at.value, from_item: at.from_item, message: at.message, code: at.code,
+         custom_event: at.custom_event, function: at.function,
          items_to_submit: x.items_to_submit, items_to_return: x.items_to_return,
          request: at.request === undefined ? undefined : unless(at.request, button),
          on_load: at.on_load === undefined ? undefined : unless(at.on_load, DA_ON_LOAD_DEFAULT.includes(type)),
@@ -165,7 +166,8 @@ export async function exportSpec(c: pg.PoolClient | pg.Pool, workspace: string, 
       const mine = daActions.filter(x => x.da_id === d.id);
       const button: string | undefined = d.selection?.button;
       return clean({
-         name: d.name, event: d.event, items: d.selection?.items, button, when: d.client_condition ?? undefined,
+         name: d.name, event: d.event, items: d.selection?.items, button, regions: d.selection?.regions,
+         custom_event: d.selection?.custom_event, when: d.client_condition ?? undefined,
          actions: mine.filter(x => x.fire_when).map(x => daAction(x, button)),
          else: mine.filter(x => !x.fire_when).map(x => daAction(x, button)),
       } as DynamicActionSpec);
@@ -244,6 +246,7 @@ export async function exportSpec(c: pg.PoolClient | pg.Pool, workspace: string, 
       translations: app.i18n?.translations && Object.keys(app.i18n.translations).length ? app.i18n.translations : undefined,
       text_messages: app.i18n?.messages && Object.keys(app.i18n.messages).length ? app.i18n.messages : undefined,
       theme: app.theme && Object.keys(app.theme).length ? app.theme : undefined,
+      javascript: app.javascript ?? undefined,
       navigation: navTree(null),
       pages: pages.map(page),
    } as AppSpec);

@@ -200,13 +200,13 @@ describe('page designer (B5)', () => {
 
       const add = await act(2, 'add_da');
       assert.equal(add.statusCode, 303, add.body.slice(0, 600));
-      assert.match(String(add.headers.location), /\?node=da:1$/);
+      assert.match(String(add.headers.location), /\?node=da:2$/);
       const das = await daPage();
-      assert.deepEqual(das[1], { name: 'da_1', event: 'page_load', actions: [{ action: 'show', regions: [(await spec()).pages.find(x => x.page === 2)!.regions![0].static_id] }] });
-      const node = await dev.get(`${P(2)}?node=da:1`);
-      const del = await dev.post(P(2), { __csrf: field(node.body, '__csrf')!, version: field(node.body, 'version')!, action: 'delete', node: 'da:1' });
+      assert.deepEqual(das[2], { name: 'da_1', event: 'page_load', actions: [{ action: 'show', regions: [(await spec()).pages.find(x => x.page === 2)!.regions![0].static_id] }] });
+      const node = await dev.get(`${P(2)}?node=da:2`);
+      const del = await dev.post(P(2), { __csrf: field(node.body, '__csrf')!, version: field(node.body, 'version')!, action: 'delete', node: 'da:2' });
       assert.equal(del.statusCode, 303);
-      assert.equal((await daPage()).length, 1);
+      assert.equal((await daPage()).length, 2);
    });
 
    test('F03: add, reorder and delete components', async () => {

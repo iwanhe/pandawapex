@@ -1085,3 +1085,28 @@ Verifikasi: `test/spec-diff.test.ts` 10/10 (+BUG-018: satu perubahan, +1/−1 ba
 tertinggal, versi dengan skema hilang tetap dibandingkan dengan catatan), `test/object-browser.test.ts` 8/8 (*belum
 dianalisis*), typecheck bersih.
 
+
+## Dynamic action DA5: event lain dan JavaScript aplikasi (2026-12-28), done
+
+Keputusan Iwan: *Execute JavaScript* lewat **satu file JavaScript per aplikasi** (CSP tetap ketat); event yang
+dikerjakan: focus/blur, after refresh, dialog closed, custom.
+
+| bagian | isi |
+| --- | --- |
+| Spec | `event` tambah `get_focus`, `lose_focus` (dengan `items`), `after_refresh` (`regions`), `dialog_closed`, `custom` (`custom_event`). Aksi `trigger_event` (`custom_event`) dan `execute_javascript` (`function`, `items`/`regions` opsional). Spec tingkat aplikasi `javascript:` (maks 256 KB) |
+| Cek impor | item/region harus ada; `after_refresh` yang memuat ulang region yang diawasinya dan `custom` yang memicu dirinya ditolak; `function` harus didaftarkan `rpx.define('nama', …)` di `javascript`; file dikompilasi dengan `vm.Script` (tidak dijalankan) supaya salah tata bahasa ketahuan dengan nomor barisnya |
+| Database | migrasi `0021`: constraint event dan jenis aksi, kolom `rpx.applications.javascript` |
+| Runtime | `/r/<ws>/<alias>/app.js?v=<hash>` (immutable bila versi cocok, 404 bila tidak ada file), dimuat `defer` sesudah `rpx.js` di setiap halaman termasuk login. CSP tidak berubah |
+| Browser | `rpx.js`: `window.rpx` (`define`, `trigger`, `get`, `set`, `refresh`, `announce`); event `focusin`/`focusout` (pindah dalam satu radio/checkbox group tidak dihitung); `rpx:after-refresh` dari aksi `refresh`, Interactive Report, facet, dan simpan grid; `rpx:dialog-closed` sesudah dialog yang disimpan menutup dan halaman selesai di-refresh. Fungsi dipanggil dengan `ctx` (`get`, `set`, `items`, `regions`, `element`, `data`, `refresh`, `trigger`, `announce`), `async` ditunggu, `false` menghentikan aksi berikutnya, error tampil sebagai pesan. Rantai event dibatasi kedalaman 8. Dynamic action halaman dijalankan pada `DOMContentLoaded` supaya file aplikasi sempat mendaftarkan fungsinya |
+| Builder | beranda aplikasi → **JavaScript** (`src/builder/javascript.ts`): isi file, unggah `.js` (UTF-8, BOM dan CRLF dirapikan), daftar fungsi beserta halaman pemakainya, unduh, konflik versi 409. Editor dynamic action: event dan aksi baru, **Region yang diawasi**, **Event buatan sendiri** dan **Event yang dipicu**, pilihan **Fungsi** dari file. Ikon `file-code` dari lucide-static 1.72.0 |
+| Contoh emp | `javascript:` dengan `rapikan_nama`; halaman 2 `lose_focus` pada `P2_NAMA`; halaman 6 `after_refresh` grid → muat ulang **Riwayat perubahan** (sebelumnya riwayat baru terlihat setelah halaman dimuat ulang) |
+
+Lebih sulit dari perkiraan: tombol *close_dialog* di dialog adalah **Batal** (tidak memicu apa pun); yang memicu
+`dialog_closed` adalah proses `close_dialog` sesudah simpan, sama seperti APEX. Aplikasi uji e2e semula memakai tombol
+itu. Di 390 px lima tombol region keluar dari layar karena footer region tidak membungkus baris: **BUG-019** (S3, sudah
+ada sejak M1), diperbaiki dengan `flex-wrap`. Tes yang menghitung dynamic action halaman 2 emp dan tes satu bahasa (yang
+memotong spec emp dari `languages:` sampai `navigation:`, ikut membuang `javascript:`) disesuaikan.
+
+Sensus komponen: dynamic action dari 46.1% ke 95.4%, total 87.3% → 91.5%. Parity 94.9 (baris baru *Static application
+files* masih `partial`). Verifikasi: `test/da-events.test.ts` 21/21, `npm test` lulus semua, e2e `da-events.spec.ts`
+DAJ-H1…S1 × 2 viewport, axe bersih, typecheck bersih. Screenshot `DAJ-events-1440/390.png`.

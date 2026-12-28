@@ -26,6 +26,7 @@ const spec = readFileSync(join(ROOT, 'examples/emp/app.yaml'), 'utf8').replace(/
 await importApp(pool, E2E.ws, spec, 'e2e');
 // dynamic actions playground (e2e/da.spec.ts)
 await importApp(pool, E2E.ws, readFileSync(join(ROOT, 'e2e/da-app.yaml'), 'utf8').replace(/parsing_schema: \w+/, `parsing_schema: ${E2E.schema}`), 'e2e');
+await importApp(pool, E2E.ws, readFileSync(join(ROOT, 'e2e/da2-app.yaml'), 'utf8').replace(/parsing_schema: \w+/, `parsing_schema: ${E2E.schema}`), 'e2e');
 await importApp(pool, E2E.ws, readFileSync(join(ROOT, 'e2e/layout-app.yaml'), 'utf8').replace(/parsing_schema: \w+/, `parsing_schema: ${E2E.schema}`), 'e2e');
 await addUser(pool, E2E.ws, E2E.user, E2E.password, ['SDM', 'SDM_ADMIN']);
 await addUser(pool, E2E.ws, E2E.user2, E2E.password);

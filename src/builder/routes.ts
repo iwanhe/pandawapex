@@ -21,6 +21,7 @@ import { registerLayout } from './layout.ts';
 import { guardLocks, locksOf, lockHeldByOther } from './locks.ts';
 import { registerTranslations } from './translations.ts';
 import { registerTheme } from './theme.ts';
+import { registerJavascript } from './javascript.ts';
 import { registerPages } from './pages.ts';
 import { registerWizard } from './wizard.ts';
 import {
@@ -291,6 +292,7 @@ export function registerBuilder(app: FastifyInstance, o: BuilderOptions): void {
    // Terjemahan: translations.ts
    registerTranslations(app, { pool, send, dev, importText, importedBy, findApp });
    registerTheme(app, { pool, send, dev, importText, importedBy, findApp });
+   registerJavascript(app, { pool, send, dev, importText, importedBy, findApp });
    // Bandingkan versi: versions.ts
    registerVersions(app, { pool, send, dev, importText, importedBy, findApp });
 

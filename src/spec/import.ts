@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { Ajv } from 'ajv';
 import YAML from 'yaml';
 import type pg from 'pg';
@@ -101,15 +102,34 @@ export interface DaCondition {
    item_null?: string; item_not_null?: string;
 }
 export type DaActionType = 'show' | 'hide' | 'enable' | 'disable' | 'set_value' | 'clear' | 'refresh' | 'submit_page' | 'confirm'
-   | 'execute_server_code' | 'focus' | 'alert';
+   | 'execute_server_code' | 'focus' | 'alert' | 'trigger_event' | 'execute_javascript';
 export interface DaActionSpec {
    action: DaActionType; items?: string[]; regions?: string[]; buttons?: string[];
    value?: string; from_item?: string; message?: string; request?: string; on_load?: boolean;
    code?: string; items_to_submit?: string[]; items_to_return?: string[];
+   /** trigger_event */
+   custom_event?: string;
+   /** execute_javascript: a function the application's JavaScript registers with rpx.define */
+   function?: string;
 }
+export type DaEvent = 'change' | 'click' | 'page_load' | 'key_release' | 'get_focus' | 'lose_focus' | 'after_refresh' | 'dialog_closed' | 'custom';
+/** events that watch items */
+export const DA_ITEM_EVENTS: DaEvent[] = ['change', 'key_release', 'get_focus', 'lose_focus'];
 export interface DynamicActionSpec {
-   name: string; event: 'change' | 'click' | 'page_load' | 'key_release'; items?: string[]; button?: string;
+   name: string; event: DaEvent; items?: string[]; button?: string;
+   /** after_refresh: the regions whose refresh runs it */
+   regions?: string[];
+   /** custom: the event's name */
+   custom_event?: string;
    when?: DaCondition; actions?: DaActionSpec[]; else?: DaActionSpec[];
+}
+/** the application's JavaScript file: at most this many characters */
+export const JAVASCRIPT_MAX = 262144;
+/** the names the application's JavaScript registers with rpx.define('name', ...) */
+export function jsFunctions(js: string | undefined): string[] {
+   const out = new Set<string>();
+   for (const m of (js ?? '').matchAll(/\brpx\s*\.\s*define\s*\(\s*(['"])([A-Za-z_][A-Za-z0-9_]{0,59})\1/g)) out.add(m[2]);
+   return [...out];
 }
 /** actions that by default also run when the page loads, so the page starts in the right state */
 export const DA_ON_LOAD_DEFAULT: DaActionType[] = ['show', 'hide', 'enable', 'disable'];
@@ -138,6 +158,8 @@ export interface AppSpec {
    error_handling?: { constraints?: Record<string, string>; function?: string; hide_database_messages?: boolean };
    languages?: { primary: string; available?: string[] };
    theme?: ThemeSpec;
+   /** the application's JavaScript file (see jsFunctions) */
+   javascript?: string;
    translations?: Record<string, Record<string, string>>;
    text_messages?: Record<string, Record<string, string>>;
 }
@@ -254,6 +276,17 @@ function checkSemantics(spec: AppSpec): void {
    const p: string[] = [];
    checkLanguages(spec, p);
    p.push(...checkTheme(spec.theme));
+   const jsSet = new Set(jsFunctions(spec.javascript));
+   if (spec.javascript !== undefined) {
+      if (spec.javascript.length > JAVASCRIPT_MAX) p.push(`javascript: longer than ${JAVASCRIPT_MAX / 1024} KB`);
+      else {
+         // compiled only, never run: a syntax error shows here rather than in every user's browser
+         try { new vm.Script(spec.javascript, { filename: 'app.js' }); } catch (e) {
+            const line = /app\.js:(\d+)/.exec(String((e as Error).stack ?? ''))?.[1];
+            p.push(`javascript${line ? ` line ${line}` : ''}: ${(e as Error).message}`);
+         }
+      }
+   }
    const pages = new Map<number, PageSpec>();
    const itemPage = new Map<string, number>();
    for (const page of spec.pages) {
@@ -504,7 +537,7 @@ function checkSemantics(spec: AppSpec): void {
          state.set(n, 2);
       };
       for (const n of onPage.keys()) visit(n, []);
-      checkDynamicActions(page, onPage, p);
+      checkDynamicActions(page, onPage, p, jsSet);
    }
    const checkTarget = (where: string, t: Target) => {
       const target = pages.get(t.page);
@@ -597,9 +630,11 @@ const DA_TARGETS: Record<DaActionType, { items?: 'any' | 'value' | 'control'; re
    execute_server_code: { need: '' },
    focus: { items: 'control', need: 'items' },
    alert: { need: '' },
+   trigger_event: { need: '' },
+   execute_javascript: { items: 'any', regions: true, need: '' },
 };
 
-function checkDynamicActions(page: PageSpec, onPage: Map<string, ItemSpec>, p: string[]): void {
+function checkDynamicActions(page: PageSpec, onPage: Map<string, ItemSpec>, p: string[], js: Set<string>): void {
    const buttons = new Map<string, ButtonSpec>();
    for (const r of page.regions ?? []) for (const b of r.buttons ?? []) buttons.set(b.name, b);
    const regions = new Set((page.regions ?? []).map(r => r.static_id));
@@ -609,10 +644,24 @@ function checkDynamicActions(page: PageSpec, onPage: Map<string, ItemSpec>, p: s
       if (names.has(da.name)) p.push(`${at}: duplicate name`);
       names.add(da.name);
       const item = (where: string, n: string) => { if (!onPage.has(n)) p.push(`${at}: ${where} ${n} is not an item on page ${page.page}`); };
-      if (da.event === 'change' || da.event === 'key_release') {
+      if (DA_ITEM_EVENTS.includes(da.event)) {
          if (!da.items) p.push(`${at}: event ${da.event} needs items`);
          for (const n of da.items ?? []) item('item', n);
-      } else if (da.items) p.push(`${at}: items only apply to events change and key_release`);
+      } else if (da.items) p.push(`${at}: items only apply to events ${DA_ITEM_EVENTS.join(', ')}`);
+      if (da.event === 'after_refresh') {
+         if (!da.regions) p.push(`${at}: event after_refresh needs regions`);
+         for (const r of da.regions ?? []) if (!regions.has(r)) p.push(`${at}: region ${r} is not a region on page ${page.page}`);
+         // refreshing a region it watches would refresh it again, forever
+         for (const a of [...da.actions ?? [], ...da.else ?? []]) {
+            for (const r of a.action === 'refresh' ? a.regions ?? [] : []) if (da.regions?.includes(r)) p.push(`${at}: refreshes region ${r}, which runs it again`);
+         }
+      } else if (da.regions) p.push(`${at}: regions only apply to event after_refresh`);
+      if (da.event === 'custom') {
+         if (!da.custom_event) p.push(`${at}: event custom needs custom_event`);
+         for (const a of [...da.actions ?? [], ...da.else ?? []]) {
+            if (a.action === 'trigger_event' && a.custom_event === da.custom_event) p.push(`${at}: triggers ${da.custom_event}, which runs it again`);
+         }
+      } else if (da.custom_event !== undefined) p.push(`${at}: custom_event only applies to event custom`);
       if (da.event === 'click') {
          const b = da.button === undefined ? undefined : buttons.get(da.button);
          if (da.button === undefined) p.push(`${at}: event click needs button`);
@@ -649,6 +698,13 @@ function checkDynamicActions(page: PageSpec, onPage: Map<string, ItemSpec>, p: s
          if ((a.action === 'confirm' || a.action === 'alert') && !a.message) p.push(`${where}: needs message`);
          if (a.action === 'focus' && (a.items?.length ?? 0) > 1) p.push(`${where}: focus takes exactly one item`);
          if (a.request !== undefined && a.action !== 'submit_page') p.push(`${where}: request only applies to submit_page`);
+         if (a.custom_event !== undefined && a.action !== 'trigger_event') p.push(`${where}: custom_event only applies to trigger_event`);
+         if (a.action === 'trigger_event' && !a.custom_event) p.push(`${where}: needs custom_event`);
+         if (a.function !== undefined && a.action !== 'execute_javascript') p.push(`${where}: function only applies to execute_javascript`);
+         if (a.action === 'execute_javascript') {
+            if (!a.function) p.push(`${where}: needs function`);
+            else if (!js.has(a.function)) p.push(`${where}: function ${a.function} is not registered in the application's javascript (rpx.define('${a.function}', ...))`);
+         }
          if (a.code !== undefined && a.action !== 'execute_server_code') p.push(`${where}: code only applies to execute_server_code`);
          if (a.action === 'execute_server_code' && !a.code?.trim()) p.push(`${where}: needs code`);
          if (a.items_to_submit && a.action !== 'execute_server_code' && a.action !== 'refresh') {
@@ -694,16 +750,16 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
    if (!sch.rowCount) throw new SpecError([`schema "${spec.parsing_schema}" is not assigned to workspace "${workspace}"`]);
 
    const app = await c.query(
-      `insert into rpx.applications (workspace_id, alias, name, version, parsing_schema, home_page_no, substitutions, globalization, spec_hash, error_handling, i18n, theme)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      `insert into rpx.applications (workspace_id, alias, name, version, parsing_schema, home_page_no, substitutions, globalization, spec_hash, error_handling, i18n, theme, javascript)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        on conflict (workspace_id, alias) do update
           set name = excluded.name, version = excluded.version, parsing_schema = excluded.parsing_schema
             , home_page_no = excluded.home_page_no, substitutions = excluded.substitutions
             , globalization = excluded.globalization, spec_hash = excluded.spec_hash, error_handling = excluded.error_handling
-            , i18n = excluded.i18n, theme = excluded.theme
+            , i18n = excluded.i18n, theme = excluded.theme, javascript = excluded.javascript
        returning id, (xmax <> 0) as replaced`,
       [wsId, spec.app, spec.name, spec.version ?? '1.0', spec.parsing_schema, spec.home_page ?? spec.pages[0].page,
-       spec.substitutions ?? {}, { timezone: spec.timezone ?? 'Asia/Jakarta' }, hash, spec.error_handling ?? {}, i18nOf(spec), spec.theme ?? {}]);
+       spec.substitutions ?? {}, { timezone: spec.timezone ?? 'Asia/Jakarta' }, hash, spec.error_handling ?? {}, i18nOf(spec), spec.theme ?? {}, spec.javascript?.trim() ? spec.javascript : null]);
    const appId: string = app.rows[0].id;
 
    // wipe the previous definition (sessions and their state survive)
@@ -891,7 +947,8 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
       for (const da of page.dynamic_actions ?? []) {
          const d = await c.query(
             `insert into rpx.dynamic_actions (page_id, name, event, selection, client_condition, seq) values ($1, $2, $3, $4, $5, $6) returning id`,
-            [pageId, da.name, da.event, da.items ? { items: da.items } : da.button ? { button: da.button } : {}, da.when ?? null, dseq]);
+            [pageId, da.name, da.event, da.items ? { items: da.items } : da.button ? { button: da.button } : da.regions ? { regions: da.regions }
+               : da.custom_event ? { custom_event: da.custom_event } : {}, da.when ?? null, dseq]);
          dseq += 10;
          let aseq = 10;
          for (const [fire, list] of [[true, da.actions ?? []], [false, da.else ?? []]] as const) {
@@ -902,6 +959,7 @@ export async function importSpec(c: pg.PoolClient, workspace: string, specText: 
                    values ($1, $2, $3, $4, $5, $6, $7, $8)`,
                   [d.rows[0].id, fire, a.action, affected, {
                      value: a.value, from_item: a.from_item, message: a.message, code: a.code,
+                     custom_event: a.custom_event, function: a.function,
                      request: a.action === 'submit_page' ? a.request ?? da.button : undefined,
                      on_load: DA_ON_LOAD_ALLOWED.includes(a.action) ? a.on_load ?? DA_ON_LOAD_DEFAULT.includes(a.action) : undefined,
                   }, a.items_to_submit ?? [], a.items_to_return ?? [], aseq]);

@@ -1,5 +1,12 @@
 # Parity: pandawapex vs Oracle APEX (2026-12-10)
 
+> **Dynamic action DA5 (2026-12-28, event lain dan JavaScript aplikasi):** feature parity **94.9** (dari 95.2, karena
+> baris baru *Static application files (JavaScript)* masuk sebagai `partial`: hanya JS, belum CSS/gambar), must-have
+> **30/30**. Event `get_focus`, `lose_focus`, `after_refresh`, `dialog_closed`, `custom`; aksi `trigger_event` dan
+> `execute_javascript` (fungsi dari file JavaScript aplikasi, CSP tetap `script-src 'self'`). Sensus komponen 35 aplikasi
+> contoh naik dari 87.3% ke **91.5%**: dynamic action dari 46.1% ke **95.4%** (click, change, page load, key release,
+> dialog closed sekarang `yes`; after refresh, custom, focus in/out baru `yes`; keypress dan dialog dibatalkan belum).
+
 > **Alat developer PR 3 (2026-12-27, Bandingkan versi):** feature parity **95.2** (dari 94.5), must-have **30/30**.
 > *Diff antar versi spec aplikasi* `no` → `yes`: dua versi dari riwayat impor, isi dirapikan atau teks persis, ringkasan
 > per halaman dan komponen, diff baris, unduh .diff. Alat developer selesai; berikutnya Checkpoint 8.

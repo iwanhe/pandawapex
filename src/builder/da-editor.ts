@@ -1,7 +1,7 @@
 import YAML from 'yaml';
 import { attrIf, html, type SafeHtml } from '../engine/html.ts';
 import { icon } from '../engine/templates.ts';
-import type { DaActionSpec, DaActionType, DaCondition, DynamicActionSpec, PageSpec } from '../spec/import.ts';
+import { DA_ITEM_EVENTS, type DaActionSpec, type DaActionType, type DaCondition, type DynamicActionSpec, type PageSpec } from '../spec/import.ts';
 
 // Page Designer: the form for one dynamic action (DA3). Event, trigger, condition and the list of actions are edited
 // with ordinary controls; item, region and button names are picked from the page. Rows are added, moved and removed
@@ -12,8 +12,12 @@ import type { DaActionSpec, DaActionType, DaCondition, DynamicActionSpec, PageSp
 type Body = Record<string, unknown>;
 
 export const DA_EVENTS: [string, string][] = [
-   ['change', 'Item berubah'], ['key_release', 'Mengetik di item'], ['click', 'Tombol diklik'], ['page_load', 'Halaman dibuka'],
+   ['change', 'Item berubah'], ['key_release', 'Mengetik di item'], ['get_focus', 'Item mendapat fokus'],
+   ['lose_focus', 'Item kehilangan fokus'], ['click', 'Tombol diklik'], ['page_load', 'Halaman dibuka'],
+   ['after_refresh', 'Region selesai dimuat ulang'], ['dialog_closed', 'Dialog ditutup sesudah disimpan'],
+   ['custom', 'Event buatan sendiri'],
 ];
+const NAME_RE = /^[a-z][a-z0-9_-]{0,59}$/;
 export const DA_CONDITIONS: [string, string][] = [
    ['', 'Selalu (tanpa kondisi)'], ['item_equals', 'Item sama dengan'], ['item_not_equals', 'Item tidak sama dengan'],
    ['item_in', 'Item salah satu dari'], ['item_not_in', 'Item bukan salah satu dari'], ['item_null', 'Item kosong'],
@@ -23,33 +27,34 @@ export const DA_ACTIONS: [DaActionType, string][] = [
    ['show', 'Tampilkan'], ['hide', 'Sembunyikan'], ['enable', 'Aktifkan'], ['disable', 'Nonaktifkan'],
    ['set_value', 'Isi nilai'], ['clear', 'Kosongkan'], ['refresh', 'Muat ulang region'], ['confirm', 'Minta konfirmasi'],
    ['submit_page', 'Kirim halaman'], ['execute_server_code', 'Jalankan kode di server'], ['focus', 'Pindahkan kursor ke item'],
-   ['alert', 'Tampilkan pesan'],
+   ['alert', 'Tampilkan pesan'], ['trigger_event', 'Picu event buatan sendiri'], ['execute_javascript', 'Jalankan fungsi JavaScript'],
 ];
 /** which action field applies to which action types (the rest is dropped on save and hidden by rpx.js) */
 const FOR: Record<string, DaActionType[]> = {
-   items: ['show', 'hide', 'enable', 'disable', 'set_value', 'clear', 'focus'],
-   regions: ['show', 'hide', 'refresh'],
+   items: ['show', 'hide', 'enable', 'disable', 'set_value', 'clear', 'focus', 'execute_javascript'],
+   regions: ['show', 'hide', 'refresh', 'execute_javascript'],
    buttons: ['show', 'hide', 'enable', 'disable'],
    value: ['set_value'], from_item: ['set_value'],
    message: ['confirm', 'alert'], request: ['submit_page'],
    code: ['execute_server_code'], items_to_return: ['execute_server_code'],
    items_to_submit: ['execute_server_code', 'refresh'],
    on_load: ['show', 'hide', 'enable', 'disable', 'set_value', 'clear'],
+   custom_event: ['trigger_event'], function: ['execute_javascript'],
 };
 
 export interface ActionDraft {
    branch: 'actions' | 'else'; action: DaActionType; items: string[]; regions: string[]; buttons: string[];
    value: string; from_item: string; message: string; request: string; code: string; on_load: string;
-   items_to_submit: string[]; items_to_return: string[];
+   items_to_submit: string[]; items_to_return: string[]; custom_event: string; function: string;
 }
 export interface DaDraft {
-   name: string; event: string; items: string[]; button: string;
+   name: string; event: string; items: string[]; button: string; regions: string[]; customEvent: string;
    condType: string; condItem: string; condValue: string; actions: ActionDraft[];
 }
 
 const emptyAction = (): ActionDraft => ({
    branch: 'actions', action: 'show', items: [], regions: [], buttons: [], value: '', from_item: '', message: '', request: '',
-   code: '', on_load: '', items_to_submit: [], items_to_return: [],
+   code: '', on_load: '', items_to_submit: [], items_to_return: [], custom_event: '', function: '',
 });
 
 export function draftFromDa(da: DynamicActionSpec): DaDraft {
@@ -60,9 +65,10 @@ export function draftFromDa(da: DynamicActionSpec): DaDraft {
       ...emptyAction(), branch, action: a.action, items: a.items ?? [], regions: a.regions ?? [], buttons: a.buttons ?? [],
       value: a.value ?? '', from_item: a.from_item ?? '', message: a.message ?? '', request: a.request ?? '', code: a.code ?? '',
       on_load: a.on_load === undefined ? '' : String(a.on_load), items_to_submit: a.items_to_submit ?? [], items_to_return: a.items_to_return ?? [],
+      custom_event: a.custom_event ?? '', function: a.function ?? '',
    });
    return {
-      name: da.name, event: da.event, items: da.items ?? [], button: da.button ?? '',
+      name: da.name, event: da.event, items: da.items ?? [], button: da.button ?? '', regions: da.regions ?? [], customEvent: da.custom_event ?? '',
       condType,
       condItem: typeof arg === 'string' ? arg : String((arg as { item?: string } | undefined)?.item ?? ''),
       condValue: condType === 'item_in' || condType === 'item_not_in' ? ((arg as { values: string[] }).values ?? []).join(', ')
@@ -87,10 +93,12 @@ export function draftFromBody(b: Body): DaDraft {
          value: str(k('value')), from_item: str(k('from_item')), message: str(k('message')).trim(), request: str(k('request')).trim(),
          code: str(k('code')).replace(/\s+$/, ''), on_load: str(k('on_load')),
          items_to_submit: list(k('items_to_submit')), items_to_return: list(k('items_to_return')),
+         custom_event: str(k('custom_event')).trim(), function: str(k('function')),
       });
    }
    return {
       name: str(b['da.name']).trim(), event: str(b['da.event']), items: list(b['da.items']), button: str(b['da.button']),
+      regions: list(b['da.regions']), customEvent: str(b['da.custom_event']).trim(),
       condType: str(b['da.cond']), condItem: str(b['da.cond_item']), condValue: str(b['da.cond_value']), actions,
    };
 }
@@ -123,9 +131,17 @@ export function draftToDa(d: DaDraft): { da: DynamicActionSpec; errors: Record<s
    const errors: Record<string, string> = {};
    if (!d.name) errors['da.name'] = 'Nama wajib diisi.';
    const da: DynamicActionSpec = { name: d.name, event: (d.event || 'change') as DynamicActionSpec['event'] };
-   if (da.event === 'change' || da.event === 'key_release') {
+   if (DA_ITEM_EVENTS.includes(da.event)) {
       if (!d.items.length) errors['da.items'] = 'Pilih minimal satu item yang diawasi.';
       da.items = d.items;
+   }
+   if (da.event === 'after_refresh') {
+      if (!d.regions.length) errors['da.regions'] = 'Pilih minimal satu region yang diawasi.';
+      da.regions = d.regions;
+   }
+   if (da.event === 'custom') {
+      if (!NAME_RE.test(d.customEvent)) errors['da.custom_event'] = 'Nama event: huruf kecil, angka, - atau _, diawali huruf, mis. stok-berubah.';
+      da.custom_event = d.customEvent;
    }
    if (da.event === 'click') {
       if (!d.button) errors['da.button'] = 'Pilih tombolnya.';
@@ -156,6 +172,8 @@ export function draftToDa(d: DaDraft): { da: DynamicActionSpec; errors: Record<s
       if (on('items_to_submit') && a.items_to_submit.length) x.items_to_submit = a.items_to_submit;
       if (on('items_to_return') && a.items_to_return.length) x.items_to_return = a.items_to_return;
       if (on('on_load') && (a.on_load === 'true' || a.on_load === 'false')) x.on_load = a.on_load === 'true';
+      if (on('custom_event')) x.custom_event = a.custom_event;
+      if (on('function')) x.function = a.function;
       (a.branch === 'else' && d.condType ? no : yes).push(x);
    }
    if (!d.actions.length) errors['da.actions'] = 'Tambahkan minimal satu aksi.';
@@ -182,7 +200,7 @@ export function pageChoices(page: PageSpec): Choices {
 }
 
 /** focus: the id of the control to focus after a row operation re-rendered the form */
-export function daFormHtml(page: PageSpec, d: DaDraft, errors: Record<string, string>, yamlText: string, focus = ''): SafeHtml {
+export function daFormHtml(page: PageSpec, d: DaDraft, errors: Record<string, string>, yamlText: string, focus = '', js: string[] = []): SafeHtml {
    const c = pageChoices(page);
    const err = (key: string) => (errors[key] ? html`<p class="r-error-text" id="${key.replace(/\./g, '-')}-err">${errors[key]}</p>` : '');
    const inv = (key: string) => (errors[key] ? html` aria-invalid="true" aria-describedby="${key.replace(/\./g, '-')}-err"` : '');
@@ -231,6 +249,12 @@ export function daFormHtml(page: PageSpec, d: DaDraft, errors: Record<string, st
         <p class="r-help" id="${id('request')}-help">Kosong = nama tombol yang diklik. Proses memakai <span class="r-mono">when_button</span> atau kondisi <span class="r-mono">request_equals</span>.</p>`)}
       ${field('on_load', html`<label class="r-label" for="${id('on_load')}">Juga saat halaman dibuka</label>
         <select class="r-input" id="${id('on_load')}" name="${p}.on_load">${options([['', '(bawaan)'], ['true', 'ya'], ['false', 'tidak']], a.on_load)}</select>`)}
+      ${field('custom_event', html`<label class="r-label" for="${id('custom_event')}">Event yang dipicu</label>
+        <input class="r-input r-mono" id="${id('custom_event')}" name="${p}.custom_event" value="${a.custom_event}" aria-describedby="${id('custom_event')}-help">
+        <p class="r-help" id="${id('custom_event')}-help">Dynamic action dengan event <em>Event buatan sendiri</em> bernama sama ikut berjalan, mis. <span class="r-mono">stok-berubah</span>.</p>`)}
+      ${field('function', html`<label class="r-label" for="${id('function')}">Fungsi</label>
+        <select class="r-input r-mono" id="${id('function')}" name="${p}.function" aria-describedby="${id('function')}-help"><option value="">- Pilih -</option>${options([...new Set([...js, ...(a.function ? [a.function] : [])])].map(n => [n, n] as [string, string]), a.function)}</select>
+        <p class="r-help" id="${id('function')}-help">Fungsi yang didaftarkan file JavaScript aplikasi dengan <span class="r-mono">rpx.define</span> (beranda aplikasi → <strong>JavaScript</strong>). ${js.length ? '' : 'Aplikasi ini belum punya fungsi.'} Item dan region di atas diterima fungsinya sebagai <span class="r-mono">ctx.items</span> dan <span class="r-mono">ctx.regions</span>.</p>`)}
       ${field('code', html`<label class="r-label" for="${id('code')}">Kode PL/pgSQL</label>
         <textarea class="r-input r-mono r-prop-code" id="${id('code')}" name="${p}.code" rows="${Math.min(14, Math.max(4, a.code.split('\n').length + 1))}" spellcheck="false" aria-describedby="${id('code')}-help">${a.code}</textarea>
         <p class="r-help" id="${id('code')}-help">Baca item dengan <span class="r-mono">:P1_X</span>, ubah dengan <span class="r-mono">perform rpx_rt.set_item('P1_X', nilai);</span></p>`, true)}
@@ -256,6 +280,10 @@ export function daFormHtml(page: PageSpec, d: DaDraft, errors: Record<string, st
     <div class="r-field r-col-6" data-da-event-for="click"><label class="r-label" for="da-button">Tombol</label>
       <select class="r-input" id="da-button" name="da.button" aria-describedby="da-button-help"${inv('da.button')}><option value="">- Pilih -</option>${options(c.daButtons.map(n => [n, n] as [string, string]), d.button)}</select>
       <p class="r-help" id="da-button-help">Hanya tombol dengan aksi <span class="r-mono">defined_by_da</span>. ${c.daButtons.length ? '' : 'Halaman ini belum punya; ubah aksi tombolnya dulu.'}</p>${err('da.button')}</div>
+    ${multi('da-regions', 'da.regions', 'Region yang diawasi', c.regions.map(([sid, t]) => [sid, `${t} (${sid})`] as [string, string]), d.regions, 'Berjalan setiap kali region ini selesai dimuat ulang (aksi Muat ulang region, cari/urut/halaman report, facet, simpan grid). ' + multiHelp)}
+    <div class="r-field r-col-6" data-da-event-for="custom"><label class="r-label" for="da-custom-event">Event buatan sendiri</label>
+      <input class="r-input r-mono" id="da-custom-event" name="da.custom_event" value="${d.customEvent}" aria-describedby="da-custom-event-help"${inv('da.custom_event')}>
+      <p class="r-help" id="da-custom-event-help">Dipicu aksi <em>Picu event buatan sendiri</em> atau <span class="r-mono">rpx.trigger('nama')</span> di file JavaScript aplikasi.</p>${err('da.custom_event')}</div>
     <div class="r-field r-col-6"><label class="r-label" for="da-cond">Kondisi</label>
       <select class="r-input" id="da-cond" name="da.cond" data-da-cond>${options(DA_CONDITIONS, d.condType)}</select></div>
     ${one('da-cond-item', 'da.cond_item', 'Item kondisi', itemPairs, d.condItem, '- Pilih -')}
@@ -279,6 +307,7 @@ export function daFormHtml(page: PageSpec, d: DaDraft, errors: Record<string, st
 
 // the trigger-item and condition-item fields carry a data attribute so rpx.js can hide them when they do not apply
 function raw0(key: string): SafeHtml {
-   if (key === 'da.items') return html` data-da-event-for="change key_release"`;
+   if (key === 'da.items') return html` data-da-event-for="${DA_ITEM_EVENTS.join(' ')}"`;
+   if (key === 'da.regions') return html` data-da-event-for="after_refresh"`;
    return html``;
 }

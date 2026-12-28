@@ -1009,3 +1009,25 @@ Checklist manual di `docs/checkpoint-fase8.md`, dijalankan 2026-12-28 lewat brow
 | CP8-C7 | Bandingkan versi | impor versi 27 Des (ganti): label kembali `Nama lengkap` | manual | ✅ |
 | VD-B4 | builder | BUG-018: impor tulisan tangan lalu simpan ala builder: satu perubahan, +1/−1; tanpa aplikasi sementara tertinggal; skema hilang → catatan | int | ✅ |
 
+
+## Dynamic action DA5: event lain dan JavaScript aplikasi (2026-12-28)
+
+Tes: `test/da-events.test.ts` (unit + int, 21) dan `e2e/da-events.spec.ts` (DAJ-H1…H4, E1, S1; desktop + mobile).
+Aplikasi uji `e2e/da2-app.yaml`; contoh emp halaman 2 dan 6.
+
+| ID | Area | Kasus | Cara | Status |
+| --- | --- | --- | --- | --- |
+| DAJ-S1 | spec | 14 kesalahan ditolak: event fokus tanpa item, item/regions/custom_event di event yang salah, after_refresh tanpa region atau region tak dikenal atau memuat ulang dirinya, custom tanpa nama atau memicu dirinya, trigger_event tanpa nama, execute_javascript tanpa fungsi atau fungsi yang tidak didaftarkan, `function` di aksi lain | unit | ✅ |
+| DAJ-S2 | spec | salah tata bahasa JavaScript disebut dengan barisnya; file dikompilasi, tidak dijalankan; nama event/fungsi tidak sah dan file > 256 KB ditolak skema | unit | ✅ |
+| DAJ-S3 | editor | formulir dynamic action menyimpan event/aksi baru apa adanya dan membuang isian yang tidak berlaku | unit | ✅ |
+| DAJ-R1 | runtime | emp: `app.js` sesudah `rpx.js` (juga di login), berversi, immutable, isi benar, CSP tetap; JSON dynamic action halaman 2 dan 6 | int | ✅ |
+| DAJ-R2 | runtime | aplikasi tanpa file: tidak ada tag skrip, `app.js` 404 | int | ✅ |
+| DAJ-B1 | builder | halaman JavaScript: simpan, daftar fungsi dan pemakainya, unduh; salah tata bahasa 422 dengan isian tetap; menghapus fungsi yang dipakai 422; versi lama 409; unggah .js (BOM, CRLF); Page Designer menawarkan fungsi | int | ✅ |
+| DAJ-H1 | browser | fokus masuk/keluar, fungsi merapikan kode, event buatan sendiri dari trigger_event, change menghitung total; axe | e2e | ✅ |
+| DAJ-H2 | browser | event buatan sendiri dari tombol dan dari `rpx.trigger` dengan data | e2e | ✅ |
+| DAJ-H3 | browser | after_refresh berjalan setiap kali region dimuat ulang, dengan `ctx.data.region` | e2e | ✅ |
+| DAJ-H4 | browser | dialog_closed hanya sesudah dialog disimpan, tidak sesudah Esc | e2e | ✅ |
+| DAJ-E1 | browser | fungsi yang melempar error: pesan, aksi berikutnya tidak jalan; fungsi async yang mengembalikan false: ditunggu, berhenti, pesan lama hilang | e2e | ✅ |
+| DAJ-S4 | browser | file dari server sendiri, `text/javascript`, immutable, CSP `script-src 'self'` | e2e | ✅ |
+
+Bug baru: BUG-019 (S3, tombol region keluar layar di ponsel), diperbaiki dengan tes (DAJ-H2 mobile).

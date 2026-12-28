@@ -49,7 +49,7 @@ describe('spec', () => {
    });
 
    test('mistakes are refused', () => {
-      const head = EMP.replace(/\nlanguages:[\s\S]*?\nnavigation:/, '\nnavigation:');
+      const head = EMP.replace(/\nlanguages:[\s\S]*?\ntheme:/, '\ntheme:');
       const cases: [string, RegExp][] = [
          ['languages: { primary: id, available: [en] }', /languages.available must include the primary language "id"/],
          ['translations: { id: { Karyawan: Karyawan } }', /translations.id: the spec is already written in the primary language/],
@@ -236,7 +236,7 @@ describe('builder: Terjemahan', () => {
    });
 
    test('an application with one language: how to add one', async () => {
-      const one = await setup(EMP.replace(/\nlanguages:[\s\S]*?\nnavigation:/, '\nnavigation:').replace(/rpx_rt\.msg\('[A-Z_]+'(, [^)]*\))?\)/g, "'x'").replace(/&APP_TEXT\$BANTUAN\./, 'Bantuan'));
+      const one = await setup(EMP.replace(/\nlanguages:[\s\S]*?\ntheme:/, '\ntheme:').replace(/rpx_rt\.msg\('[A-Z_]+'(, [^)]*\))?\)/g, "'x'").replace(/&APP_TEXT\$BANTUAN\./, 'Bantuan'));
       try {
          const dev = await developer(one);
          const page = (await dev.open('/builder/apps/emp/translations')).body;
@@ -250,7 +250,7 @@ describe('builder: Terjemahan', () => {
 
 describe('an application with one language', () => {
    test('no switch, html lang of the primary language, English browsers see Indonesian', async () => {
-      const one = await setup(EMP.replace(/\nlanguages:[\s\S]*?\nnavigation:/, '\nnavigation:').replace(/rpx_rt\.msg\('[A-Z_]+'(, [^)]*\))?\)/g, "'x'").replace(/&APP_TEXT\$BANTUAN\./, 'Bantuan'));
+      const one = await setup(EMP.replace(/\nlanguages:[\s\S]*?\ntheme:/, '\ntheme:').replace(/rpx_rt\.msg\('[A-Z_]+'(, [^)]*\))?\)/g, "'x'").replace(/&APP_TEXT\$BANTUAN\./, 'Bantuan'));
       try {
          const b = new Browser(one);
          b.headers['accept-language'] = 'en';

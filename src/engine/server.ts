@@ -10,7 +10,7 @@ import type pg from 'pg';
 import { safeEqual } from './checksum.ts';
 import { loadApp, type AppDef, type PageDef } from './model.ts';
 import { LANG_COOKIE, localize, pickLang } from './i18n.ts';
-import { runWithUi, setUiLang, setUiTheme, T } from './ui-text.ts';
+import { runWithUi, setUiLang, setUiScript, setUiTheme, T } from './ui-text.ts';
 import { themeCss, themed, themeVersion } from './theme.ts';
 import { acceptPage, appBase, langLinks, callDynamicAction, applyUrlArgs, HttpError, renderPage, storedFile, type Ctx, type RenderState } from './runtime.ts';
 import type { Upload } from './usercode.ts';
@@ -244,6 +244,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const lang = pickLang(def.i18n, req.cookies[LANG_COOKIE], req.headers['accept-language']);
       setUiLang(lang, def.i18n.translations[lang]);
       setUiTheme(themed(def.theme) ? `${appBase(def)}/theme.css?v=${themeVersion(def.theme)}` : null);
+      setUiScript(def.javascript ? `${appBase(def)}/app.js?v=${def.javascriptVersion}` : null);
       return localize(def, lang);
    }
 
@@ -305,6 +306,16 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
       const v = (req.query as Record<string, unknown>).v;
       reply.header('Cache-Control', v === themeVersion(appDef.theme) ? 'public, max-age=31536000, immutable' : 'public, max-age=300');
       return reply.type('text/css; charset=utf-8').send(themeCss(appDef.theme));
+   });
+
+   // the application's JavaScript file (spec javascript): developer code like its PL/pgSQL, public like theme.css; served
+   // from this origin so script-src 'self' allows it without loosening the CSP
+   app.get('/r/:ws/:app/app.js', async (req, reply) => {
+      const appDef = await resolveApp(req);
+      if (!appDef.javascript) throw new HttpError(404, T('Halaman tidak ditemukan'), T('Aplikasi ini tidak punya file JavaScript.'));
+      const v = (req.query as Record<string, unknown>).v;
+      reply.header('Cache-Control', v === appDef.javascriptVersion ? 'public, max-age=31536000, immutable' : 'public, max-age=300');
+      return reply.type('text/javascript; charset=utf-8').send(appDef.javascript);
    });
 
    app.get('/r/:ws/:app/language', async (req, reply) => {

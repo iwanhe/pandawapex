@@ -4,7 +4,7 @@ import { attrIf, html, raw, type SafeHtml } from '../engine/html.ts';
 import { HttpError } from '../engine/runtime.ts';
 import { alert, icon } from '../engine/templates.ts';
 import { exportSpec, specToYaml } from '../spec/export.ts';
-import { FACET_TARGETS, SpecError, type AppSpec, type DynamicActionSpec, type PageSpec } from '../spec/import.ts';
+import { FACET_TARGETS, jsFunctions, SpecError, type AppSpec, type DynamicActionSpec, type PageSpec } from '../spec/import.ts';
 import schema from '../spec/spec.schema.json' with { type: 'json' };
 import { applyRowOp, daFormHtml, daYaml, DA_EVENTS, draftFromBody, draftFromDa, draftToDa, focusAfter, type DaDraft } from './da-editor.ts';
 import type { BuilderContext } from './routes.ts';
@@ -414,6 +414,8 @@ function summaryHtml(st: EditorState): SafeHtml {
 
 interface DesignerData {
    app: { alias: string; name: string }; page: PageSpec; pages: { page: number; name: string }[]; version: string; node: NodeAt; ref: string; homePage: number;
+   /** functions the application's JavaScript registers (for execute_javascript) */
+   js: string[];
    /** the page's lock, if any: locked by someone else = shown read-only (the save would be refused anyway) */
    lock: PageLock | null;
 }
@@ -435,7 +437,7 @@ export function designerView(dev: DevSession, flash: Flash | null, d: DesignerDa
   ${hidden}<input type="hidden" name="node" value="${d.ref}"><input type="hidden" name="action" value="${n.kind === 'da' ? 'da' : 'save'}">
   <div class="r-region__header"><h2 class="r-region__title" id="editor-title"><span class="r-badge">${KIND_LABEL[n.kind]}</span> ${n.title}</h2></div>
   <div class="r-region__body">${summaryHtml(st)}<fieldset class="r-fieldset-plain"${attrIf('disabled', locked)}><legend class="r-sr-only">${KIND_LABEL[n.kind]} ${n.title}</legend>
-    ${n.kind === 'da' && st.da ? daFormHtml(d.page, st.da.draft, st.errors, st.da.yaml, st.da.focus)
+    ${n.kind === 'da' && st.da ? daFormHtml(d.page, st.da.draft, st.errors, st.da.yaml, st.da.focus, d.js)
       : html`<div class="r-form">${fields.map(f => fieldHtml(f, st.values[f.key] ?? '', st.errors[f.key]))}</div>`}</fieldset></div>
   <div class="r-region__footer"><button type="submit" class="r-btn r-btn--primary"${n.kind === 'da' ? raw(' name="do" value="save"') : ''}${attrIf('disabled', locked)}>${icon('save')} Simpan</button></div>
 </form>`;
@@ -542,7 +544,7 @@ export function registerDesigner(app: FastifyInstance, ctx: DesignerContext): vo
       const node = found ?? locate(page, 'page')!;
       const fields = fieldsFor(node.def, node.exclude);
       return send(reply, designerView(s, await takeFlash(pool, s),
-         { app: a, page, pages: pagesList(spec), version, node, ref, homePage: spec.home_page ?? 1, lock },
+         { app: a, page, pages: pagesList(spec), version, node, ref, homePage: spec.home_page ?? 1, js: jsFunctions(spec.javascript), lock },
          node.kind === 'da' ? daState(node.obj) : { values: valuesOf(node.obj, fields), errors: {}, problems: [] }));
    });
 
@@ -556,7 +558,7 @@ export function registerDesigner(app: FastifyInstance, ctx: DesignerContext): vo
       const base = `${appUrl(a.alias)}/pages/${page.page}`;
       const ref = String(b.node ?? 'page');
       const render = (node: NodeAt, st: EditorState, status: number) =>
-         send(reply, designerView(s, null, { app: a, page, pages: pagesList(spec), version, node, ref, homePage: spec.home_page ?? 1, lock }, st), status);
+         send(reply, designerView(s, null, { app: a, page, pages: pagesList(spec), version, node, ref, homePage: spec.home_page ?? 1, js: jsFunctions(spec.javascript), lock }, st), status);
 
       // someone else saved first: show the newest version, keep what this developer typed
       const conflict = async () => {
@@ -568,7 +570,7 @@ export function registerDesigner(app: FastifyInstance, ctx: DesignerContext): vo
          const st: EditorState = node.kind === 'da'
             ? { ...daState(node.obj), ...(b.action === 'da' ? { da: { draft: draftFromBody(b), yaml: String(b.yaml ?? '') } } : {}) }
             : { values, errors: {}, problems: [] };
-         return send(reply, designerView(s, null, { app: a, page: p2, pages: pagesList(fresh.spec), version: fresh.version, node, ref, homePage: fresh.spec.home_page ?? 1, lock },
+         return send(reply, designerView(s, null, { app: a, page: p2, pages: pagesList(fresh.spec), version: fresh.version, node, ref, homePage: fresh.spec.home_page ?? 1, js: jsFunctions(fresh.spec.javascript), lock },
             { ...st, conflict: true }), 409);
       };
       if (b.version !== version) return conflict();
@@ -636,7 +638,7 @@ export function registerDesigner(app: FastifyInstance, ctx: DesignerContext): vo
                const fresh = await load(s, a.alias);
                const p2 = pageOf(fresh.spec, String(page.page));
                const back = locate(p2, ref)!;
-               return send(reply, designerView(s, null, { app: a, page: p2, pages: pagesList(fresh.spec), version: fresh.version, node: back, ref, homePage: fresh.spec.home_page ?? 1, lock },
+               return send(reply, designerView(s, null, { app: a, page: p2, pages: pagesList(fresh.spec), version: fresh.version, node: back, ref, homePage: fresh.spec.home_page ?? 1, js: jsFunctions(fresh.spec.javascript), lock },
                   { ...(back.kind === 'da' ? daState(back.obj) : { values: valuesOf(back.obj, fields), errors: {} }), problems: [`${KIND_LABEL[node.kind]} ${node.title} tidak dihapus:`, ...problems] }), 422);
             }
             await setFlash(pool, s, { kind: 'success', text: `${KIND_LABEL[node.kind]} ${node.title} dihapus.` });
@@ -703,7 +705,7 @@ export function registerDesigner(app: FastifyInstance, ctx: DesignerContext): vo
       const b = req.body as Record<string, string>;
       const node = locate(page, 'page')!;
       const again = (msg: string, status: number) => send(reply, designerView(s, null,
-         { app: a, page, pages: pagesList(spec), version, node, ref: 'page', homePage: spec.home_page ?? 1, lock },
+         { app: a, page, pages: pagesList(spec), version, node, ref: 'page', homePage: spec.home_page ?? 1, js: jsFunctions(spec.javascript), lock },
          { values: valuesOf(node.obj, fieldsFor(node.def, node.exclude)), errors: {}, problems: [] }, msg), status);
       if (b.version !== version) return again('Aplikasi sudah diubah developer lain. Muat ulang lalu ulangi.', 409);
       if (String(b.confirm ?? '').trim() !== String(page.page)) return again('Ketik nomor halaman untuk mengonfirmasi. Halaman tidak dihapus.', 422);

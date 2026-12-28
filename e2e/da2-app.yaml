@@ -1,0 +1,95 @@
+# Aplikasi uji untuk e2e/da-events.spec.ts: event dynamic action fokus, region dimuat ulang, dialog ditutup, event
+# buatan sendiri, dan fungsi dari file JavaScript aplikasi.
+app: da2
+name: Uji event dan JavaScript
+parsing_schema: demo_app
+javascript: |
+  // fungsi untuk aksi "Jalankan fungsi JavaScript" (execute_javascript)
+  rpx.define('rapikan_kode', (ctx) => {
+    for (const n of ctx.items) ctx.set(n, ctx.get(n).trim().toUpperCase());
+  });
+  rpx.define('hitung_total', (ctx) => {
+    ctx.set('P1_TOTAL', String(Number(ctx.get('P1_QTY') || 0) * Number(ctx.get('P1_HARGA') || 0)));
+  });
+  rpx.define('catat_muat', (ctx) => {
+    ctx.set('P1_MUAT', String((parseInt(ctx.get('P1_MUAT'), 10) || 0) + 1) + ' ' + ctx.data.region);
+    ctx.announce('Jumlah dimuat ulang.');
+  });
+  rpx.define('tulis_data', (ctx) => {
+    ctx.set('P1_EVENT', ctx.data && ctx.data.dari ? 'dari ' + ctx.data.dari : 'tanpa data');
+  });
+  rpx.define('lempar', () => { throw new Error('sengaja gagal'); });
+  rpx.define('tunggu_lalu_berhenti', async (ctx) => {
+    await new Promise((done) => setTimeout(done, 50));
+    ctx.set('P1_STATUS', 'ditunggu');
+    return false;
+  });
+pages:
+  - page: 1
+    name: Uji event
+    regions:
+      - static_id: isian
+        title: Isian
+        type: static
+        items:
+          - { name: P1_KODE, type: text, label: Kode, col_span: 6 }
+          - { name: P1_FOKUS, type: text, label: Fokus, col_span: 6 }
+          - { name: P1_QTY, type: number, label: Banyaknya, col_span: 4 }
+          - { name: P1_HARGA, type: number, label: Harga, col_span: 4 }
+          - { name: P1_TOTAL, type: text, label: Total, col_span: 4 }
+          - { name: P1_EVENT, type: text, label: Event, col_span: 6 }
+          - { name: P1_MUAT, type: text, label: Dimuat, col_span: 6 }
+          - { name: P1_STATUS, type: text, label: Status }
+        buttons:
+          - { name: MUAT, label: Muat ulang jumlah, action: defined_by_da, style: ghost }
+          - { name: PICU, label: Picu event, action: defined_by_da, style: ghost }
+          - { name: GAGAL, label: Fungsi gagal, action: defined_by_da, style: ghost }
+          - { name: TUNGGU, label: Fungsi async, action: defined_by_da, style: ghost }
+          - { name: BUKA, label: Buka dialog, action: redirect, target: { page: 2 } }
+      - static_id: jumlah
+        title: Jumlah departemen
+        type: classic_report
+        source: { sql: "select count(*) as jumlah from departemen" }
+    dynamic_actions:
+      - { name: kode_fokus, event: get_focus, items: [P1_KODE], actions: [ { action: set_value, items: [P1_FOKUS], value: masuk } ] }
+      - name: kode_lepas
+        event: lose_focus
+        items: [P1_KODE]
+        actions:
+          - { action: execute_javascript, function: rapikan_kode, items: [P1_KODE] }
+          - { action: set_value, items: [P1_FOKUS], value: keluar }
+          - { action: trigger_event, custom_event: kode-dirapikan }
+      - { name: kode_dirapikan, event: custom, custom_event: kode-dirapikan, actions: [ { action: set_value, items: [P1_EVENT], from_item: P1_KODE } ] }
+      - { name: dari_luar, event: custom, custom_event: dari-luar, actions: [ { action: execute_javascript, function: tulis_data } ] }
+      - { name: picu, event: click, button: PICU, actions: [ { action: trigger_event, custom_event: dari-luar } ] }
+      - { name: hitung, event: change, items: [P1_QTY, P1_HARGA], actions: [ { action: execute_javascript, function: hitung_total } ] }
+      - { name: muat, event: click, button: MUAT, actions: [ { action: refresh, regions: [jumlah] } ] }
+      - { name: setelah_muat, event: after_refresh, regions: [jumlah], actions: [ { action: execute_javascript, function: catat_muat } ] }
+      - { name: dialog_ditutup, event: dialog_closed, actions: [ { action: set_value, items: [P1_STATUS], value: dialog ditutup } ] }
+      - name: gagal
+        event: click
+        button: GAGAL
+        actions:
+          - { action: execute_javascript, function: lempar }
+          - { action: set_value, items: [P1_STATUS], value: tidak boleh sampai sini }
+      - name: tunggu
+        event: click
+        button: TUNGGU
+        actions:
+          - { action: execute_javascript, function: tunggu_lalu_berhenti }
+          - { action: set_value, items: [P1_STATUS], value: tidak boleh sampai sini }
+  - page: 2
+    name: Dialog uji
+    mode: modal
+    dialog_size: sm
+    regions:
+      - static_id: tutup
+        title: Dialog
+        type: static
+        items:
+          - { name: P2_CATATAN, type: text, label: Catatan }
+        buttons:
+          - { name: BATAL, label: Batal, action: close_dialog }
+          - { name: SIMPAN, label: Simpan dan tutup, hot: true }
+    processes:
+      - { name: tutup, type: close_dialog, when_button: SIMPAN }
