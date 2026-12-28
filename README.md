@@ -3,15 +3,14 @@
 Low-code runtime ala Oracle APEX di atas **PostgreSQL**, untuk kebutuhan internal KCSI / Tim PANDAWA.
 Clean-room: dibangun dari dokumentasi publik dan pengamatan perilaku, tanpa kode, aset, atau nama milik Oracle.
 
-> **Status: checkpoint 7** ([Paket C pelengkap runtime](docs/checkpoint-fase7.md)), di atas checkpoint 6 (Paket B:
-> Interactive Report lanjutan, faceted search, terjemahan, tema) dan checkpoint 2–5 (builder, Dynamic Actions, region
-> tambahan, Interactive Grid, alat developer).
+> **Status: checkpoint 8** ([alat developer](docs/checkpoint-fase8.md)), di atas checkpoint 7 (Paket C pelengkap runtime),
+> checkpoint 6 (Paket B: Interactive Report lanjutan, faceted search, terjemahan, tema) dan checkpoint 2–5 (builder,
+> Dynamic Actions, region tambahan, Interactive Grid).
 > Yang sudah bisa: menjalankan aplikasi (report, form, dialog, daftar pilihan, otorisasi, SSO, dynamic action, kartu, tab,
-> Interactive Report dan Interactive Grid lengkap) dan membuatnya dari builder visual (wizard dari tabel, Page Designer
-> dengan tata letak seret-dan-lebar, kunci halaman, akun, ekspor/impor). Baru di checkpoint 7: **pilihan baris** di content
-> row, grafik **garis, area, batang bertumpuk**, dan **menu Actions di Interactive Grid** (filter, kolom, total, laporan
-> tersimpan, unduh). Semua fitur must dan should terpenuhi; feature parity 93.2/100
-> ([yang belum ada](docs/checkpoint-fase7.md#yang-belum-ada)).
+> grafik, Interactive Report dan Interactive Grid lengkap) dan membuatnya dari builder visual (wizard dari tabel, Page
+> Designer dengan tata letak seret-dan-lebar, kunci halaman, akun, ekspor/impor). Baru di checkpoint 8: **SQL Commands**,
+> **Object Browser**, dan **Bandingkan versi** (diff antar versi spec). Semua fitur must dan should terpenuhi; feature
+> parity 95.2/100 ([yang belum ada](docs/checkpoint-fase8.md#yang-belum-ada)).
 
 ## Mulai dari sini
 
@@ -189,7 +188,7 @@ backup-lokal.cmd    backup database di Windows tanpa Docker (bisa dijadwalkan de
 
 ## Dokumen
 
-- [Instalasi lokal](docs/install-lokal.md) · [Checkpoint 1: Windows + Cmder dari nol](docs/checkpoint-fase1.md) · [Checkpoint 2: builder](docs/checkpoint-fase2.md) · [Checkpoint 3: Dynamic Actions](docs/checkpoint-fase3.md) · [Checkpoint 4: Interactive Grid](docs/checkpoint-fase4.md) · [Checkpoint 5: alat developer dan laporan tersimpan](docs/checkpoint-fase5.md) · [Checkpoint 6: Paket B](docs/checkpoint-fase6.md) · [Checkpoint 7: Paket C](docs/checkpoint-fase7.md)
+- [Instalasi lokal](docs/install-lokal.md) · [Checkpoint 1: Windows + Cmder dari nol](docs/checkpoint-fase1.md) · [Checkpoint 2: builder](docs/checkpoint-fase2.md) · [Checkpoint 3: Dynamic Actions](docs/checkpoint-fase3.md) · [Checkpoint 4: Interactive Grid](docs/checkpoint-fase4.md) · [Checkpoint 5: alat developer dan laporan tersimpan](docs/checkpoint-fase5.md) · [Checkpoint 6: Paket B](docs/checkpoint-fase6.md) · [Checkpoint 7: Paket C](docs/checkpoint-fase7.md) · [Checkpoint 8: alat developer](docs/checkpoint-fase8.md)
 - [Panduan penggunaan](docs/panduan-pengguna.md) · [Panduan operasional: backup, restore, session, log](docs/operasional.md) · [Demo publik via Cloudflare Tunnel](docs/cloudflare-local-demo.md) · [Porting dari APEX](examples/demo-permintaan/PORTING.md)
 - [Recon map](replica/recon.md) · [Feature matrix](replica/features.csv)
 - [Arsitektur](replica/architecture.md) · [Schema](db/migrations/0001_schema.sql)

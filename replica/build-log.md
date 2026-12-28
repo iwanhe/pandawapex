@@ -1055,3 +1055,14 @@ versi lama (sekarang: unduh versi lama lalu impor).
 Verifikasi: `npm test` 549/549 (+`test/spec-diff.test.ts` 9), e2e 236/236 (2 dilewati) termasuk VD-H1 × 2 viewport, axe bersih, typecheck bersih. Screenshot
 `VD-diff-1440/390.png`. Parity 95.2 (dari 94.5).
 
+## Checkpoint 8 (2026-12-28), done
+
+Dokumen `docs/checkpoint-fase8.md`: ringkasan PR #60–#64 (SQL Commands, BUG-017, Object Browser, Bandingkan versi),
+langkah memperbarui dari checkpoint 7 (migrasi `0020`; `demo setup` tidak wajib), checklist A–C (pemeriksaan singkat SQL
+Commands setelah perbaikan BUG-017, Object Browser, Bandingkan versi termasuk mengembalikan perubahan lewat Unduh +
+Impor), daftar "Yang belum ada", dan urutan sesudahnya (pilot porting kedua lebih dulu, dengan daftar bahan yang
+dibutuhkan dari Tim PANDAWA). Sensus komponen dihitung ulang: tetap 87.3% (alat developer bukan komponen aplikasi).
+Langkah checklist C dicoba lebih dulu di database tes: mengubah label `P2_NAMA` yang punya terjemahan Inggris tetap
+diterima impor. README dan Pertanyaan umum panduan menunjuk ke checkpoint 8. Angka: parity 95.2, must-have 30/30,
+`npm test` 549, e2e 236 (+2 sengaja dilewati), migrasi terakhir `0020`.
+
