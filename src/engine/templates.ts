@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { attrIf, html, raw, type SafeHtml } from './html.ts';
 import type { AppDef, NavDef, PageDef } from './model.ts';
-import { clientTexts, T, uiLang, uiTheme } from './ui-text.ts';
+import { clientTexts, T, uiLang, uiScript, uiTheme } from './ui-text.ts';
 
 // Page and component templates built on the design-system primitives (src/client/components.css).
 // All copy here is original; labels default to Bahasa Indonesia.
@@ -72,6 +72,8 @@ export function document(title: string, body: SafeHtml, bodyClass = '', lang?: s
    const texts = clientTexts();
    // the application's theme (tokens only), after the design system so that it wins
    const theme = uiTheme();
+   // the application's own JavaScript (same origin, after rpx.js: it registers functions with rpx.define)
+   const appScript = uiScript();
    const ui = texts ? raw(`<script type="application/json" id="rpx-ui">${JSON.stringify(texts).replace(/</g, '\\u003c')}</script>\n`) : '';
    return html`<!DOCTYPE html>
 <html lang="${lang}">
@@ -84,7 +86,8 @@ export function document(title: string, body: SafeHtml, bodyClass = '', lang?: s
 <link rel="stylesheet" href="${assetUrl('tokens.css')}">
 <link rel="stylesheet" href="${assetUrl('components.css')}">${theme ? html`
 <link rel="stylesheet" href="${theme}">` : ''}
-${ui}<script src="${assetUrl('rpx.js')}" defer></script>
+${ui}<script src="${assetUrl('rpx.js')}" defer></script>${appScript ? html`
+<script src="${appScript}" defer></script>` : ''}
 </head>
 <body${bodyClass ? raw(` class="${bodyClass}"`) : ''}>
 ${body}

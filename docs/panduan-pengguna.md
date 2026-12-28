@@ -1628,9 +1628,10 @@ Bagian ini adalah referensi lengkap. Urutannya:
 2. [Membuat dynamic action di Page Designer](#membuat-dynamic-action-di-page-designer)
 3. [Referensi: event, kondisi, aksi](#referensi-event-kondisi-aksi)
 4. [Contoh per kasus](#contoh-per-kasus)
-5. [Padanan istilah APEX](#padanan-istilah-apex)
-6. [Keamanan dan batasan](#keamanan-dan-batasan)
-7. [Daftar uji untuk tim](#daftar-uji-dynamic-action-untuk-tim)
+5. [Event lain dan file JavaScript aplikasi](#event-lain-dan-file-javascript-aplikasi)
+6. [Padanan istilah APEX](#padanan-istilah-apex)
+7. [Keamanan dan batasan](#keamanan-dan-batasan)
+8. [Daftar uji untuk tim](#daftar-uji-dynamic-action-untuk-tim)
 
 #### Cara kerja singkat
 
@@ -1638,7 +1639,7 @@ Setiap dynamic action punya empat bagian:
 
 | bagian | pertanyaan yang dijawab | kunci di YAML |
 | --- | --- | --- |
-| **Event** | kapan berjalan? | `event:` (+ `items:` atau `button:`) |
+| **Event** | kapan berjalan? | `event:` (+ `items:`, `button:`, `regions:`, atau `custom_event:`) |
 | **Kondisi** (opsional) | dalam keadaan apa? | `when:` |
 | **Aksi bila benar** | apa yang dilakukan? | `actions:` |
 | **Aksi bila salah** (opsional) | apa yang dilakukan bila kondisi salah? | `else:` |
@@ -1725,6 +1726,13 @@ Label di formulir dan nama di YAML:
 | `key_release` | tombol keyboard dilepas di item teks (setiap ketikan) | `items: [...]` |
 | `click` | tombol diklik | `button: NAMA`; tombolnya harus ber-`action: defined_by_da` |
 | `page_load` | halaman selesai dibuka | — |
+| `get_focus` | kursor masuk ke item (klik atau Tab) | `items: [...]` |
+| `lose_focus` | kursor keluar dari item | `items: [...]` |
+| `after_refresh` | region selesai dimuat ulang: aksi `refresh`, cari/urut/halaman Interactive Report, facet, simpan grid | `regions: [static_id, ...]` |
+| `dialog_closed` | dialog modal yang dibuka dari halaman ini ditutup **sesudah disimpan** (proses `close_dialog`); tidak berjalan bila dialog dibatalkan | — |
+| `custom` | event buatan sendiri dipicu aksi `trigger_event` atau `rpx.trigger(...)` di file JavaScript aplikasi | `custom_event: nama-event` |
+
+Berpindah antarpilihan di satu radio group atau checkbox group tidak dihitung sebagai `get_focus`/`lose_focus`.
 
 **Kondisi** (`when:`, opsional, dicek di browser terhadap nilai item saat itu)
 
@@ -1752,6 +1760,8 @@ tanda kutip bila perlu (`value: "10"`).
 | `focus` | `items` (tepat satu item) | | tidak pernah | memindahkan kursor ke item itu; radio: pilihan yang tercentang atau yang pertama |
 | `submit_page` | — | `request: NAMA` (opsional) | tidak pernah | mengirim halaman; proses dan branch melihat `NAMA` sebagai REQUEST |
 | `execute_server_code` | — | `code`, `items_to_submit`, `items_to_return` | tidak pernah | menjalankan PL/pgSQL di server tanpa mengirim halaman |
+| `trigger_event` | — | `custom_event: nama-event` | tidak pernah | menjalankan dynamic action ber-`event: custom` dengan nama itu |
+| `execute_javascript` | `items`, `regions` (opsional) | `function: nama` | tidak pernah | memanggil fungsi dari file JavaScript aplikasi; fungsi yang gagal atau mengembalikan `false` menghentikan aksi berikutnya |
 
 `on_load: true/false` pada aksi menentukan apakah aksi itu juga dijalankan saat halaman dibuka. Kolom "saat halaman
 dibuka" di atas adalah bawaannya; `on_load` hanya boleh diisi untuk `show`, `hide`, `enable`, `disable`, `set_value`,
@@ -1768,6 +1778,10 @@ Aturan yang dicek saat menyimpan (pesan error menyebut aksinya):
 - `items_to_submit` hanya untuk `execute_server_code` dan `refresh`; item *display only* tidak bisa dikirim.
 - `request` pada `submit_page` tidak boleh nama tombol lain di halaman.
 - Dynamic action `page_load` tidak boleh berisi `submit_page` atau `confirm`.
+- `after_refresh` tidak boleh memuat ulang region yang diawasinya sendiri, dan `custom` tidak boleh memicu event-nya
+  sendiri (keduanya akan berulang terus).
+- `function` pada `execute_javascript` harus didaftarkan file JavaScript aplikasi dengan `rpx.define('nama', ...)`.
+- Nama event buatan sendiri: huruf kecil, angka, `-` atau `_`, diawali huruf (mis. `stok-berubah`).
 
 #### Contoh per kasus
 
@@ -1923,6 +1937,89 @@ pengguna ke isian berikutnya.
 berjalan berantai. Bila dua dynamic action saling mengisi (A mengisi B, B mengisi A), rantai berhenti sendiri setelah
 beberapa langkah; halaman tidak macet. Tetap hindari pola ini karena hasilnya sulit ditebak.
 
+#### Event lain dan file JavaScript aplikasi
+
+Contohnya di aplikasi **emp**: halaman 2 merapikan nama saat kursor keluar dari isian **Nama lengkap**
+(`lose_focus` + fungsi JavaScript), dan halaman 6 memuat ulang **Riwayat perubahan** setiap kali grid selesai disimpan
+(`after_refresh`). Semua event dan aksi baru juga ada di aplikasi uji `e2e/da2-app.yaml`.
+
+**Contoh A. Muat ulang region lain sesudah grid disimpan (`after_refresh`).**
+
+```yaml
+    dynamic_actions:
+      - name: riwayat_ikut_grid
+        event: after_refresh
+        regions: [grid_karyawan]          # region yang diawasi
+        actions:
+          - { action: refresh, regions: [riwayat] }
+```
+
+Di Page Designer: **Kapan berjalan** = *Region selesai dimuat ulang*, pilih region di **Region yang diawasi**.
+
+**Contoh B. Satu kejadian, beberapa dynamic action (`custom` + `trigger_event`).** Berguna bila beberapa tombol atau
+item harus menjalankan langkah yang sama: tulis langkahnya sekali di dynamic action `custom`, lalu picu dari mana saja.
+
+```yaml
+      - name: hitung_ulang
+        event: custom
+        custom_event: hitung-ulang
+        actions:
+          - { action: refresh, regions: [ringkasan], items_to_submit: [P5_DEPT] }
+      - name: dept_berubah
+        event: change
+        items: [P5_DEPT]
+        actions:
+          - { action: trigger_event, custom_event: hitung-ulang }
+```
+
+**Contoh C. Fungsi JavaScript sendiri (`execute_javascript`).** Kode JavaScript tidak ditulis di dynamic action,
+melainkan di **satu file JavaScript per aplikasi**. Dynamic action hanya menyebut nama fungsinya.
+
+1. Beranda aplikasi → **JavaScript**.
+2. Tulis (atau unggah file `.js`) yang mendaftarkan fungsi dengan `rpx.define`:
+   ```js
+   rpx.define('hitung_total', (ctx) => {
+     const qty = Number(ctx.get('P4_QTY') || 0);
+     const harga = Number(ctx.get('P4_HARGA') || 0);
+     ctx.set('P4_TOTAL', String(qty * harga));
+   });
+   ```
+3. **Simpan**. File diperiksa tata bahasanya (tidak dijalankan di server); kesalahan disebut dengan nomor barisnya.
+   Region **Fungsi terdaftar** menampilkan fungsi yang dikenali dan halaman yang memakainya.
+4. Di Page Designer, tambah aksi **Jalankan fungsi JavaScript** dan pilih fungsinya, mis. pada event *Item berubah*
+   untuk `P4_QTY` dan `P4_HARGA`. Di YAML:
+   ```yaml
+         - { name: hitung, event: change, items: [P4_QTY, P4_HARGA], actions: [ { action: execute_javascript, function: hitung_total } ] }
+   ```
+
+Fungsi menerima satu argumen `ctx`:
+
+| isi `ctx` | arti |
+| --- | --- |
+| `ctx.get('P1_X')`, `ctx.set('P1_X', 'nilai')` | membaca dan mengisi item di layar; `set` juga menjalankan dynamic action *Item berubah* item itu |
+| `ctx.items`, `ctx.regions` | item dan region yang dipilih di aksi (boleh kosong) |
+| `ctx.element` | elemen yang memicu (item, tombol, region), atau `null` |
+| `ctx.data` | data dari `rpx.trigger(nama, data)`, atau `{ region: 'static_id' }` pada `after_refresh` |
+| `ctx.refresh('static_id')`, `ctx.trigger('nama-event', data)` | memuat ulang region; memicu event buatan sendiri |
+| `ctx.announce('teks')` | teks yang dibacakan pembaca layar |
+
+Fungsi `async` ditunggu sampai selesai. Mengembalikan `false` menghentikan aksi berikutnya (seperti **Batal** pada
+`confirm`). Bila fungsi melempar error, pesan *Fungsi JavaScript "nama" gagal: …* tampil di atas form dan aksi
+berikutnya tidak dijalankan. Kode lain di file yang sama juga boleh memanggil `rpx.trigger('nama-event', data)`,
+`rpx.get`, `rpx.set`, dan `rpx.refresh` di luar dynamic action.
+
+Hal yang perlu diketahui tentang file JavaScript:
+
+- Dimuat di **setiap halaman** aplikasi (juga halaman login), sesudah skrip pandawapex, dari alamat
+  `/r/<workspace>/<alias>/app.js?v=…`. Browser menyimpannya sampai isinya berubah.
+- Ikut **Ekspor YAML** sebagai `javascript:` dan ikut riwayat versi, jadi bisa dibandingkan dan dipindah ke UAT/PROD
+  bersama aplikasinya. Paling besar 256 KB.
+- **Isinya terlihat oleh semua pengguna aplikasi.** Jangan taruh kata sandi, kunci API, atau aturan keamanan di sini.
+- Halaman tetap memakai Content Security Policy yang ketat: `eval`, `new Function`, `onclick="…"`, dan `<script>` di
+  dalam HTML tetap diblokir. Pasang pendengar event lewat `addEventListener`.
+- Fungsi yang masih dipakai dynamic action tidak bisa dihapus dari file; simpan ditolak dengan pesan yang menyebut
+  dynamic action-nya.
+
 #### Padanan istilah APEX
 
 | APEX | pandawapex (YAML) | catatan |
@@ -1932,6 +2029,10 @@ beberapa langkah; halaman tidak macet. Tetap hindari pola ini karena hasilnya su
 | When > Event: Key Release | `event: key_release` | |
 | When > Event: Click | `event: click` + `button:` | tombolnya ber-Action *Defined by Dynamic Action* (`action: defined_by_da`) |
 | When > Event: Page Load | `event: page_load` | |
+| When > Event: Get Focus / Lose Focus | `event: get_focus` / `lose_focus` | |
+| When > Event: After Refresh | `event: after_refresh` + `regions:` | |
+| When > Event: Dialog Closed | `event: dialog_closed` | halaman pemanggil tetap di-refresh otomatis dulu, lalu dynamic action ini berjalan |
+| When > Event: Custom | `event: custom` + `custom_event:` | dipicu `trigger_event` atau `rpx.trigger` |
 | Selection Type: Item(s) / Button | `items: [...]` / `button: NAMA` | |
 | Client-side Condition | `when:` | jenis: equals, not equals, in list, not in list, null, not null |
 | True actions | `actions:` | |
@@ -1949,8 +2050,10 @@ beberapa langkah; halaman tidak macet. Tetap hindari pola ini karena hasilnya su
 | Execute Server-side Code | `execute_server_code` + `code:` | PL/pgSQL, bukan PL/SQL; `apex_util.set_session_state` → `rpx_rt.set_item` |
 | Items to Submit / Items to Return | `items_to_submit` / `items_to_return` | |
 | Affected Elements: Item(s) / Region / Button | `items` / `regions` (static_id) / `buttons` | |
-| Execute JavaScript Code | tidak didukung | halaman memakai Content Security Policy yang melarang skrip inline |
-| Dialog Closed | tidak perlu | halaman pemanggil otomatis di-refresh setelah dialog ditutup |
+| Execute JavaScript Code | `execute_javascript` + `function:` | kodenya di file JavaScript aplikasi (`rpx.define`), bukan di dynamic action |
+| Static Application Files (JS), Function and Global Variable Declaration | beranda aplikasi → **JavaScript** (`javascript:` di spec) | satu file per aplikasi |
+| `apex.event.trigger` / Trigger Event | `trigger_event` / `rpx.trigger(nama, data)` | |
+| `apex.item('P1_X').getValue()` / `setValue()` | `ctx.get` / `ctx.set` (atau `rpx.get` / `rpx.set`) | |
 
 #### Keamanan dan batasan
 
@@ -1965,8 +2068,11 @@ beberapa langkah; halaman tidak macet. Tetap hindari pola ini karena hasilnya su
 - **Setiap panggilan server dicek** seperti submit halaman biasa: token CSRF, tanda tangan halaman, dan validitas nilai.
 - **Pesan error ditampilkan sebagai teks**, bukan HTML.
 
-Yang belum didukung: event lain selain empat di atas (mis. *Focus*, *Lose Focus*, *Custom*), kondisi berupa ekspresi
-JavaScript, aksi *Execute JavaScript*, dan *Set Value* langsung dari SQL (pakai `execute_server_code`).
+- **Kode JavaScript aplikasi berjalan di browser pengguna**, sama seperti kode developer lain: ia bisa membaca dan
+  mengubah apa pun yang tampil di halaman. Server tetap memeriksa setiap kiriman seperti biasa.
+
+Yang belum didukung: kondisi berupa ekspresi JavaScript, event *Selection Change* dan event milik komponen tertentu
+(mis. grid, kalender), dan *Set Value* langsung dari SQL (pakai `execute_server_code`).
 
 #### Daftar uji dynamic action untuk tim
 
@@ -1987,9 +2093,14 @@ dan tangkapan layarnya.
 | 10 | Buka halaman yang sama di dua tab Page Designer, simpan di tab 1 lalu di tab 2 | tab 2 mendapat pesan bentrok; isian tab 2 tetap ada |
 | 11 | Biarkan aplikasi terbuka sampai sesi habis, lalu pilih karyawan di halaman 4 | diarahkan ke login, lalu kembali ke halaman 4 |
 | 12 | Ubah kode `posisi_karyawan` agar `raise exception 'Coba gagal.'`, simpan, pilih karyawan | pesan **Aksi tidak berhasil.** dengan alasan *Coba gagal.*; data tidak berubah |
+| 13 | Halaman 2, ketik `  budi   santoso ` di **Nama lengkap**, tekan Tab | isian menjadi `Budi Santoso` |
+| 14 | Halaman 6 (Edit cepat), ubah satu nama di grid lalu **Simpan** | region **Riwayat perubahan** langsung memuat baris baru, tanpa memuat ulang halaman |
+| 15 | Builder → beranda emp → **JavaScript**, hapus isi file lalu **Simpan** | ditolak: fungsi `rapikan_nama` masih dipakai halaman 2 |
 
-Uji otomatisnya ada di `test/da.test.ts`, `test/da-server.test.ts`, `test/b5.test.ts` (editor), dan `e2e/da.spec.ts`
-(aplikasi uji `e2e/da-app.yaml`, termasuk dialog modal, tombol di header, cascade, rantai `set_value`, dan sesi habis).
+Uji otomatisnya ada di `test/da.test.ts`, `test/da-server.test.ts`, `test/da-events.test.ts`, `test/b5.test.ts`
+(editor), `e2e/da.spec.ts` (aplikasi uji `e2e/da-app.yaml`, termasuk dialog modal, tombol di header, cascade, rantai
+`set_value`, dan sesi habis), dan `e2e/da-events.spec.ts` (aplikasi uji `e2e/da2-app.yaml`: fokus, event buatan
+sendiri, region dimuat ulang, dialog ditutup, fungsi JavaScript).
 
 ### Collections (daftar sementara per sesi)
 

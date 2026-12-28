@@ -44,11 +44,11 @@ SUPPORT = {
     'computation': {
         'staticValue': 'yes', 'item': 'yes', 'sqlQuery': 'yes', 'expression': 'yes', 'functionBody': 'yes',
     },
-    # dynamic actions are counted by event ("(default)" = change). The event works since DA1; "partial" because the
-    # actions behind it are not all there yet: execute server code comes in DA2, execute JavaScript is refused (CSP).
+    # dynamic actions are counted by event ("(default)" = change). Since DA5 every action behind them is there too:
+    # Execute JavaScript Code becomes a function in the application's JavaScript file (execute_javascript).
     'dynamicAction': {
-        '(default)': 'partial', 'change': 'partial', 'click': 'partial', 'ready': 'partial', 'keyup': 'partial',
-        'apexafterclosedialog': 'partial',  # built in: the calling page refreshes after its dialog closes
+        '(default)': 'yes', 'change': 'yes', 'click': 'yes', 'ready': 'yes', 'keyup': 'yes',
+        'apexafterclosedialog': 'yes', 'apexafterrefresh': 'yes', 'custom': 'yes', 'focusin': 'yes', 'focusout': 'yes',
     },
     'action': {}, 'button': {}, 'appItem': {},
 }

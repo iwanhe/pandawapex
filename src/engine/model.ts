@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { facetedSql, type FacetDef } from './facet-sql.ts';
 import { i18nOf, type I18n } from './i18n.ts';
 import { themeOf, type ThemeDef } from './theme.ts';
@@ -106,9 +107,11 @@ export interface DaActionDef {
    value?: string; from_item?: string; message?: string; request?: string; on_load?: boolean;
    /** execute_server_code only; never sent to the browser */
    code?: string; items_to_submit?: string[]; items_to_return?: string[];
+   custom_event?: string; function?: string;
 }
 export interface DaDef {
-   name: string; event: string; items?: string[]; button?: string; when: Record<string, unknown> | null;
+   name: string; event: string; items?: string[]; button?: string; regions?: string[]; custom_event?: string;
+   when: Record<string, unknown> | null;
    actions: DaActionDef[]; else: DaActionDef[];
 }
 export interface BranchDef { target: Target; whenButton: string | null; condition: Condition | null }
@@ -141,6 +144,10 @@ export interface AppDef {
    i18n: I18n; lang: string;
    /** look of the application (theme.ts) */
    theme: ThemeDef;
+   /** the application's JavaScript file (spec javascript), served as …/app.js; null when it has none */
+   javascript: string | null;
+   /** a hash of it, for the versioned address */
+   javascriptVersion: string | null;
 }
 
 const cache = new Map<string, AppDef>();
@@ -316,7 +323,8 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
          authzId: p.authz_scheme_id, mode: p.page_mode === 'modal' ? 'modal' : 'normal', dialogSize: p.attributes?.dialog_size ?? 'md',
          computations: compQ.filter(x => x.page_id === p.id).map(computation),
          dynamicActions: daQ.filter(d => d.page_id === p.id).map(d => ({
-            name: d.name, event: d.event, items: d.selection?.items, button: d.selection?.button, when: d.client_condition,
+            name: d.name, event: d.event, items: d.selection?.items, button: d.selection?.button, regions: d.selection?.regions,
+            custom_event: d.selection?.custom_event, when: d.client_condition,
             actions: daActQ.filter(x => x.da_id === d.id && x.fire_when).map(daAction),
             else: daActQ.filter(x => x.da_id === d.id && !x.fire_when).map(daAction),
          })),
@@ -360,5 +368,7 @@ async function readApp(pool: pg.Pool, appId: string): Promise<AppDef> {
       },
       computations: compQ.filter(x => !x.page_id).map(computation),
       i18n: i18nOf(a.i18n), lang: i18nOf(a.i18n).primary, theme: themeOf(a.theme),
+      javascript: a.javascript ?? null,
+      javascriptVersion: a.javascript ? createHash('sha256').update(a.javascript).digest('hex').slice(0, 10) : null,
    };
 }

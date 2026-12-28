@@ -133,7 +133,8 @@
         const status = main.querySelector('[role="status"]');
         (status || main.querySelector('h1')).setAttribute('tabindex', '-1');
         (status || main.querySelector('h1')).focus();
-      } catch { window.location.reload(); }
+        return true;
+      } catch { window.location.reload(); return false; }
     };
     window.addEventListener('message', (e) => {
       if (e.origin !== window.location.origin || !e.data || !e.data.rpx || !dlg) return;
@@ -141,7 +142,12 @@
       if (e.source !== f.contentWindow) return;
       if (e.data.type === 'height') f.style.height = Math.min(e.data.height + 2, window.innerHeight - 140) + 'px';
       else if (e.data.type === 'cancel') close();
-      else if (e.data.type === 'close') { opener = null; close(); refresh(); }
+      // a dialog closed by saving: the page is refreshed, then its "dialog closed" dynamic actions run
+      else if (e.data.type === 'close') {
+        opener = null;
+        close();
+        refresh().then((ok) => { if (ok) document.dispatchEvent(new Event('rpx:dialog-closed')); });
+      }
       else if (e.data.type === 'top' && /^\/r\//.test(e.data.url)) window.location.href = e.data.url;
     });
   }
@@ -169,6 +175,7 @@
       const fresh = doc.getElementById(region.id);
       if (!res.ok || !fresh) throw new Error('reload');
       region.replaceWith(fresh);
+      document.dispatchEvent(new CustomEvent('rpx:after-refresh', { detail: { id: fresh.id, depth: 0 } }));
       const target = (key && fresh.querySelector('[data-ir-key="' + key + '"]')) || fresh.querySelector('[data-ir-key="search"]');
       if (target) target.focus();
       const st = fresh.querySelector('[data-ir-status]');
@@ -221,6 +228,7 @@
       fs.replaceWith(freshFs);
       if (target) target.replaceWith(freshTarget);
       document.dispatchEvent(new Event('rpx:region-replaced'));
+      if (target) document.dispatchEvent(new CustomEvent('rpx:after-refresh', { detail: { id: targetId, depth: 0 } }));
       // a value by its name and value (the list may have changed order), any other control by its id
       let back = was && was.name ? [...freshFs.querySelectorAll('input[data-facet]')].find(x => x.getAttribute('name') === was.name && x.value === was.value) || null : null;
       if (!back && was && was.id) back = document.getElementById(was.id);
@@ -650,7 +658,8 @@
       if (off) c.setAttribute('data-da-disabled', ''); else c.removeAttribute('data-da-disabled');
     }
   };
-  const refreshRegion = async (id) => {
+  // depth: how deep in a chain of dynamic actions this refresh is (an after_refresh action that refreshes stops at 8)
+  const refreshRegion = async (id, depth) => {
     const region = document.getElementById(id);
     if (!region) return;
     region.setAttribute('aria-busy', 'true');
@@ -661,6 +670,7 @@
       if (!res.ok || !fresh || !document.contains(region)) throw new Error('refresh');
       region.replaceWith(fresh);
       document.dispatchEvent(new Event('rpx:region-replaced'));
+      document.dispatchEvent(new CustomEvent('rpx:after-refresh', { detail: { id, depth: depth || 0 } }));
     } catch {
       region.removeAttribute('aria-busy');
       announce(T('Region gagal dimuat ulang.'));
@@ -670,7 +680,8 @@
   const daError = (form, text) => {
     const old = document.getElementById('rpx-da-error');
     if (old) old.remove();
-    if (!text || !form) return;
+    const where = form || document.getElementById('main');
+    if (!text || !where) return;
     const box = document.createElement('div');
     box.id = 'rpx-da-error';
     box.className = 'r-alert r-alert--danger';
@@ -684,7 +695,7 @@
     detail.textContent = text;
     body.append(title, detail);
     box.append(body);
-    form.prepend(box);
+    where.prepend(box);
   };
   /**
    * Send items to submit to the server and, for execute_server_code, run the action's code there (the code
@@ -755,8 +766,40 @@
     req.value = request;
     form.requestSubmit();
   };
+  // functions of the application's JavaScript file (rpx.define), called by execute_javascript actions
+  const jsFns = new Map();
+  const MAX_DEPTH = 8;
+  /** custom event: its dynamic actions run in page order; data reaches their JavaScript functions as ctx.data */
+  const fireCustom = async (name, from, depth, data) => {
+    if (depth > MAX_DEPTH) return;
+    for (const da of das) if (da.event === 'custom' && da.custom_event === name) await runDa(da, from, null, depth, data);
+  };
+  /** what a function of the application gets: the dynamic action, its targets, and the same helpers as window.rpx */
+  const jsContext = (da, a, from, depth, data) => ({
+    name: da.name, event: da.event, element: from || null, items: (a.items || []).slice(), regions: (a.regions || []).slice(),
+    data: data === undefined ? null : data,
+    get: daGet, set: daSet, announce,
+    refresh: (id) => refreshRegion(id, depth + 1),
+    trigger: (name, d) => fireCustom(name, from, depth + 1, d),
+  });
+  const runJs = async (da, a, from, depth, data) => {
+    const form = (from && from.closest('form[method="post"]')) || document.querySelector('form[method="post"]');
+    const fn = jsFns.get(a.function);
+    if (!fn) { daError(form, T('Fungsi JavaScript "%0" tidak ada di file JavaScript aplikasi.', a.function)); return false; }
+    try {
+      const r = await fn(jsContext(da, a, from, depth, data));
+      daError(form, null);
+      return r !== false;                       // false: the remaining actions do not run (like a declined confirm)
+    } catch (err) {
+      if (window.console) console.error(err);
+      daError(form, T('Fungsi JavaScript "%0" gagal: %1', a.function, (err && err.message) || String(err)));
+      return false;
+    }
+  };
   /** Run the actions of the branch that applies; `only` limits which ones (page load). Stops at a declined confirm. */
-  const runDa = async (da, from, only) => {
+  const runDa = async (da, from, only, depth, data) => {
+    depth = depth || 0;
+    if (depth > MAX_DEPTH) return;              // dynamic actions that keep raising each other stop here
     const yes = holds(da.when);
     const list = yes ? da.actions : da.else;
     for (let i = 0; i < list.length; i++) {
@@ -770,8 +813,10 @@
         case 'clear': (a.items || []).forEach((n) => daSet(n, '')); break;
         case 'refresh':
           if (a.items_to_submit && !(await callServer(da, index, a, from))) return;
-          await Promise.all((a.regions || []).map(refreshRegion));
+          await Promise.all((a.regions || []).map((id) => refreshRegion(id, depth + 1)));
           break;
+        case 'trigger_event': await fireCustom(a.custom_event, from, depth + 1, data); break;
+        case 'execute_javascript': if (!(await runJs(da, a, from, depth, data))) return; break;
         case 'execute_server_code': if (!(await callServer(da, index, a, from))) return; break;
         case 'confirm': if (!window.confirm(a.message)) return; break;
         case 'alert': window.alert(a.message); break;
@@ -802,6 +847,15 @@
   };
   document.addEventListener('change', (e) => onItem('change', e));
   document.addEventListener('keyup', (e) => onItem('key_release', e));
+  // focus within a radio or checkbox group does not count as the item getting or losing focus
+  const sameItem = (e) => e.relatedTarget && e.target.name && e.relatedTarget.name === e.target.name;
+  document.addEventListener('focusin', (e) => { if (!sameItem(e)) onItem('get_focus', e); });
+  document.addEventListener('focusout', (e) => { if (!sameItem(e)) onItem('lose_focus', e); });
+  document.addEventListener('rpx:after-refresh', (e) => {
+    const { id, depth } = e.detail || {};
+    for (const da of das) if (da.event === 'after_refresh' && (da.regions || []).includes(id)) runDa(da, document.getElementById(id), null, (depth || 0) + 1, { region: id });
+  });
+  document.addEventListener('rpx:dialog-closed', () => { for (const da of das) if (da.event === 'dialog_closed') runDa(da, null, null); });
   document.addEventListener('click', (e) => {
     const link = e.target.closest('a[data-da-disabled]');
     if (link) { e.preventDefault(); return; }
@@ -816,8 +870,24 @@
   });
   document.addEventListener('rpx:refreshed', () => { readDas(); runLoad(false); });
   document.addEventListener('rpx:field-replaced', () => runLoad(true));
-  readDas();
-  runLoad(false);
+  // what the application's JavaScript file (loaded after this one) can use
+  window.rpx = Object.freeze({
+    /** rpx.define('hitung_total', (ctx) => { ... }): a function for execute_javascript actions */
+    define: (name, fn) => {
+      if (typeof name !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]{0,59}$/.test(name) || typeof fn !== 'function') {
+        throw new TypeError('rpx.define(name, function): name like hitung_total');
+      }
+      jsFns.set(name, fn);
+    },
+    /** raise a custom event: its dynamic actions run, data reaches their functions as ctx.data */
+    trigger: (name, data) => fireCustom(String(name), null, 0, data),
+    get: daGet, set: daSet, announce,
+    refresh: (id) => refreshRegion(id, 0),
+  });
+  // page load actions run once the application's JavaScript file (deferred, after this one) has registered its functions
+  const startDas = () => { readDas(); runLoad(false); };
+  if (document.readyState === 'complete') startDas();
+  else document.addEventListener('DOMContentLoaded', startDas, { once: true });
 
   // ---------------------------------------------------------------------------
   // Interactive grid: the server renders a read-only table; here it becomes an editable grid (ARIA grid pattern).

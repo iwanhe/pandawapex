@@ -22,6 +22,7 @@ Hanya yang sudah direproduksi. Run: 2026-11-13, Chrome (system) 1440px & 390px, 
 | BUG-016 | S3 | `rpx_rt.set_item('P1_X', null)` mengosongkan semua item yang diubah di blok yang sama | fixed in PR #47 |
 | BUG-017 | S3 | Riwayat SQL Commands tidak urut dari yang terbaru setelah 10 perintah | fixed in PR #61 |
 | BUG-018 | S3 | Bandingkan versi: simpan builder pertama setelah impor spec tulisan tangan tampil sebagai 9 perubahan dan ±270 baris untuk satu label | fixed in PR #65 |
+| BUG-019 | S3 | Di layar ponsel, tombol region yang tidak muat satu baris keluar dari layar dan tidak bisa diklik | fixed in PR #66 |
 
 Tidak ada S1/S2 yang terbuka (BUG-015 ditutup di PR #48).
 
@@ -347,6 +348,25 @@ ulang teks, jadi nilai bawaan dan urutan kunci tetap berbeda.
 Status: fixed in PR #65: setiap versi diimpor sebagai aplikasi sementara di dalam transaksi, diekspor, lalu dibatalkan
 (tidak ada yang tersimpan, aplikasi asli tidak dikunci), sehingga kedua sisi persis berbentuk Ekspor. Versi yang tidak
 bisa diimpor lagi (mis. skema tidak ada) dibandingkan dengan cara lama dan halaman memberi catatan.
+
+### BUG-019: Tombol region keluar dari layar di ponsel
+
+- Severity: S3 (tombol tidak bisa diklik di layar sempit; jalan lain: putar layar atau kurangi jumlah tombol di region)
+- Flow / case: dynamic action DA5, aplikasi uji `e2e/da2-app.yaml` (lima tombol di satu region), e2e DAJ-H2 di 390 px
+- Screen: semua halaman runtime dan builder (`.r-region__footer`)
+- Build: `7d87dc5` (sejak M1)
+
+Steps
+1. Region dengan lima tombol berlabel sedang (mis. *Muat ulang jumlah*, *Picu event*, *Fungsi gagal*, *Fungsi async*,
+   *Buka dialog*).
+2. Buka di lebar 390 px.
+
+Expected: tombol yang tidak muat turun ke baris berikutnya.
+Actual: semua tombol tetap satu baris; yang paling kiri keluar dari layar (Playwright: *element is outside of the
+viewport*), halaman tidak bisa digeser ke sana.
+Evidence: `e2e/da-events.spec.ts` DAJ-H2 [mobile] (gagal sebelum perbaikan).
+Suspected cause: `.r-region__footer` adalah flex tanpa `flex-wrap`.
+Status: fixed in PR #66: `flex-wrap: wrap` di `src/client/components.css` dan `replica/design/components.css`.
 
 ## To check (belum direproduksi sebagai bug)
 

@@ -1124,7 +1124,9 @@
             "confirm",
             "execute_server_code",
             "focus",
-            "alert"
+            "alert",
+            "trigger_event",
+            "execute_javascript"
           ]
         },
         "items": {
@@ -1190,6 +1192,16 @@
             "$ref": "#/definitions/itemName"
           },
           "description": "execute_server_code: items whose new value is sent back to the browser"
+        },
+        "custom_event": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,59}$",
+          "description": "trigger_event: the custom event to raise"
+        },
+        "function": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,59}$",
+          "description": "execute_javascript: a function the application's JavaScript registers with rpx.define(name, fn)"
         }
       }
     },
@@ -1210,7 +1222,12 @@
             "change",
             "click",
             "page_load",
-            "key_release"
+            "key_release",
+            "get_focus",
+            "lose_focus",
+            "after_refresh",
+            "dialog_closed",
+            "custom"
           ]
         },
         "items": {
@@ -1223,6 +1240,19 @@
         "button": {
           "type": "string",
           "pattern": "^[A-Z][A-Z0-9_]{0,59}$"
+        },
+        "regions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "description": "after_refresh: the regions (static ids) whose refresh runs this dynamic action"
+        },
+        "custom_event": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,59}$",
+          "description": "custom: the name of the event (raised by a trigger_event action or rpx.trigger in the application's JavaScript)"
         },
         "when": {
           "$ref": "#/definitions/daCondition"
@@ -1913,6 +1943,11 @@
           }
         }
       }
+    },
+    "javascript": {
+      "type": "string",
+      "maxLength": 262144,
+      "description": "the application's JavaScript file: loaded after rpx.js on every page; registers functions for execute_javascript with rpx.define(name, fn)"
     }
   }
 }
