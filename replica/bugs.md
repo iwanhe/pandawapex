@@ -368,6 +368,26 @@ Evidence: `e2e/da-events.spec.ts` DAJ-H2 [mobile] (gagal sebelum perbaikan).
 Suspected cause: `.r-region__footer` adalah flex tanpa `flex-wrap`.
 Status: fixed in PR #66: `flex-wrap: wrap` di `src/client/components.css` dan `replica/design/components.css`.
 
+### BUG-020: Menyimpan Properti aplikasi merusak file JavaScript aplikasi
+
+- Severity: S2 (fungsi aplikasi berhenti bekerja tanpa pesan error saat menyimpan; versi lama masih ada di Riwayat impor)
+- Flow / case: S13 Properti aplikasi, aplikasi emp
+- Screen: `/builder/apps/<alias>/properties`
+- Build: `271b711` (sejak DA5, PR #66)
+
+Steps
+1. Buka **Properti aplikasi** pada aplikasi yang punya file JavaScript lebih dari satu baris.
+2. Klik **Simpan** tanpa mengubah apa pun, lalu buka halaman **JavaScript** atau Ekspor YAML.
+
+Expected: file JavaScript tidak berubah.
+Actual: semua baris tergabung menjadi satu. File emp diawali komentar `//`, jadi seluruh isinya menjadi komentar.
+Evidence: `test/b5.test.ts` "BUG-020: …" (gagal sebelum perbaikan).
+Suspected cause: kunci `javascript` ikut dibuatkan isian satu baris dari skema, dan browser membuang pergantian baris di
+`<input>`.
+Status: fixed: `javascript` hanya diubah di halamannya sendiri, dan isian teks yang nilainya lebih dari satu baris memakai
+`<textarea>`. File yang sudah rusak dipulihkan dengan menyalin isinya dari versi lama di Riwayat impor ke halaman
+**JavaScript**.
+
 ## To check (belum direproduksi sebagai bug)
 
 - ~~**Pesan pemeriksaan spec masih berbahasa Inggris**~~: **ditangani sebagian 2026-11-30.** Pesannya tetap sama dengan `rpx app check` (satu bahasa untuk CLI dan builder, nama kunci YAML tetap terbaca). Di bawah setiap daftar masalah spec di builder (Page Designer, Tambah halaman, Impor) kini ada keterangan berbahasa Indonesia dan daftar arti istilah yang paling sering muncul. Terjemahan penuh ke-82 pesan menunggu keputusan.

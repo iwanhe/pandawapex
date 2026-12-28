@@ -116,7 +116,7 @@ Semua perintah di bagian ini untuk **PowerShell**. Memakai Cmder dan PostgreSQL 
    npm run rpx -- demo setup
    npm run rpx -- pilot setup
    ```
-   Hasil: baris `applied 0001_schema.sql` sampai `applied 0006_builder.sql`, lalu `demo ready: ...` dan
+   Hasil: baris `applied 0001_schema.sql` sampai migrasi terakhir (saat ini `0021_da_events_js.sql`), lalu `demo ready: ...` dan
    `pilot ready: app ... (17 pages) ...`. Baris `NOTICE: ... already exists, skipping` itu normal.
 6. **Jalankan.** Repo berisi `start-lokal.cmd`, yang membuat `RPX_SECRET` acak lalu menyalakan server. Beri tahu letak
    PostgreSQL Anda dulu:
@@ -166,7 +166,7 @@ Lanjut ke [Setelah terpasang](#setelah-terpasang).
    npm run rpx -- demo setup
    npm run rpx -- pilot setup
    ```
-   Hasil: `applied 0001_schema.sql` sampai `applied 0006_builder.sql`, `demo ready: ...`, `pilot ready: ...`.
+   Hasil: `applied 0001_schema.sql` sampai migrasi terakhir (saat ini `0021_da_events_js.sql`), `demo ready: ...`, `pilot ready: ...`.
 4. **Jalankan.**
    ```bash
    export RPX_SECRET=$(openssl rand -hex 32)
@@ -285,7 +285,7 @@ Aplikasi terbuka di `http://localhost:8080/r/gudang/<alias-app>`. `examples/emp/
 | `RPX_DEMO_PASSWORD must be set` | variabel kosong atau kurang dari 10 karakter | isi minimal 10 karakter |
 | `EADDRINUSE ... 8080` | port 8080 dipakai aplikasi lain (ORDS, Tomcat) | isi `PORT=8090` (PowerShell `$env:PORT = "8090"`, Docker `APP_PORT=8090` di `.env`), buka `localhost:8090` |
 | Docker: `setup` *exited (1)* | lihat pesannya: `docker compose logs setup` | biasanya `RPX_DEMO_PASSWORD` di `.env` kosong atau terlalu pendek |
-| Login builder ditolak padahal kata sandi benar | salah isi Workspace, atau akun terkunci setelah 5 kali salah | Workspace `pandawa` atau `demo`; buka kunci dengan `npm run rpx -- dev add --ws demo --username admin --password "<sandi>"` |
+| Login builder ditolak padahal kata sandi benar | salah isi Workspace, atau akun terkunci setelah 5 kali salah | Workspace `pandawa` atau `demo`; buka kunci dengan `npm run rpx -- dev add --ws demo --username admin --password "<sandi>" --admin` (tanpa `--admin`, akun itu kehilangan hak admin) |
 
 Tabel yang lebih lengkap untuk Windows + Cmder ada di [checkpoint-fase1.md](checkpoint-fase1.md#troubleshooting).
 

@@ -195,6 +195,7 @@ Aturan login:
   Setelah login lagi, Anda kembali ke halaman yang sedang dibuka, tetapi perubahan yang belum disimpan hilang.
 - Lupa kata sandi developer: administrator workspace mengatur ulang di menu **Developer**, atau dari terminal
   `npm run rpx -- dev add --ws <workspace> --username <nama> --password "<sandi-baru>"` (sekaligus membuka kunci).
+  Untuk akun admin tambahkan `--admin`; tanpa itu akunnya turun menjadi developer biasa.
 - Di server demo publik, builder hanya bisa dibuka dari hostname tertentu (pengaturan `RPX_BUILDER_HOSTS`). Di alamat lain
   `/builder` menjawab *Halaman tidak ditemukan*.
 - **Keluar** di kanan atas mengakhiri sesi. Nama Anda di kanan atas membuka **Akun saya** (ganti kata sandi).
@@ -2720,7 +2721,7 @@ Butuh `DATABASE_URL` (user PostgreSQL superuser/owner). Backup dan restore dijel
 | `app check <file.yaml>` | periksa spec tanpa database |
 | `app texts <alias> --ws <ws> --lang en [--all] [--out file]` | teks aplikasi yang belum diterjemahkan ke bahasa itu, sebagai blok `translations:` siap diisi |
 | `user add --ws <ws> --username <u> --password <p> [--group G]` | tambah atau perbarui pengguna aplikasi |
-| `dev add --ws <ws> --username <u> --password <p> [--admin]` | tambah developer; dijalankan ulang = atur ulang kata sandi dan buka kunci |
+| `dev add --ws <ws> --username <u> --password <p> [--admin]` | tambah developer; dijalankan ulang = atur ulang kata sandi, buka kunci, dan tetapkan lagi hak admin (tanpa `--admin` = bukan admin) |
 | `backup [--dir folder] [--keep n]` | backup database dan role ke folder (bawaan `backups`); `--keep` menyimpan n backup terakhir |
 | `restore <file.dump> --to <database>` | pulihkan backup ke database baru atau kosong; tidak pernah menimpa database yang berisi |
 | `session purge` | hapus session kedaluwarsa (server melakukannya otomatis tiap 15 menit) |
