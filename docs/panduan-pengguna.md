@@ -2655,5 +2655,9 @@ aplikasi sendiri.
 
 **Kartu dengan foto?** Bisa, dari kolom `bytea` (lihat [Gambar, tombol aksi, dan kotak cari](#gambar-tombol-aksi-dan-kotak-cari)).
 
-**Interactive Grid?** Sudah bisa edit langsung di tabel, dengan validasi per baris dan hak tambah/ubah/hapus terpisah (lihat [Interactive Grid](#interactive-grid-edit-langsung-di-tabel)); juga master-detail dan wizard **Tambah halaman → Interactive Grid**. **Drag-drop tata letak?** Ada, di tab **Tata letak** Page Designer (lihat [Tata letak](#tata-letak-seret-dan-ubah-lebar)). Yang masih belum ada: bagian "Belum ada" di
-[checkpoint-fase6.md](checkpoint-fase6.md#yang-belum-ada).
+**Interactive Grid?** Sudah bisa edit langsung di tabel, dengan validasi per baris dan hak tambah/ubah/hapus terpisah (lihat [Interactive Grid](#interactive-grid-edit-langsung-di-tabel)); juga master-detail dan wizard **Tambah halaman → Interactive Grid**. **Drag-drop tata letak?** Ada, di tab **Tata letak** Page Designer (lihat [Tata letak](#tata-letak-seret-dan-ubah-lebar)). Yang masih belum ada: bagian "Yang belum ada" di
+[checkpoint-fase8.md](checkpoint-fase8.md#yang-belum-ada).
+
+**Bisa menjalankan SQL atau melihat tabel tanpa psql/DBeaver?** Bisa, dari menu **SQL Commands** dan **Object Browser**
+di builder (lihat [SQL Commands](#sql-commands) dan [Object Browser](#object-browser)). **Apa yang berubah sejak versi
+kemarin?** Beranda aplikasi → **Riwayat impor** → **Bandingkan** (lihat [Bandingkan versi](#bandingkan-versi)).

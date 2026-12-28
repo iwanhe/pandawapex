@@ -986,3 +986,8 @@ Tes: `test/spec-diff.test.ts` (unit + int, 9) dan `e2e/versions.spec.ts` (VD-H1;
 
 Bug baru: tidak ada yang lolos ke PR.
 
+## Checkpoint 8 (2026-12-28)
+
+Checklist manual di `docs/checkpoint-fase8.md` (bagian A–C: SQL Commands setelah BUG-017, Object Browser, Bandingkan
+versi) untuk dicoba di laptop. Belum dijalankan; hasilnya dicatat di sini setelah Iwan mencobanya.
+
