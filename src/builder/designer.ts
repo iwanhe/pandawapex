@@ -227,7 +227,10 @@ function fieldHtml(f: Field, value: string, error: string | undefined): SafeHtml
       case 'code': case 'yaml':
          control = html`<textarea class="r-input r-mono r-prop-code" id="${id}" name="${name}" rows="${Math.min(14, Math.max(f.kind === 'yaml' ? 2 : 3, value.split('\n').length + 1))}" spellcheck="false"${aria}>${value}</textarea>`; break;
       default:
-         control = html`<input class="r-input" id="${id}" name="${name}" value="${value}"${aria}>`;
+         // a one-line input drops the line breaks of its value, so saving would join the lines (BUG-020)
+         control = value.includes('\n')
+            ? html`<textarea class="r-input" id="${id}" name="${name}" rows="${Math.min(14, value.split('\n').length + 1)}"${aria}>${value}</textarea>`
+            : html`<input class="r-input" id="${id}" name="${name}" value="${value}"${aria}>`;
    }
    const wide = f.kind === 'code' || f.kind === 'yaml';
    return html`<div class="r-field ${wide ? 'r-col-12' : 'r-col-6'}">${label}${control}
@@ -475,8 +478,11 @@ export function designerView(dev: DevSession, flash: Flash | null, d: DesignerDa
       crumbs: [{ label: 'Aplikasi', href: '/builder/apps' }, { label: d.app.name, href: appUrl(d.app.alias) }] });
 }
 
+/** spec keys the properties form leaves alone: the alias, and what has its own page in the builder */
+const APP_OWN_PAGES = ['app', 'pages', 'theme', 'javascript'];
+
 function appPropsView(dev: DevSession, flash: Flash | null, app: { alias: string; name: string }, version: string, st: EditorState): SafeHtml {
-   const fields = fieldsFor(ROOT, ['app', 'pages', 'theme']);
+   const fields = fieldsFor(ROOT, APP_OWN_PAGES);
    const body = html`<form class="r-region" method="post" action="${appUrl(app.alias)}/properties" novalidate aria-labelledby="props-title">
   <input type="hidden" name="__csrf" value="${dev.csrf}"><input type="hidden" name="version" value="${version}">
   <div class="r-region__header"><h2 class="r-region__title" id="props-title">Properti aplikasi</h2></div>
@@ -724,7 +730,7 @@ export function registerDesigner(app: FastifyInstance, ctx: DesignerContext): vo
    });
 
    // ---------- S13 application properties ----------
-   const propFields = () => fieldsFor(ROOT, ['app', 'pages', 'theme']);
+   const propFields = () => fieldsFor(ROOT, APP_OWN_PAGES);
 
    app.get('/builder/apps/:alias/properties', async (req, reply) => {
       const s = await ctx.dev(req, reply);

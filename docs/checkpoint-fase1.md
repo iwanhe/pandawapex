@@ -81,7 +81,7 @@ Delapan langkah, sekitar 10 menit. Setiap langkah ditutup dengan hasil yang haru
    ```cmd
    npm run rpx -- demo setup
    ```
-   Hasil: `applied 0001_schema.sql` sampai `applied 0006_builder.sql`, lalu `demo ready: ... Open /r/demo/emp`.
+   Hasil: `applied 0001_schema.sql` sampai migrasi terakhir (saat ini `0021_da_events_js.sql`), lalu `demo ready: ... Open /r/demo/emp`.
    Perintah ini juga membuat developer `admin` untuk builder di workspace `demo`.
 8. **Pasang pilot DEMO Permintaan Barang.**
    ```cmd
@@ -139,7 +139,8 @@ Semua akun memakai kata sandi `RPX_DEMO_PASSWORD` dari langkah 6 (contoh: `coba-
 
 **Builder** (`/builder`) memakai akun developer, terpisah dari akun aplikasi di atas: workspace `pandawa` atau `demo`,
 username `admin`, kata sandi yang sama. Developer lain: `npm run rpx -- dev add --ws pandawa --username nama --password "min10karakter"`
-(menjalankan ulang perintah ini juga membuka akun yang terkunci setelah 5 kali salah sandi).
+(menjalankan ulang perintah ini juga membuka akun yang terkunci setelah 5 kali salah sandi). Untuk akun admin, selalu
+tambahkan `--admin`; tanpa itu akunnya turun menjadi developer biasa.
 
 Pengguna aplikasi dan developer juga bisa dikelola dari builder: **Pengguna aplikasi** dan **Developer** di menu kiri.
 

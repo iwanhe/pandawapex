@@ -47,6 +47,7 @@ services:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-postgres-lokal}@db:5432/rpx
       RPX_DEMO_USER: ${RPX_DEMO_USER:-admin}
       RPX_DEMO_PASSWORD: ${RPX_DEMO_PASSWORD:-}
+      RPX_ACTIVITY_DAYS: ${RPX_ACTIVITY_DAYS:-}   # dipakai "session purge"
     volumes:
       - ./backups:/app/backups         # hasil "backup" muncul di folder backups di samping file ini
     depends_on:
@@ -60,6 +61,7 @@ services:
       RPX_SECRET: ${RPX_SECRET:?isi RPX_SECRET di file .env (openssl rand -hex 32)}
       PORT: 8080
       RPX_PURGE_MINUTES: ${RPX_PURGE_MINUTES:-}
+      RPX_ACTIVITY_DAYS: ${RPX_ACTIVITY_DAYS:-}
       # kosong = bawaan; untuk demo publik lihat docs/cloudflare-local-demo.md
       RPX_SECURE_COOKIES: ${RPX_SECURE_COOKIES:-}
       RPX_TRUST_PROXY: ${RPX_TRUST_PROXY:-}

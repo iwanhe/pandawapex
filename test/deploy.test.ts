@@ -1,5 +1,6 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { addDeveloper } from '../src/cli/commands.ts';
 import { createPool } from '../src/engine/db.ts';
 import { buildServer, parseBuilderHosts, parseTrustProxy } from '../src/engine/server.ts';
@@ -25,6 +26,20 @@ describe('deployment options', () => {
       assert.equal(parseBuilderHosts(''), undefined);
       assert.deepEqual(parseBuilderHosts('none'), []);
       assert.deepEqual(parseBuilderHosts('Builder.Example.com, localhost:8080'), ['builder.example.com', 'localhost']);
+   });
+
+   test('variables the manual tells Docker users to put in .env reach the containers', () => {
+      const file = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+      const rows = file('docs/operasional.md').split('\n').filter(l => l.includes('Pada Docker: isi di `.env`'));
+      const vars = rows.map(l => /`(RPX_[A-Z_]+)`/.exec(l)![1]);
+      assert.deepEqual(vars, ['RPX_PURGE_MINUTES', 'RPX_ACTIVITY_DAYS']);
+      const service = (name: string) => new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  \\w+:\\n|\\n\\w)`).exec(file('docker-compose.yml'))![1];
+      for (const v of vars) {
+         assert.ok(service('app').includes(`${v}: \${${v}:-}`), `app: ${v}`);
+         assert.match(file('.env.example'), new RegExp(`^${v}=`, 'm'));
+      }
+      // "session purge" deletes old activity too, so it must know the same limit
+      assert.ok(service('rpx').includes('RPX_ACTIVITY_DAYS: ${RPX_ACTIVITY_DAYS:-}'));
    });
 
    test('RPX_BUILDER_HOSTS: the builder answers only on the listed host names', async () => {

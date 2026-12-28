@@ -308,6 +308,20 @@ describe('page designer (B5)', () => {
       assert.equal(stale.statusCode, 409);
    });
 
+   test('BUG-020: saving the application properties keeps the JavaScript file, and multi-line text stays multi-line', async () => {
+      const js = (await spec()).javascript!;
+      assert.ok(js.split('\n').length > 5, 'emp has a JavaScript file of several lines');
+      const r = await dev.get('/builder/apps/emp/properties');
+      assert.doesNotMatch(r.body, /name="f\.javascript"/, 'edited on its own page');
+      const ok = await dev.post('/builder/apps/emp/properties', formFields(r.body));
+      assert.equal(ok.statusCode, 303, ok.body.slice(0, 600));
+      assert.equal((await spec()).javascript, js);
+      // an <input> would drop the line break in the browser: text that has one is edited in a <textarea>
+      const set = await edit(2, 'item:0:1', { 'f.help': 'Baris satu.\r\nBaris dua.' });
+      assert.equal(set.statusCode, 303, set.body.slice(0, 600));
+      assert.match((await dev.get(`${P(2)}?node=item:0:1`)).body, /<textarea[^>]* name="f\.help"[^>]*>Baris satu\.\nBaris dua\.<\/textarea>/);
+   });
+
    test('BUG-011: text typed in the designer is stored with \\n line ends, not the \\r\\n a browser sends', async () => {
       // browsers send every textarea with CRLF line ends; stored as such, the export turns each block into a quoted \r string
       const code = 'update karyawan\r\n   set jabatan = jabatan\r\n where empno = :P4_EMPNO::int;\r\n';
